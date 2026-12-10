@@ -126,7 +126,7 @@
 | 不覆盖他人未提交修改 | 全程未执行 `git add/checkout/reset/stash`；2440 项他方修改保留 | 通过 |
 | 不删除他人 worktree | `release` 只操作 registry 内本会话路径；实测 dirty 时返回 `DIRTY_WORKTREE` 拒绝 | 通过 |
 | 不杀他人进程 | 超时仅 `process.kill(-child.pid)`；端口释放校验 run_id | 通过（单测覆盖） |
-| 不碰生产库 | `assertDisposableDb` 对主仓库 `one-api.db` 抛错；单测覆盖 | 通过 |
+| 不碰生产库 | `assertDisposableDb` 对主仓库 `uter.db` 抛错；单测覆盖 | 通过 |
 | 不绕过 main-only 分支 hook | 默认 detached；`--branch` 被 hook 拒绝时如实降级并记录 | 通过（实测被 hook 拒绝） |
 | 不降覆盖率/不伪造 PASS | 失败结果不入缓存；`runQueue` 内前序命令失败即停；集成门禁要求绑定当前 HEAD 的证据 | 通过 |
 

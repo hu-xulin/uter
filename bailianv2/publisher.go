@@ -19,8 +19,12 @@ For commercial licensing, please contact support@uter.ai
 package bailianv2
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"sort"
+	"strconv"
 	"time"
 
 	"github.com/uter-ai/uter/model"
@@ -72,6 +76,64 @@ func HasChanged(current BailianV2Fingerprint, last *model.BailianSnapshot) bool 
 // the pricing page cache, the pricing query cache and the channel price view.
 type CacheRefresher func() error
 
+// StructuredFingerprint hashes only the price-bearing fields of a parsed
+// package, in a stable order. The official page embeds per-request dynamic
+// content, so the raw HTML hash changes on every fetch even when every price
+// is byte-identical; publishing on that signal alone would create one snapshot
+// per polling cycle. This fingerprint is what decides whether a new version is
+// worth writing. Fields that legitimately differ per fetch (FetchedAt,
+// SourceURL, RawCellID, SnapshotID) are deliberately excluded.
+func StructuredFingerprint(pkg *BailianV2StructuredPackage) string {
+	if pkg == nil {
+		return ""
+	}
+	h := sha256.New()
+	writeLine := func(parts ...string) {
+		for _, p := range parts {
+			h.Write([]byte(p))
+			h.Write([]byte{0x1f})
+		}
+		h.Write([]byte{0x1e})
+	}
+
+	specs := append([]model.BailianPriceSpec(nil), pkg.Specs...)
+	sort.Slice(specs, func(i, j int) bool { return specs[i].SpecID < specs[j].SpecID })
+	for _, s := range specs {
+		writeLine("S", s.SpecID, s.ModelID, s.AliasOf, s.Region, s.DeploymentScope, s.Category, s.UnitSet)
+	}
+
+	entries := append([]model.BailianPriceEntry(nil), pkg.Entries...)
+	sort.Slice(entries, func(i, j int) bool { return entries[i].EntryID < entries[j].EntryID })
+	for _, e := range entries {
+		writeLine("E", e.EntryID, e.SpecID, e.DimensionKey, e.CellState, e.CellReference,
+			e.DisplayNote, e.BillingUnit, e.CreditRate, e.Rounding, e.DurationRule,
+			e.PathRegion, e.PathScope, e.PathMode, e.PathTier, e.PathModality,
+			e.PathOutputMod, e.PathOutputSpec, e.PathTranslation, e.PathChargeType,
+			e.PathAssetType, e.PathWindow, e.PathCall, e.PathCache, e.PathPromptExt)
+	}
+
+	components := append([]model.BailianPriceComponent(nil), pkg.Components...)
+	sort.Slice(components, func(i, j int) bool { return components[i].ComponentID < components[j].ComponentID })
+	for _, c := range components {
+		writeLine("C", c.ComponentID, c.EntryID, c.ItemKey, c.Amount, c.Currency, c.Unit,
+			c.CondKind, c.CondField, c.CondOp, c.CondValue, c.BillingTiming)
+	}
+
+	quotas := append([]model.BailianFreeQuota(nil), pkg.Quotas...)
+	sort.Slice(quotas, func(i, j int) bool { return quotas[i].QuotaID < quotas[j].QuotaID })
+	for _, q := range quotas {
+		writeLine("Q", q.QuotaID, q.SpecID, q.Quantity, q.Unit, q.Scope, q.ResetCycle,
+			strconv.Itoa(q.ValidityDays), q.GrantSchedule, q.EffectiveFrom, strconv.FormatBool(q.SharedIO))
+	}
+
+	rules := append([]model.BailianRuleSet(nil), pkg.Rules...)
+	sort.Slice(rules, func(i, j int) bool { return rules[i].RuleID < rules[j].RuleID })
+	for _, r := range rules {
+		writeLine("R", r.RuleID, r.SpecID, r.RuleName, r.RuleParams)
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
 // BailianV2Publisher writes a parsed package atomically. On any failure the
 // previous published snapshot is kept and the new one is recorded as failed.
 type BailianV2Publisher struct {
@@ -108,6 +170,16 @@ func (p *BailianV2Publisher) Publish(snapshot *BailianV2RawSnapshot, pkg *Bailia
 			Reason: "all fingerprints identical to last published snapshot",
 		}, nil
 	}
+	// Gate: the raw page changed but no price did. The official HTML carries
+	// per-request dynamic content, so without this check every polling cycle
+	// would publish another full snapshot.
+	structured := StructuredFingerprint(pkg)
+	if last != nil && last.StructuredSHA256 != "" && last.StructuredSHA256 == structured {
+		return &BailianV2PublishResult{
+			Status: "SKIPPED_UNCHANGED", SnapshotID: pkg.SnapshotID,
+			Reason: "raw content changed but every price-bearing field is identical to the last published snapshot",
+		}, nil
+	}
 
 	now := time.Now().Unix()
 	// Gate 4: single transaction, whole version package or nothing.
@@ -124,15 +196,19 @@ func (p *BailianV2Publisher) Publish(snapshot *BailianV2RawSnapshot, pkg *Bailia
 			FetchedAt:        snapshot.FetchedAt.Unix(),
 			ParseVersion:     "v2.4",
 			RoundtripDiff:    pkg.RoundtripDiff,
+			StructuredSHA256: structured,
 			Published:        true,
 			CreatedAt:        now,
 		}
 		if err := tx.Create(&snapRow).Error; err != nil {
 			return fmt.Errorf("insert snapshot: %w", err)
 		}
-		// Mark all previous specs of this channel family as superseded by
-		// deleting only within the same snapshot lineage is NOT allowed; we
-		// keep historical rows and rely on current-snapshot filtering (§10.3).
+		// Every derived row is scoped to this snapshot. Row IDs are
+		// content-derived and therefore identical across versions, so the
+		// composite primary key (snapshot_id, id) is what lets a new version
+		// insert its own rows while the previous version stays readable
+		// (design §10.3: history is preserved, current prices filter by the
+		// latest published snapshot).
 		for i := range pkg.Specs {
 			pkg.Specs[i].SnapshotID = pkg.SnapshotID
 			if err := tx.Create(&pkg.Specs[i]).Error; err != nil {
@@ -140,26 +216,31 @@ func (p *BailianV2Publisher) Publish(snapshot *BailianV2RawSnapshot, pkg *Bailia
 			}
 		}
 		for i := range pkg.Entries {
+			pkg.Entries[i].SnapshotID = pkg.SnapshotID
 			if err := tx.Create(&pkg.Entries[i]).Error; err != nil {
 				return fmt.Errorf("insert entry %s: %w", pkg.Entries[i].EntryID, err)
 			}
 		}
 		for i := range pkg.Components {
+			pkg.Components[i].SnapshotID = pkg.SnapshotID
 			if err := tx.Create(&pkg.Components[i]).Error; err != nil {
 				return fmt.Errorf("insert component %s: %w", pkg.Components[i].ComponentID, err)
 			}
 		}
 		for i := range pkg.Quotas {
+			pkg.Quotas[i].SnapshotID = pkg.SnapshotID
 			if err := tx.Create(&pkg.Quotas[i]).Error; err != nil {
 				return fmt.Errorf("insert quota %s: %w", pkg.Quotas[i].QuotaID, err)
 			}
 		}
 		for i := range pkg.Rules {
+			pkg.Rules[i].SnapshotID = pkg.SnapshotID
 			if err := tx.Create(&pkg.Rules[i]).Error; err != nil {
 				return fmt.Errorf("insert rule %s: %w", pkg.Rules[i].RuleID, err)
 			}
 		}
 		for i := range pkg.RawCells {
+			pkg.RawCells[i].SnapshotID = pkg.SnapshotID
 			if err := tx.Create(&pkg.RawCells[i]).Error; err != nil {
 				return fmt.Errorf("insert raw cell %s: %w", pkg.RawCells[i].RawCellID, err)
 			}
@@ -260,12 +341,17 @@ func LoadPublishedSpecs(db *gorm.DB, modelID, region string) ([]model.BailianPri
 	}
 	query := db.Where("snapshot_id = ?", last.SnapshotID)
 	if modelID != "" {
-		query = query.Where("model_id = ?", modelID)
+		// Substring match so the settings viewer's search box can find a model
+		// by a fragment of its id; the previous exact match returned nothing
+		// unless the operator typed the full id.
+		query = query.Where("model_id LIKE ?", "%"+modelID+"%")
 	}
 	if region != "" {
 		query = query.Where("region = ?", region)
 	}
 	var specs []model.BailianPriceSpec
-	err = query.Find(&specs).Error
+	// Deterministic order is required: the viewer pages over this slice, and
+	// an unordered query would shuffle cards between pages.
+	err = query.Order("model_id ASC, spec_id ASC").Find(&specs).Error
 	return specs, err
 }

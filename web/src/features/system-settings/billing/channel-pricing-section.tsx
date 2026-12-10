@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { Plus, Trash2 } from '@/components/ui/hugeicon-adapter'
 import {
   type Dispatch,
   type SetStateAction,
@@ -37,6 +36,7 @@ import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import { Plus, Trash2 } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -618,7 +618,6 @@ export function ChannelPricingSection({
         onSave={onSave}
         onReset={onReset}
         isSaving={updateOption.isPending}
-        isSaveDisabled={!isDirty}
         isResetDisabled={!isDirty}
         saveLabel='Save channel pricing'
       />

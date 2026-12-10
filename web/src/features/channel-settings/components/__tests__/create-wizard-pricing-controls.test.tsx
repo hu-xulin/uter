@@ -64,27 +64,28 @@ async function openUterApiWizard(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('tab', { name: /Connection & Models/ })
 }
 
-test('新建渠道向导在 Other Settings 渲染获取价格、配置价格与自动更新控件', async () => {
+test('新建渠道向导在价格与定价、检测与更新步骤渲染对应控件', async () => {
   const user = userEvent.setup()
   await openUterApiWizard(user)
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
-
+  await user.click(screen.getByRole('tab', { name: /Prices & Pricing/ }))
   expect(
     await screen.findByText('Models and prices are fetched on create')
   ).toBeVisible()
   expect(screen.getByText('Batch pricing')).toBeVisible()
-  expect(screen.getByText('Model detection vs. price sync')).toBeVisible()
   expect(
     screen.queryByRole('button', { name: 'Configure pricing now' })
   ).toBeNull()
+
+  await user.click(screen.getByRole('tab', { name: /Detection & Updates/ }))
+  expect(screen.getByText('Model detection vs. price sync')).toBeVisible()
 })
 
 test('新建渠道向导不再把价格配置跳转到模型设置', async () => {
   const user = userEvent.setup()
   await openUterApiWizard(user)
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
 
   expect(
     screen.queryByText(

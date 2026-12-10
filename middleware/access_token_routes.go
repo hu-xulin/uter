@@ -249,6 +249,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"DELETE /api/ratio_sync/bailian/v2/override/:entry_id": accessTokenScopeRule("option:write"),
 	"GET /api/ratio_sync/uterroute/mirror-mode":            accessTokenScopeRule("option:read"),
 	"POST /api/ratio_sync/uterroute/mirror-mode":           accessTokenScopeRule("option:write"),
+	"GET /api/ratio_sync/uter/mirror-mode":                 accessTokenScopeRule("option:read"),
+	"POST /api/ratio_sync/uter/mirror-mode":                accessTokenScopeRule("option:write"),
 	"POST /api/ratio_sync/bailian/catalog/apply":           accessTokenScopeRule("option:write"),
 	"POST /api/ratio_sync/bailian/catalog/refresh":         accessTokenScopeRule("option:write"),
 	"POST /api/upstream/uterroute/sync":                    accessTokenScopeRule("option:write"),

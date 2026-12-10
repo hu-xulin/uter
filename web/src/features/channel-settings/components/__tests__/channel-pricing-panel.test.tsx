@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -202,20 +202,31 @@ test('automatic update cadence exposes labels without touching sale prices', asy
   renderPanel()
 
   expect(
-    await screen.findByText(/Scheduled price update|Update settings/)
+    await screen.findByText(/Model detection vs\. price sync/)
   ).toBeVisible()
+  const scheduleSection = screen
+    .getByText(/Model detection vs\. price sync/)
+    .closest('section')
+  expect(scheduleSection).not.toBeNull()
+  const scoped = within(scheduleSection as HTMLElement)
+  // jsdom 不会像浏览器一样通过点击 summary 切换 details.open；直接展开折叠区，
+  // 让这里检查的是真实控件内容而不是折叠状态。
+  const advanced = scoped
+    .getByText('Advanced options')
+    .closest('details') as HTMLDetailsElement
+  advanced.open = true
   for (const label of [
     'Enabled',
     'Official price interval (minutes)',
     'Channel price interval (minutes)',
   ]) {
-    expect(screen.getByText(label)).toBeVisible()
+    expect(scoped.getByText(label)).toBeVisible()
   }
-  expect(screen.getByRole('button', { name: 'Save schedule' })).toBeVisible()
+  expect(scoped.getByRole('button', { name: 'Save schedule' })).toBeVisible()
   // The model list is owned by upstream model detection; the cadence section
   // must not expose a second model-sync timer.
   expect(
-    screen.queryByText('Model sync interval (minutes)')
+    scoped.queryByText('Model sync interval (minutes)')
   ).not.toBeInTheDocument()
 })
 test('official-only rows expose an explicit adopt-official-price action', async () => {

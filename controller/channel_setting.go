@@ -9,7 +9,6 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
-	"github.com/uter-ai/uter/service"
 )
 
 // AddChannelSettingRequest is the write contract of the Channel Settings page.
@@ -66,8 +65,13 @@ func GetAllChannelSettings(c *gin.Context) {
 		common.ApiErrorT(c, "Failed to fetch channels. Please try again later")
 		return
 	}
+	ids := make([]int, 0, len(items))
 	for _, item := range items {
-		item.MaskedKey = model.MaskChannelSettingKey(item.Key)
+		ids = append(ids, item.Id)
+	}
+	maskedKeys := model.MaskedChannelSettingKeysByIds(ids)
+	for _, item := range items {
+		item.MaskedKey = maskedKeys[item.Id]
 		item.Key = ""
 	}
 
@@ -103,8 +107,13 @@ func SearchChannelSettings(c *gin.Context) {
 		common.ApiErrorT(c, "Failed to fetch channels. Please try again later")
 		return
 	}
+	ids := make([]int, 0, len(items))
 	for _, item := range items {
-		item.MaskedKey = model.MaskChannelSettingKey(item.Key)
+		ids = append(ids, item.Id)
+	}
+	maskedKeys := model.MaskedChannelSettingKeysByIds(ids)
+	for _, item := range items {
+		item.MaskedKey = maskedKeys[item.Id]
 	}
 	common.ApiSuccess(c, gin.H{
 		"items":     items,
@@ -117,7 +126,7 @@ func SearchChannelSettings(c *gin.Context) {
 func GetChannelSetting(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {
-		common.ApiErrorMsg(c, "invalid channel id")
+		common.ApiErrorT(c, "Invalid channel id")
 		return
 	}
 	row, err := model.GetChannelSettingById(id, false)
@@ -125,7 +134,12 @@ func GetChannelSetting(c *gin.Context) {
 		common.ApiErrorT(c, "Channel not found")
 		return
 	}
-	row.MaskedKey = model.MaskChannelSettingKey(row.Key)
+	// The public row omits the plaintext key. Fetch the full key in a separate
+	// narrow query solely to build the display mask — mirroring the relay
+	// GetChannel contract — and never let the plaintext reach the response.
+	if full, keyErr := model.GetChannelSettingById(id, true); keyErr == nil && full != nil {
+		row.MaskedKey = model.MaskChannelSettingKey(full.Key)
+	}
 	common.ApiSuccess(c, row)
 }
 
@@ -199,7 +213,7 @@ func UpdateChannelSetting(c *gin.Context) {
 		return
 	}
 	if payload.Id <= 0 {
-		common.ApiErrorMsg(c, "invalid channel id")
+		common.ApiErrorT(c, "Invalid channel id")
 		return
 	}
 	row, err := model.GetChannelSettingById(payload.Id, true)
@@ -257,7 +271,7 @@ func UpdateChannelSetting(c *gin.Context) {
 func DeleteChannelSetting(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {
-		common.ApiErrorMsg(c, "invalid channel id")
+		common.ApiErrorT(c, "Invalid channel id")
 		return
 	}
 	if err := model.DeleteChannelSettingById(id); err != nil {
@@ -290,7 +304,7 @@ func BatchDeleteChannelSettings(c *gin.Context) {
 func UpdateChannelSettingStatus(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil || id <= 0 {
-		common.ApiErrorMsg(c, "invalid channel id")
+		common.ApiErrorT(c, "Invalid channel id")
 		return
 	}
 	var request struct {
@@ -382,93 +396,150 @@ func TestAllChannelSettings(c *gin.Context) {
 	})
 }
 
-// CreateUterAPIChannelSettings is the isolated-page counterpart of
-// CreateUterAPIChannels. That relay handler writes the channels table and runs
-// a price bootstrap, so it cannot be reused here: the Channel Settings page
-// owns channel_settings rows and configures pricing later in Model Settings.
+// CreateUterAPIChannelSettings is the Channel Settings page entry point. It
+// deliberately delegates to the same create core as the Channels page: the
+// isolated table owns these rows, but model authorization, upstream snapshot,
+// price sync, sale-price rule, billability gate and activation must not have a
+// second, weaker implementation.
 func CreateUterAPIChannelSettings(c *gin.Context) {
-	var req uterapiCreateRequest
+	createUterChannelsCore(c, true)
+}
+
+// channelSettingAsDiscoveryChannel projects an isolated channel_settings row
+// into the relay Channel shape that fetchChannelUpstreamModelIDs expects. The
+// two tables are deliberately separate; discovery must read the saved row,
+// not fall back to the relay channels table (whose ids differ and produced
+// "record not found" for this page).
+func channelSettingAsDiscoveryChannel(row *model.ChannelSetting) *model.Channel {
+	if row == nil {
+		return nil
+	}
+	channel := &model.Channel{
+		Id:             row.Id,
+		Type:           row.Type,
+		Key:            row.Key,
+		BaseURL:        row.BaseURL,
+		Group:          row.Group,
+		Models:         row.Models,
+		ModelMapping:   row.ModelMapping,
+		Other:          row.Other,
+		Status:         row.Status,
+		Setting:        row.Setting,
+		ParamOverride:  row.ParamOverride,
+		HeaderOverride: row.HeaderOverride,
+		Remark:         row.Remark,
+		OtherSettings:  row.OtherSettings,
+		ChannelInfo: model.ChannelInfo{
+			IsMultiKey:             row.ChannelInfo.IsMultiKey,
+			MultiKeySize:           row.ChannelInfo.MultiKeySize,
+			MultiKeyStatusList:     row.ChannelInfo.MultiKeyStatusList,
+			MultiKeyDisabledReason: row.ChannelInfo.MultiKeyDisabledReason,
+			MultiKeyDisabledTime:   row.ChannelInfo.MultiKeyDisabledTime,
+			MultiKeyPollingIndex:   row.ChannelInfo.MultiKeyPollingIndex,
+			// Discovery is a read-only probe. Polling mode would make
+			// GetNextEnabledKey load the polling cursor through
+			// CacheGetChannelInfo, which queries the relay channels table where
+			// an isolated channel-settings id does not exist. Random mode keeps
+			// the same "skip disabled keys" contract without touching that table
+			// or persisting a cursor for a probe.
+			MultiKeyMode: constant.MultiKeyModeRandom,
+		},
+	}
+	return channel
+}
+
+// FetchChannelSettingUpstreamModels is the Channel Settings counterpart of
+// the relay FetchUpstreamModels. It reads the saved connection from the
+// isolated channel_settings table, so this page can discover models from the
+// channel it is actually editing instead of querying an unrelated relay row.
+func FetchChannelSettingUpstreamModels(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil || id <= 0 {
+		common.ApiErrorT(c, "Invalid channel id")
+		return
+	}
+	row, err := model.GetChannelSettingById(id, true)
+	if err != nil {
+		common.ApiErrorT(c, "Channel not found")
+		return
+	}
+	channel := channelSettingAsDiscoveryChannel(row)
+	names, err := fetchChannelUpstreamModelIDs(channel)
+	if err != nil {
+		common.ApiErrorT(c, "Failed to fetch models: {{error}}", map[string]any{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data":    names,
+	})
+}
+
+// FetchChannelSettingModels is the Channel Settings counterpart of the relay
+// FetchModels preview path. It builds a preview channel from the submitted
+// form (which may carry a newly selected provider type), but when an editing
+// drawer supplies channel_id it reuses the saved credential from the isolated
+// channel_settings table instead of the relay channels table.
+func FetchChannelSettingModels(c *gin.Context) {
+	var req fetchModelsRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		common.ApiErrorBind(c, err)
+		common.ApiErrorT(c, "Invalid request")
 		return
 	}
-	channelType, validType := resolveUterAPICreateChannelType(req.Type)
-	if !validType {
-		common.ApiErrorMsg(c, "unsupported Uter-API channel type")
-		return
-	}
-	group := strings.TrimSpace(req.Group)
-	if group == "" {
-		group = "default"
-	}
-	baseURL := strings.TrimSpace(req.BaseURL)
-	mapping := strings.TrimSpace(req.ModelMapping)
 
-	// The browser only sees masked keys. Reuse the shared resolver so an empty
-	// API key field falls back to the saved group credentials (or the generic
-	// Uter key), and batch/single/multi-key modes stay identical to the relay
-	// create path.
-	credentials := service.UterAPIFamilyChannelProviderCredentials(channelType)
-	if channelType == constant.ChannelTypeUterRoute {
-		credentials = service.FeaturedChannelProviderCredentials()
+	baseURL := ""
+	if req.BaseURL != nil {
+		baseURL = strings.TrimSpace(*req.BaseURL)
 	}
-	resolved, skipped := resolveUterAPICreateSlotsWithSkipped(req.Slots, credentials)
+	key := strings.TrimSpace(req.Key)
+	if req.Type != constant.ChannelTypeCodex {
+		key = strings.Split(key, "\n")[0]
+	}
 
-	results := make([]gin.H, 0, len(resolved))
-	for _, slot := range resolved {
-		slotGroup := strings.TrimSpace(slot.Group)
-		if slotGroup == "" {
-			slotGroup = group
-		}
-		name := strings.TrimSpace(req.Name)
-		if name == "" {
-			name = strings.TrimSpace(slot.Name)
-		}
-		if name == "" {
-			name = "Uter channel"
-		}
-		joinedKey := strings.Join(slot.Keys, "\n")
-		var existing model.ChannelSetting
-		if err := model.DB.Where("type = ? AND name = ? AND `key` = ?", channelType, name, joinedKey).First(&existing).Error; err == nil {
-			results = append(results, gin.H{
-				"channel_id": existing.Id,
-				"id":         existing.Id,
-				"name":       existing.Name,
-				"reused":     true,
-			})
-			continue
-		}
-		row := model.NewChannelSetting()
-		row.Type = channelType
-		row.Name = name
-		row.Key = joinedKey
-		row.Group = slotGroup
-		row.Models = req.Models
-		row.Status = 1
-		if baseURL != "" {
-			row.BaseURL = &baseURL
-		}
-		if mapping != "" {
-			row.ModelMapping = &mapping
-		}
-		if len(slot.Keys) > 1 {
-			row.ChannelInfo.IsMultiKey = true
-			row.ChannelInfo.MultiKeySize = len(slot.Keys)
-			row.ChannelInfo.MultiKeyMode = slot.Strategy
-		}
-		if err := model.CreateChannelSetting(row); err != nil {
-			common.ApiError(c, err)
+	channel := &model.Channel{
+		Type:    req.Type,
+		Key:     key,
+		BaseURL: &baseURL,
+	}
+	if req.HeaderOverride != nil {
+		channel.HeaderOverride = req.HeaderOverride
+	}
+	if req.Proxy != nil {
+		settings := channel.GetSetting()
+		settings.Proxy = strings.TrimSpace(*req.Proxy)
+		channel.SetSetting(settings)
+	}
+
+	// Editing previews intentionally omit the plaintext key; fill it from the
+	// isolated saved row so discovery uses the channel's real credential.
+	if req.ChannelID > 0 {
+		row, err := model.GetChannelSettingById(req.ChannelID, true)
+		if err != nil {
+			common.ApiErrorT(c, "Channel not found")
 			return
 		}
-		results = append(results, gin.H{
-			"channel_id": row.Id,
-			"id":         row.Id,
-			"name":       row.Name,
-		})
+		saved := channelSettingAsDiscoveryChannel(row)
+		if strings.TrimSpace(channel.Key) == "" {
+			channel.Key = saved.Key
+			channel.ChannelInfo = saved.ChannelInfo
+		}
+		if strings.TrimSpace(channel.GetBaseURL()) == "" {
+			channel.BaseURL = saved.BaseURL
+		}
+		if channel.OtherSettings == "" {
+			channel.OtherSettings = saved.OtherSettings
+		}
 	}
-	if len(skipped) > 0 && len(results) == 0 {
-		common.ApiErrorMsg(c, "no API key available for this channel")
+
+	names, err := fetchChannelUpstreamModelIDs(channel)
+	if err != nil {
+		common.ApiErrorT(c, "Failed to fetch models: {{error}}", map[string]any{"error": err.Error()})
 		return
 	}
-	common.ApiSuccess(c, gin.H{"channels": results, "created": len(results)})
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data":    names,
+	})
 }

@@ -35,6 +35,7 @@
 9. 时间：24 小时制 `YYYY-MM-DD HH:mm:ss`；相对时间仅在日志列表使用并附绝对时间 title
 10. 日期 / 数字 / 货币按 locale 格式化；代码内容、Request ID、API Key 不参与翻译
 11. 单位：不省略（「10 RPM」不写「10」）；中英文之间不加多余空格由排版处理
+12. 新增组件、页面区块、表单、状态与所有 UI 可见 / 可访问文字（标题、正文、说明、帮助、占位符、按钮、标签、提示、Toast、空 / 加载 / 错误 / 禁用 / 不可用状态、表头、枚举 / 状态文案、aria-label / title 等）必须在首次实现时完成多语言登记；前端同步 en / zh / zh-TW / fr / ru / ja / vi 七语言，后端用户可见消息走 i18n en + zh；禁止硬编码单语文案，禁止「先上线后补翻译」；`.md` 文档仍按仓库规范仅中文
 
 ## 3. Tokens
 
@@ -78,11 +79,13 @@ Showcase 中 `#mod-14` 分区提供本模块的真实渲染：色块、字号、
 
 - 危险操作写明后果
 - 金额 / Token 用 tabular-nums
+- 新增 UI 文字首次实现即登记全部语言
 
 ## 8. Don't
 
 - 把 API Key 或余额做成渐变文字
 - 错误提示只写「失败」不写原因
+- 硬编码单语 UI 文案或把多语言留到后续补
 
 ## 9. Accessibility
 
@@ -102,10 +105,11 @@ Showcase 中 `#mod-14` 分区提供本模块的真实渲染：色块、字号、
 ## 11. Acceptance
 
 1. 金额 / Token / 时间 / 单位格式均有确定模板
-2. 本模块引用的每个 Token 必须能在 TOKEN-MANIFEST.json 中解析，且 CSS / TS / Showcase 三处数值一致
-3. check-design-system-8.0.0.mjs 对应检查项 EXIT=0
-4. Light / Dark 两套映射完整，无缺失键、无主题特例裸色值
-5. Do / Don’t 中的反例在全库静态扫描中命中数为 0（或已登记进 EXCEPTION-REGISTRY.json）
+2. 新增 UI 文字七语言齐全且无硬编码单语文案
+3. 本模块引用的每个 Token 必须能在 TOKEN-MANIFEST.json 中解析，且 CSS / TS / Showcase 三处数值一致
+4. check-design-system-8.0.0.mjs 对应检查项 EXIT=0
+5. Light / Dark 两套映射完整，无缺失键、无主题特例裸色值
+6. Do / Don’t 中的反例在全库静态扫描中命中数为 0（或已登记进 EXCEPTION-REGISTRY.json）
 
 | 检查项 | 执行方式 | 当前结果 |
 |---|---|---|

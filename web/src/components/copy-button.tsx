@@ -17,11 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { VariantProps } from 'class-variance-authority'
-import { Check, Copy } from '@/components/ui/hugeicon-adapter'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button, type buttonVariants } from '@/components/ui/button'
+import { Check, Copy } from '@/components/ui/hugeicon-adapter'
 import {
   Tooltip,
   TooltipContent,

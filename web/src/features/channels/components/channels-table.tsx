@@ -25,7 +25,6 @@ import type {
   Row,
   ColumnDef,
 } from '@tanstack/react-table'
-import { Eye, EyeOff, RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { useState, useMemo, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -39,6 +38,7 @@ import {
   useDataTableViewMode,
 } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
+import { Eye, EyeOff, RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import {
   Tooltip,

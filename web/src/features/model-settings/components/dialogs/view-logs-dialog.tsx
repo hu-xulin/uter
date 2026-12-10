@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { Download, Loader2, RefreshCcw, Terminal } from '@/components/ui/hugeicon-adapter'
 /*
 Copyright (C) 2023-2026 Uter.ai
 
@@ -42,6 +41,12 @@ import { useTranslation } from 'react-i18next'
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import {
+  Download,
+  Loader2,
+  RefreshCcw,
+  Terminal,
+} from '@/components/ui/hugeicon-adapter'
 import { IconBadge } from '@/components/ui/icon-badge'
 import {
   Select,
@@ -120,7 +125,12 @@ export function ViewLogsDialog({
     refetch: refetchLogs,
     isFetching: isFetchingLogs,
   } = useQuery({
-    queryKey: ['model-setting-deployment-logs', deploymentId, containerId, stream],
+    queryKey: [
+      'model-setting-deployment-logs',
+      deploymentId,
+      containerId,
+      stream,
+    ],
     queryFn: async () =>
       requireServerSuccess(
         await (deploymentId && containerId
@@ -203,7 +213,7 @@ export function ViewLogsDialog({
     )
   } else {
     logsContent = (
-      <div className='text-mono font-mono'>
+      <div className='text-mono-base font-mono'>
         {keyedLogLines.map(({ key, line }) => (
           <div key={key} className='text-muted-foreground whitespace-pre-wrap'>
             {line}
@@ -245,9 +255,9 @@ export function ViewLogsDialog({
             disabled={isFetchingLogs || isFetchingContainers}
           >
             {isFetchingLogs || isFetchingContainers ? (
-              <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+              <Loader2 className='h-4.5 w-4.5 animate-spin' />
             ) : (
-              <RefreshCcw className='mr-2 h-4.5 w-4.5' />
+              <RefreshCcw className='h-4.5 w-4.5' />
             )}
             {t('Refresh')}
           </Button>
@@ -257,7 +267,7 @@ export function ViewLogsDialog({
             onClick={handleDownload}
             disabled={!logsText.trim()}
           >
-            <Download className='mr-2 h-4.5 w-4.5' />
+            <Download className='h-4.5 w-4.5' />
             {t('Download')}
           </Button>
           <div className='col-span-2 flex items-center justify-between gap-2 rounded-md border px-3 py-1.5 sm:col-span-1'>

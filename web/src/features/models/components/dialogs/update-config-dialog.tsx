@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useMemo } from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -41,6 +40,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { Loader2 } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -238,7 +238,7 @@ export function UpdateConfigDialog({
               disabled={form.formState.isSubmitting}
             >
               {form.formState.isSubmitting ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <Loader2 className='h-4 w-4 animate-spin' />
               ) : null}
               {t('Update')}
             </Button>

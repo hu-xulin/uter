@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw, DollarSign } from '@/components/ui/hugeicon-adapter'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -29,6 +28,11 @@ import {
 import { Dialog } from '@/components/dialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import {
+  Loader2,
+  RefreshCw,
+  DollarSign,
+} from '@/components/ui/hugeicon-adapter'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { formatCurrencyFromUSD } from '@/lib/currency'
 import { formatTimestampToDate } from '@/lib/format'
@@ -261,8 +265,8 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
           onClick={handleQueryBalance}
           disabled={isQuerying}
         >
-          {isQuerying && <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />}
-          {!isQuerying && <RefreshCw className='mr-2 h-4.5 w-4.5' />}
+          {isQuerying && <Loader2 className='h-4.5 w-4.5 animate-spin' />}
+          {!isQuerying && <RefreshCw className='h-4.5 w-4.5' />}
           {isQuerying ? t('Querying...') : t('Update Balance')}
         </Button>
       </div>

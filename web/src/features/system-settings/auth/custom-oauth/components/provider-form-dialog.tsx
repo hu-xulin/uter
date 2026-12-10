@@ -263,7 +263,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
                   {t('Authorization callback URL')}
                 </span>
                 <span className='flex min-w-0 items-center gap-2'>
-                  <code className='text-mono bg-muted text-foreground min-w-0 rounded px-1.5 py-0.5 font-mono break-all'>
+                  <code className='text-mono-base bg-muted text-foreground min-w-0 rounded px-1.5 py-0.5 font-mono break-all'>
                     {callbackUrl}
                   </code>
                   <CopyButton

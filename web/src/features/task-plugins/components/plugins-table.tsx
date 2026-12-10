@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef, ColumnFiltersState } from '@tanstack/react-table'
-import { Eye, MoreHorizontal, Trash2, Upload } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -33,6 +32,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  Eye,
+  MoreHorizontal,
+  Trash2,
+  Upload,
+} from '@/components/ui/hugeicon-adapter'
 import { Switch } from '@/components/ui/switch'
 import { getChannelTypeLabel } from '@/features/channel-settings/lib'
 import { handleServerError } from '@/lib/handle-server-error'

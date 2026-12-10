@@ -312,7 +312,7 @@ CSV 费用列精度到 6 位小数（例如 `$0.000092`、`$0.00001`），所以
 | `go test ./service/ -count=1 -skip 'TestTokenExpressionBadgeUsesUSDPerMillionScale'` | 0（service 全量，排除并发 WIP 失败簇） |
 | `./rebuild-all.sh --no-cs`（第一次） | 进程启动失败：`panic: access token route ... declared twice`；已撤销重复声明 |
 | `./rebuild-all.sh --no-cs`（第二次） | 0（`v1.9.91` 脚本输出；随后并发会话重建为 `v1.9.92`，二进制含新符号，HTTP 200） |
-| `cp one-api.db /tmp/one-api-before-channel-purchase-confirm-20261206-0350.db` | 0（权限 0600，改动前备份） |
+| `cp uter.db /tmp/one-api-before-channel-purchase-confirm-20261206-0350.db` | 0（权限 0600，改动前备份） |
 | `POST /api/channel/1442/purchase_cost/confirm`（Root，evidence=`invoice:2`） | 200（`success=true`、`confirmed=10`、`skipped=0`、审计 `2026120519494555457100026a4fa6bSDt8gJvx`） |
 | `python3` 只读复核 10 行采购合同与渠道级审计 | 0（10 行全部 `MANUAL_CONFIRMED`/`verified=true`/`invoice:2`，金额各自保留） |
 | `POST /api/upstream-monitor/46/run`（`claude-opus-5-5`，`force=true`，用户授权） | 200（报告 id=5476，`score=89`/pass，`full_chain`，`delta=0`，真实扣费 7491 quota） |

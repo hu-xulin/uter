@@ -6,6 +6,8 @@
 - 蓝本：2026-12-07 Uter-Router 六价方案（该独立文档已删除，其权威结论已并入本文 §0–§2 与文末证据表；Uter-Router 现行口径见 `UTER-ROUTER-PRICE-DEFINITION-20261209.md`）。
 - 权威依据：`AGENTS.md`、`.agents/context/PROJECT-CONTEXT.md`、源码实测与线上 API 实测（见文末证据表）。
 
+> **2026-12-10 最终口径覆盖说明**：本文 §0–§11 保留为历史推演与证据链；用户已在 2026-12-10 重新裁决六价名称、字段身份与计算链，并授权三品牌统一实施。**现行真值以 §12 为准**，旧章节中的「卡片原价 / 采购价 / 优特价」「③=②×成本率÷汇率」「④含充值成本率」等描述均已作废，不得再作为实现或验收依据。
+
 ---
 
 ## 0. 最高原则（14:08 用户明确）
@@ -309,3 +311,40 @@ Claude-kiro 分组倍率 0.9，充值成本率 1.0304，USD 汇率 6.68。
 | 五价实证 | `service/uterapi_xxapi_pricing_test.go:136-166,281-311` |
 | 渠道创建 SOP | `docs-dev/channel/CREATE-CHANNEL-SOP.md` |
 | UterRoute 五价蓝本 | 2026-12-07 Uter-Router 六价方案（独立文档已删除；隔离契约由 `UTER-ROUTER-PRICE-DEFINITION-20261209.md` 与 `FOUR-CHANNEL-CODE-SPLIT-PLAN-20261207.md` 覆盖） |
+
+---
+
+## 12. 2026-12-10 最终裁决（覆盖上文旧口径）
+
+### 12.1 适用范围
+
+用户确认 `uterclaude` / `utergpt` / `uterroute` 三个品牌的计算口径、显示名称与七语言文案全部统一改造。legacy `uterapi`（provider=uterapi）与 newapi-compatible 渠道保持旧计算口径，避免存量价格行漂移；但定价卡上的「官方 / 优特」标签按用户确认统一改为「优特原价 / 优特售价」。
+
+### 12.2 六价唯一契约
+
+| # | 新名称 | 定义 | 字段 | 计算 |
+|---|---|---|---|---|
+| ① | 官网原价 | 从大模型官网直接获取的官方价，仅展示 | `Tiers` | 官网标价；不参与任何计费 |
+| ② | 渠道原价 | `billing_expr` 首档表达式系数原值，`factor=1`，不含 `group_ratio`、充值成本率与汇率 | `CardOriginalPrice` / `CardOriginalTiers` | 首档系数原值 |
+| ③ | 优特原价 | 等于②，不计算充值成本率，不计算汇率 | `ChannelOriginalPrice` | `③ = ②` |
+| ④ | 渠道售价 | ② 乘分组倍率后只做纯汇率换算 | `ChannelPrice` / `ChannelPriceTiers` | `④ = ② × group_ratio ÷ USD汇率` |
+| ⑤ | 优特进价 | 在④基础上计算充值成本率 | `PurchasePricing` | `⑤ = ④ × 充值成本率` |
+| ⑥ | 优特售价 | 基于定价规则计算，中继扣款唯一价格 | `InternalPricing` | 由 `service/channel_batch_pricing.go` 规则生成 |
+
+换算链：`①仅展示；②=首档系数；③=②；④=②×group_ratio÷USD汇率；⑤=④×充值成本率；⑥=定价规则产物`。
+
+关键隔离：充值成本率只允许出现在⑤；④不得再乘 `1.0304`/`6.886` 等 provider 成本率；③恒等于②，禁止二次缩放。Uter-Router ④的 credit dollars 面值在 `UterRouteChannelPricingRecordsWithMapping` 中单独乘纯汇率因子转为真实美元，⑥仍保持 credit dollars 语义，不改 relay 扣款路径。
+
+### 12.3 已落地修改
+
+- 后端：`service/uterapi_credit_exchange_rate.go` 拆分 `factor=1/汇率` 与 `channelFactor=充值成本率/汇率`；品牌渠道③逐维复制②，④只用 `factor`；legacy 渠道保持旧口径。
+- 后端：`service/upstream_uterroute.go` ④单独乘纯汇率因子，⑤由 `uterRoutePurchasePricing` 基于④生成，⑥不变。
+- 契约：`model/channel_model_pricing.go`、`model/pricing.go`、`model/option.go`、`service/generic_upstream_pricing.go` 注释与字段口径同步。
+- 前端：`web/src/features/channel-settings/lib/router-price-labels.ts` 三品牌统一 key；`web/src/features/pricing/components/model-card.tsx` 卡片「官方」行改为 `Uter original price`、「优特」行改为 `Uter sale price`；其余价格展示组件同类替换。
+- 语言：`web/src/i18n/locales/{en,zh,zh-TW,fr,ru,ja,vi}.json` 统一六个基准名称与四段说明文案；新 key `Uter original price`、`Uter sale price (1x)` 七语言齐全。
+
+### 12.4 回归门禁
+
+- 后端：`go test ./service/ -count=1` 通过；`go test ./controller/ -count=1` 通过。
+- 前端：`bun run typecheck`、`bun run i18n:check` 通过；价格改名定向 `vitest` 236/236 通过。
+- 已知基线：`bun run lint` 存在 47 个与本次改动无关的既有 error；`bun run format:check` 存在大范围既有格式差异。未删除测试、未放宽断言、未批量格式化无关文件。

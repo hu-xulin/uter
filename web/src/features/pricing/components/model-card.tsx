@@ -16,13 +16,31 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronRight, ImageOff } from '@/components/ui/hugeicon-adapter'
 import { Fragment, memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import { ChevronRight, ImageOff } from '@/components/ui/hugeicon-adapter'
 import { Heading, Text } from '@/design-system'
 import type { VisualPrice } from '@/features/pricing/lib/billing-expression/visual'
 import {
@@ -118,7 +136,9 @@ function tierKey(value: string): string {
  * 其他渠道继续沿用「平台价或官方价有值即渲染」的双侧判定。
  */
 function usesRouterSalePriceOnly(model: PricingModel): boolean {
-  return (model.channel_price_provider ?? '').trim().toLowerCase() === 'uterroute'
+  return (
+    (model.channel_price_provider ?? '').trim().toLowerCase() === 'uterroute'
+  )
 }
 
 /**
@@ -544,13 +564,13 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     priceSummary = (
       <div className='col-span-full grid min-w-0 grid-cols-2 items-baseline gap-x-4 gap-y-1.5'>
         <span className='text-muted-foreground text-sm'>
-          {i18n.language?.startsWith('zh') ? '优特' : 'Uter'}
+          {t('Uter sale price')}
         </span>
         <span className='text-sm font-semibold tabular-nums'>
           {formatSecondPrice(cardPerSecond)}
         </span>
         <span className='text-muted-foreground text-sm whitespace-nowrap'>
-          {t('Original')}
+          {t('Uter original price')}
         </span>
         <span className='text-muted-foreground text-sm tabular-nums'>
           <span className='flex flex-col items-start'>
@@ -588,14 +608,14 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           <span className='text-warning'>
             {t('Special billing expression')}
           </span>
-          <code className='text-muted-foreground text-mono mt-1 line-clamp-2 block font-mono break-all'>
+          <code className='text-muted-foreground text-mono-base mt-1 line-clamp-2 block font-mono break-all'>
             {dynamicSummary.rawExpression}
           </code>
         </div>
       )
     } else if (dynamicSummary.entries.length > 0) {
       const dims = dynamicSummary.entries
-      const uterLabel = i18n.language?.startsWith('zh') ? '优特' : 'Uter'
+      const uterLabel = t('Uter sale price')
       const officialEntries = officialSummary?.entries ?? []
       // 单维度的任务计费（image_count / seconds）单位已由计费徽标给出，
       // 表头只会重复同一个单位，所以不渲染。token 计费的维度名
@@ -687,9 +707,66 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               </span>
             ))}
             <span className='text-muted-foreground text-sm whitespace-nowrap'>
-              {t('Original')}
+              {t('Uter original price')}
             </span>
             {dims.map((entry) => {
+              // ②优特原价多档（B1）：上游 billing_expr 的每档真值，逐档对齐
+              // 划线行。这些金额都由后端从上游表达式原文提取、零推算；只有
+              // 官方价链拿不到多档（视频按秒模型）时才用，且严格按 label 匹配
+              // 优特售价档位，绝不按下标回退、绝不跨档造价。
+              const cardOriginalTiers = props.model.card_original_tiers
+              if (
+                entry.tierPrices &&
+                entry.tierPrices.length > 1 &&
+                cardOriginalTiers &&
+                cardOriginalTiers.length > 1 &&
+                !props.model.channel_official_tiers?.length
+              ) {
+                return (
+                  <span
+                    key={`o-${entry.key}`}
+                    className='text-muted-foreground text-sm tabular-nums'
+                  >
+                    <span
+                      data-testid='card-original-multi-tier-row'
+                      className='inline-grid grid-flow-col grid-rows-2 items-baseline gap-x-3 gap-y-0.5'
+                    >
+                      {visibleTierSlice(cardOriginalTiers).map((tier) => {
+                        const matchedSale = entry.tierPrices?.find(
+                          (candidate) =>
+                            compactTierDisplayLabel(candidate.label)
+                              .toUpperCase() ===
+                            compactTierDisplayLabel(tier.label).toUpperCase()
+                        )
+                        return (
+                          <Fragment key={tier.label}>
+                            <span
+                              title={`${tier.label} | ${tier.currency ?? 'USD'} | ${tier.source ?? 'billing_expr'}`}
+                              className={cn(
+                                'whitespace-nowrap',
+                                tier.usd > 0 &&
+                                  Number.isFinite(tier.usd) &&
+                                  'line-through'
+                              )}
+                            >
+                              {formatDynamicUnitPrice(
+                                tier.usd,
+                                officialFormatOptions
+                              )}
+                              （
+                              {matchedSale
+                                ? tierDisplayLabel(matchedSale)
+                                : compactTierDisplayLabel(tier.label)}
+                              ）
+                            </span>
+                            <span className='whitespace-nowrap' />
+                          </Fragment>
+                        )
+                      })}
+                    </span>
+                  </span>
+                )
+              }
               // 后端下发的渠道权威官方多档（如百炼 happyhorse 的 720P/1080P，
               // 由 normalized_pricing.raw_components[].normalized_usd 提升）。
               // 优特价已逐档展示时，官方价必须同档展示，并按相同档位 label
@@ -1115,7 +1192,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </span>
         ))}
         <span className='text-sm font-semibold whitespace-nowrap'>
-          {i18n.language?.startsWith('zh') ? '优特' : 'Uter'}
+          {t('Uter sale price')}
         </span>
         {dims.map((d) => (
           <span
@@ -1126,7 +1203,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </span>
         ))}
         <span className='text-muted-foreground text-sm whitespace-nowrap'>
-          {t('Original')}
+          {t('Uter original price')}
         </span>
         {dims.map((d) => (
           <span
@@ -1170,7 +1247,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     const requestRatio = backendVerifiedDimensionRatio(comparison, 'request')
     const percent = backendDiscountPercent(requestRatio) ?? 0
     const markup = !noBillableSale ? backendMarkupText(requestRatio) : null
-    const uterLabel = i18n.language?.startsWith('zh') ? '优特' : 'Uter'
+    const uterLabel = t('Uter sale price')
     const dims = [
       {
         key: 'request',
@@ -1235,7 +1312,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </span>
         ))}
         <span className='text-muted-foreground text-sm whitespace-nowrap'>
-          {t('Original')}
+          {t('Uter original price')}
         </span>
         {dims.map((d) => (
           <span

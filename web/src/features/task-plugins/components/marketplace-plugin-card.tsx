@@ -17,16 +17,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   ArrowUpCircle,
   CheckCircle2,
   Download,
   TriangleAlert,
 } from '@/components/ui/hugeicon-adapter'
-import { useTranslation } from 'react-i18next'
-
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { getChannelTypeLabel } from '@/features/channel-settings/lib'
 import { resolveLocalizedText } from '@/lib/localized-text'
 

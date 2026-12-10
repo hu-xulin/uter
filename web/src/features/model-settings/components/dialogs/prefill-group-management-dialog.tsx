@@ -17,14 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Layers3,
-  Loader2,
-  Pencil,
-  Plus,
-  RefreshCcw,
-  Trash2,
-} from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -51,6 +43,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import {
+  Layers3,
+  Loader2,
+  Pencil,
+  Plus,
+  RefreshCcw,
+  Trash2,
+} from '@/components/ui/hugeicon-adapter'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -204,7 +204,7 @@ export function PrefillGroupManagementDialog({
                   <StatusBadge variant={meta.badge} size='sm' copyable={false}>
                     {t(meta.label)}
                     <span className='text-muted-foreground'>·</span>
-                    <span className='text-muted-foreground text-mono font-mono'>
+                    <span className='text-muted-foreground text-mono-base font-mono'>
                       #{group.id}
                     </span>
                   </StatusBadge>
@@ -416,7 +416,7 @@ export function PrefillGroupManagementDialog({
         <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-md border p-2 text-sm'>
           <div className='flex flex-wrap items-center gap-2'>
             <Button size='sm' onClick={onCreateGroup}>
-              <Plus className='mr-2 h-4.5 w-4.5' />
+              <Plus className='h-4.5 w-4.5' />
               {t('New Group')}
             </Button>
             <Button
@@ -426,9 +426,9 @@ export function PrefillGroupManagementDialog({
               disabled={isFetching}
             >
               {isFetching ? (
-                <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                <Loader2 className='h-4.5 w-4.5 animate-spin' />
               ) : (
-                <RefreshCcw className='mr-2 h-4.5 w-4.5' />
+                <RefreshCcw className='h-4.5 w-4.5' />
               )}
               {t('Refresh')}
             </Button>

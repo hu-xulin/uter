@@ -480,17 +480,17 @@ ValidateUterRouteMirror(snapshot) -> MirrorReport{OK bool, Failures []MirrorFail
 
 ## 13. 实施状态（2026-12-10 核查更新）
 
-**状态：PARTIALLY_VERIFIED（代码已实施并测试；纯镜像 opt-in 需运营手动开启）**
+**状态：PARTIALLY_VERIFIED（代码已实施并测试；纯镜像默认开启，运营可手工关闭）**
 
 | 项 | 状态 | 证据 |
 |---|---|---|
 | L0/L1/L2 三层保真镜像 | 已实现 | `service/uterroute_mirror_canonical.go`、`uterroute_mirror_l1.go`、`uterroute_mirror_l2.go` |
 | 运行时门禁 V1~V28 | 已实现并接线 | `service/uterroute_mirror_guard.go`；同步链路 `service/uterroute_upstream_task.go:347` 的 `ValidateUterRouteMirror`，失败整批 fail-closed |
 | 全文档哈希判同 + 全字段 diff | 已实现 | `TestUterRouteDocumentFingerprintCanonicalMatrix`、`TestDiffUterRouteUpstreamRawFields` |
-| D1 漂移仅告警 / D2 新模型跟随 / D3 售价默认镜像 | 已实现（默认关闭） | `service/uterroute_mirror_mode.go`；`TestUterRouteMirror*` |
+| D1 漂移仅告警 / D2 新模型跟随 / D3 售价默认镜像 | 已实现（默认开启，可手工关闭） | `service/uterroute_mirror_mode.go`；`TestUterRouteMirrorDefaultOnMatrix`、`TestUterRouteMirror*` |
 | L1 规范随价格行落库 | 已实现 | `ChannelOfficialPricing.MirrorSpec`（`model/channel_model_pricing.go`）+ 写入 `service/upstream_uterroute.go` + 读取契约测试 |
-| 纯镜像模式运营 opt-in | **未配置（BLOCKED: AUTHORIZATION_REQUIRED）** | 开关写入函数 `SetUterRouteMirrorMode` 存在且禁 AI 自动开启；运营 API + 界面入口本轮补齐；本地 option 表 0 行 |
+| 纯镜像模式默认状态 | 未配置渠道默认开启；显式 false 才关闭 | `UterRouteMirrorModeEnabled` 缺省视为开启；`SetUterRouteMirrorMode(id,false)` 显式落库关闭；运营 API + 两处界面开关可手工切换；禁 AI 自动改写 |
 
-结论：代码侧镜像能力已交付并通过定向测试；真正进入纯镜像行为仍需运营在「系统设置 → 模型 → Uter-Router 镜像模式」显式开启目标渠道。未取得线上端到端回放证据，不宣称 FULLY_VERIFIED。
+结论：代码侧镜像能力已交付并通过定向测试；未显式关闭的 Uter-Router 渠道默认进入纯镜像行为，运营可在「系统设置 → 模型 → Uter-Router 镜像模式」或渠道编辑页手工关闭。未取得线上端到端回放证据，不宣称 FULLY_VERIFIED。
 
 原状态记录（2026-12-09）：代码实施属独立后续阶段，本轮未修改任何代码、字段值或数据。

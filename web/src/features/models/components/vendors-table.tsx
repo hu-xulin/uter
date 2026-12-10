@@ -19,7 +19,6 @@ For commercial licensing, please contact support@uter.ai
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-import { MoreHorizontal } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -37,6 +36,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { MoreHorizontal } from '@/components/ui/hugeicon-adapter'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { formatTimestampToDate } from '@/lib/format'
 import { getLobeIcon } from '@/lib/lobe-icon'

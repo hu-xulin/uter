@@ -51,13 +51,6 @@ import {
 } from '@codemirror/view'
 import { tags as highlightTags } from '@lezer/highlight'
 import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  CopyIcon,
-  DownloadIcon,
-} from '@/components/ui/hugeicon-adapter'
-import {
   type ComponentProps,
   createContext,
   type CSSProperties,
@@ -73,6 +66,13 @@ import { useTranslation } from 'react-i18next'
 import type { BundledLanguage } from 'shiki'
 
 import { Button } from '@/components/ui/button'
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  DownloadIcon,
+} from '@/components/ui/hugeicon-adapter'
 import {
   Tooltip,
   TooltipContent,
@@ -165,13 +165,14 @@ const codeMirrorTheme = EditorView.theme({
   '&': {
     background: 'transparent',
     color: 'var(--ds-color-code-foreground)',
-    fontSize: '13px',
+    // UDS 8.0.0 §24（2026-12-10 修订）：全站代码统一 14px/22px，只有首页
+    // hero 终端演示区保留 13px/20px。禁止写死 px，否则主题放大档不跟随。
+    fontSize: 'var(--text-mono-code)',
   },
   '.cm-content': {
     caretColor: 'var(--ds-color-code-cursor)',
     fontFamily: 'var(--font-mono)',
-    // UDS 8.0.0 §24 / §04：代码 13px/20px（`--text-mono--line-height`）。
-    lineHeight: 'var(--text-mono--line-height)',
+    lineHeight: 'var(--text-mono-code--line-height)',
     minHeight: 'var(--code-editor-min-height)',
     minWidth: 'max-content',
     padding: '1rem 1rem 1rem 0',
@@ -191,8 +192,8 @@ const codeMirrorTheme = EditorView.theme({
     borderRight: '0',
     color: 'var(--ds-color-code-gutter)',
     fontFamily: 'var(--font-mono)',
-    fontSize: '13px',
-    lineHeight: 'var(--text-mono--line-height)',
+    fontSize: 'var(--text-mono-code)',
+    lineHeight: 'var(--text-mono-code--line-height)',
     // CodeMirror already accounts for the content's vertical padding.
     padding: '0 1rem 0 0',
   },

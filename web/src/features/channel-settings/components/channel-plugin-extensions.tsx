@@ -16,10 +16,28 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronRight } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import { ChevronRight } from '@/components/ui/hugeicon-adapter'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
 import { resolveLocalizedText } from '@/lib/localized-text'
 
@@ -63,7 +81,7 @@ export function ChannelPluginExtensions(props: {
             type='button'
             variant='ghost'
             size='sm'
-            className='max-w-full min-w-0 gap-1.5 px-1.5 font-normal'
+            className='max-w-full min-w-0 gap-2 px-1.5 font-normal'
             aria-haspopup='dialog'
             aria-label={`${plugin.name} ${selectionLabel}`}
             title={description ? `${plugin.name}: ${description}` : plugin.name}

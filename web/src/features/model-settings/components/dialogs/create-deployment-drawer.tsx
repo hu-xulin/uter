@@ -187,7 +187,11 @@ export function CreateDeploymentDrawer({
   }, [hardwareId, hardwareOptions, gpuCount, form])
 
   const { data: replicasData, isLoading: isLoadingReplicas } = useQuery({
-    queryKey: ['model-setting-deployment-available-replicas', hardwareId, gpuCount],
+    queryKey: [
+      'model-setting-deployment-available-replicas',
+      hardwareId,
+      gpuCount,
+    ],
     queryFn: async () =>
       requireServerSuccess(
         await getAvailableReplicas({

@@ -510,7 +510,7 @@ export function NotificationTab({
       {/* Save Button */}
       <div className='flex justify-end'>
         <Button onClick={handleSave} disabled={loading}>
-          {loading && <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />}
+          {loading && <Loader2 className='h-4.5 w-4.5 animate-spin' />}
           {loading ? t('Saving...') : t('Save Settings')}
         </Button>
       </div>

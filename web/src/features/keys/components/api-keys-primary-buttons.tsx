@@ -63,7 +63,7 @@ export function ApiKeysPrimaryButtons() {
   return (
     <div className='flex flex-wrap gap-2'>
       <Popover>
-        <PopoverTrigger render={<Button variant='outline' size='sm' />}>
+        <PopoverTrigger render={<Button variant='outline' size='sm'/>}>
           <Link2 aria-hidden='true' className='size-4' />
           {t('API Addresses')}
           <ChevronDown aria-hidden='true' className='size-4' />
@@ -89,7 +89,7 @@ export function ApiKeysPrimaryButtons() {
                     <ItemTitle className='line-clamp-none break-all'>
                       {address.route}
                     </ItemTitle>
-                    <code className='text-mono font-mono break-all select-text'>
+                    <code className='text-mono-base font-mono break-all select-text'>
                       {address.url}
                     </code>
                     {address.description && (

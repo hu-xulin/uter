@@ -91,17 +91,19 @@ function typeKeys(value: string) {
 
 // ── 创建态：对齐 newapi 的四步结构（每一步可达） ────────────────
 
-test('Uter-API 创建向导展示四步且每一步都可切换，价格控件在 Other Settings', async () => {
+test('Uter-API 创建向导展示六步且每一步都可切换，价格控件在价格与定价步骤', async () => {
   const user = userEvent.setup()
   await pickUterApi(user)
 
   const steps = [
     /Connection & Models/,
+    /Prices & Pricing/,
+    /Detection & Updates/,
     /Routing & Mapping/,
     /Request & Response/,
-    /Other Settings/,
+    /Other & Confirm/,
   ]
-  expect(screen.getAllByRole('tab')).toHaveLength(4)
+  expect(screen.getAllByRole('tab')).toHaveLength(6)
   for (const step of steps) {
     const tab = screen.getByRole('tab', { name: step })
     await user.click(tab)
@@ -110,7 +112,8 @@ test('Uter-API 创建向导展示四步且每一步都可切换，价格控件�
   expect(screen.queryByRole('tab', { name: /Fetch prices/ })).toBeNull()
   expect(screen.queryByRole('tab', { name: /Configure prices/ })).toBeNull()
   expect(screen.queryByRole('tab', { name: /Automatic updates/ })).toBeNull()
-  // Channel pricing is composed into the last wizard step, not another tab.
+  // Channel pricing lives in the Prices & Pricing step.
+  await user.click(screen.getByRole('tab', { name: /Prices & Pricing/ }))
   expect(screen.getByRole('group', { name: 'Channel pricing' })).toBeVisible()
   expect(
     screen.queryByText(
@@ -133,7 +136,7 @@ test('Uter-API 未选分组直接创建：报错并跳回连接步骤，不发�
   const user = userEvent.setup()
   await pickUterApi(user)
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() =>
@@ -153,7 +156,7 @@ test('Uter-API 选了分组但密钥为空：报错且不发请求', async () =>
   await pickUterApi(user)
   await pickGroup(user, 'Claude Standard')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() =>
@@ -193,7 +196,7 @@ test('其他分组有已存密钥不能给当前分组的留空行兜底', async
   await pickUterApi(user)
   await pickGroup(user, 'Claude Standard')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() =>
@@ -211,7 +214,7 @@ test('Uter-API 密钥仅含空白行：视为无密钥，不发请求', async ()
   await pickGroup(user, 'Claude Standard')
   typeKeys('   \n\t\n  ')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() =>
@@ -240,7 +243,7 @@ test('Uter-API 单密钥模式只提交第一行 key', async () => {
   await pickGroup(user, 'Claude Standard')
   typeKeys('sk-a\nsk-b')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
@@ -258,7 +261,7 @@ test('Uter-API 批量模式每个 key 建一个渠道并去重', async () => {
   await pickMode(user, 'Batch Add (one key per line)')
   typeKeys('sk-a\n\nsk-b\nsk-a\n  sk-c  \n')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
@@ -277,7 +280,7 @@ test('Uter-API 多密钥模式把去重后的 key 放在同一个渠道', async 
   await pickMode(user, 'Multi-Key Mode (multiple keys, one channel)')
   typeKeys('sk-a\n\nsk-b\nsk-a\n  sk-c  \n')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
@@ -303,7 +306,7 @@ test('Uter-API 创建时只能选一个分组，一次只创建一个渠道', as
   await pickMode(user, 'Multi-Key Mode (multiple keys, one channel)')
   typeKeys('sk-a\nsk-b')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
@@ -396,7 +399,7 @@ test.each(uterFamilyProviderCases)(
 
     await pickGroup(user, pickLabel)
     typeKeys('sk-a')
-    await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+    await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
     await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
     await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
@@ -479,7 +482,7 @@ test.each(nameInputCases)(
     await pickGroup(user, 'Claude Economy')
     typeKeys('sk-a')
 
-    await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+    await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
     await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
     if (expected === null) {
@@ -506,7 +509,7 @@ test('名称输入后切换分组与密钥模式仍保留用户名', async () =>
   await pickMode(user, 'Batch Add (one key per line)')
   typeKeys('sk-a\nsk-b')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
@@ -584,7 +587,7 @@ test.each(uterApiKeyCases)(
     if (mode) await pickMode(user, mode)
     typeKeys(value)
 
-    await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+    await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
     await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
     await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
@@ -607,7 +610,7 @@ test('Uter-API 创建成功：提示成功并关闭抽屉', async () => {
   await pickGroup(user, 'Claude Economy')
   typeKeys('sk-ok')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() =>
@@ -642,7 +645,7 @@ test('Uter-API 创建成功只走专用创建端点，不额外调用批量定�
   await pickGroup(user, 'Claude Economy')
   typeKeys('sk-ok')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   // Uter-API prices are applied by the dedicated create endpoint. Creating a
@@ -674,7 +677,7 @@ test('Uter-API 任一分渠道价格同步失败：提示 warning 而非 success
   await pickGroup(user, 'Claude Standard')
   typeKeys('sk-ok')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() =>
@@ -692,7 +695,7 @@ test('Uter-API 创建请求抛错：提示服务端错误且不误报成功', as
   await pickGroup(user, 'Claude Standard')
   typeKeys('sk-ok')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   // handleServerError preserves the concrete server reason over the fallback.
@@ -715,7 +718,7 @@ test('Uter-API created=0：服务端业务失败不误报成功、抽屉保持�
   await pickGroup(user, 'Claude Standard')
   typeKeys('sk-ok')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() =>
@@ -725,7 +728,7 @@ test('Uter-API created=0：服务端业务失败不误报成功、抽屉保持�
   )
   expect(toast.success).not.toHaveBeenCalled()
   expect(
-    screen.getByRole('tab', { name: /Other Settings/ })
+    screen.getByRole('tab', { name: /Other & Confirm/ })
   ).toBeInTheDocument()
 })
 
@@ -738,7 +741,7 @@ test('Uter-API 分组列表为空：分组下拉无可选项且无法创建', as
 
   await user.click(screen.getByRole('combobox', { name: 'Group' }))
   await waitFor(() => expect(screen.queryAllByRole('option')).toHaveLength(0))
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
   await waitFor(() =>
     expect(toast.error).toHaveBeenCalledWith(
@@ -764,14 +767,14 @@ test('Uter-API 分组查询失败：显示上游未配置提示与重试，而�
   expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
 })
 
-test('Uter-API 向导不再展示 Fetch prices 独立步骤，价格控件在 Other Settings', async () => {
+test('Uter-API 向导不再展示 Fetch prices 独立步骤，价格控件在价格与定价步骤', async () => {
   const user = userEvent.setup()
   await pickUterApi(user)
   await pickGroup(user, 'Claude Standard')
 
   expect(screen.queryByRole('tab', { name: /Fetch prices/ })).toBeNull()
   expect(screen.queryByText('No published prices for this group.')).toBeNull()
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Prices & Pricing/ }))
   expect(screen.getByRole('group', { name: 'Channel pricing' })).toBeVisible()
   expect(
     screen.queryByText(
@@ -1078,7 +1081,7 @@ test('Uter-API 选择 Claude 分组后品牌编辑区预填内置 logo', async (
   await pickUterApi(user)
   await pickGroup(user, 'Claude Standard')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
 
   expect(screen.getByLabelText('Logo image')).toHaveValue(
     '/brand-logos/claude-light.png'
@@ -1099,7 +1102,7 @@ test('Uter-API 切换分组时更新预填 logo，但保留手工填写的 logo'
   await pickUterApi(user)
   await pickGroup(user, 'Claude Standard')
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   expect(screen.getByLabelText('Logo image')).toHaveValue(
     '/brand-logos/claude-light.png'
   )
@@ -1112,7 +1115,7 @@ test('Uter-API 切换分组时更新预填 logo，但保留手工填写的 logo'
   )
   await user.click(screen.getByRole('tab', { name: /Connection & Models/ }))
   await pickGroup(user, 'Codex Standard')
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
 
   expect(screen.getByLabelText('Logo image')).toHaveValue(
     'https://cdn.example/custom.png'
@@ -1160,7 +1163,7 @@ test('Uter-API 编辑态改分组时按家族更新内置 logo', async () => {
   await user.click(
     await screen.findByRole('option', { name: /Codex Standard/i })
   )
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
 
   expect(screen.getByLabelText('Logo image')).toHaveValue(
     '/brand-logos/openai-light.png'
@@ -1208,7 +1211,7 @@ test('Uter-API 编辑态手填 logo 改分组时不被覆盖', async () => {
   await user.click(
     await screen.findByRole('option', { name: /Codex Standard/i })
   )
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
 
   expect(screen.getByLabelText('Logo image')).toHaveValue(
     'https://cdn.example/custom.png'

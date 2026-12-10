@@ -256,7 +256,7 @@ export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
           <div className='ml-auto flex items-center gap-2 pr-2 sm:pr-3'>
             {/* 在线指示点：辉光是状态语义（亮着 = 在线），不是层级投影 */}
             <span className='bg-term-online inline-block size-1.5 rounded-full shadow-(--ds-glow-online)' />
-            <span className='text-term-dim-3 text-mono-code font-mono uppercase'>
+            <span className='text-term-dim-3 text-mono font-mono uppercase'>
               200 ok
             </span>
           </div>
@@ -271,7 +271,7 @@ export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
         >
           <span
             className={cn(
-              'rounded-md px-1.5 py-0.5 font-mono text-mono-code font-semibold',
+              'rounded-md px-1.5 py-0.5 font-mono text-mono font-semibold',
               accent.badge
             )}
           >
@@ -279,7 +279,7 @@ export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
           </span>
           <code
             className={cn(
-              'text-term-dim-1 truncate font-mono text-mono-code transition-opacity ds-motion-marketing-fast',
+              'text-term-dim-1 truncate font-mono text-mono transition-opacity ds-motion-marketing-fast',
               transitioning ? 'opacity-0' : 'opacity-100'
             )}
           >
@@ -288,7 +288,7 @@ export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
         </div>
 
         {/* Body — fixed rows so neither block shifts when switching demos */}
-        <div className='text-mono-code grid h-[400px] grid-rows-[235px_minmax(0,1fr)] font-mono'>
+        <div className='text-mono grid h-[400px] grid-rows-[235px_minmax(0,1fr)] font-mono'>
           {/* Request */}
           <RequestBlock demo={demo} transitioning={transitioning} />
 
@@ -305,23 +305,23 @@ export function HeroTerminalDemo(props: HeroTerminalDemoProps) {
         >
           <div className='text-term-dim-3 flex items-center gap-3 text-xs tabular-nums'>
             <span className='flex items-center gap-1'>
-              <span className='text-mono-code font-mono'>{demo.latency}</span>
+              <span className='text-mono font-mono'>{demo.latency}</span>
               <span className='uppercase'>ms</span>
             </span>
             <span className='bg-term-dot size-1 rounded-full' />
             <span className='flex items-center gap-1'>
-              <span className='text-mono-code font-mono'>{demo.tokens}</span>
+              <span className='text-mono font-mono'>{demo.tokens}</span>
               <span className='uppercase'>tokens</span>
             </span>
             <span className='bg-term-dot size-1 rounded-full' />
             <span className='flex items-center gap-1'>
               <span className='uppercase'>cost</span>
-              <span className='text-mono-code font-mono'>
+              <span className='text-mono font-mono'>
                 ${(demo.tokens * 0.00003).toFixed(5)}
               </span>
             </span>
           </div>
-          <span className='text-term-dim-4 text-mono-code font-mono uppercase'>
+          <span className='text-term-dim-4 text-mono font-mono uppercase'>
             stream · sse
           </span>
         </div>

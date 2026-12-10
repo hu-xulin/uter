@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { ChevronDownIcon, PaperclipIcon } from '@/components/ui/hugeicon-adapter'
 import type { ComponentProps } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -27,6 +26,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import {
+  ChevronDownIcon,
+  PaperclipIcon,
+} from '@/components/ui/hugeicon-adapter'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 

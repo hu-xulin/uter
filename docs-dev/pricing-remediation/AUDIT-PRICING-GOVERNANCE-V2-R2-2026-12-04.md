@@ -134,7 +134,7 @@ REAL-CALL 报告声称的门禁（定向 + 全量 exit 0）与本次复跑在**�
 ### P2 —— 补齐与卫生
 
 10. **文档同步**：model_fallback（N2）补 Phase 文档与监测证据（含 H2 销售价基准在替换模型后的一致性说明）；VERSION v1.9.58 的发布内容清单需涵盖本轮全部定价改动。
-11. **提交卫生**（N5）：提交前 `git status` 逐项甄别 `docs/audit/evidence/`、`reports/*.html`、`.uap/state`、本地 `one-api.db`；按 AGENTS §9 用显式路径暂存。
+11. **提交卫生**（N5）：提交前 `git status` 逐项甄别 `docs/audit/evidence/`、`reports/*.html`、`.uap/state`、本地 `uter.db`；按 AGENTS §9 用显式路径暂存。
 12. **fx 单维失效端到端测试**（§3.4 残留）：构造"仅汇率变化"场景，断言官方参考价缓存重建且销售价计费链使用新汇率的版本一致（§5.2"自动更新时汇率是否使用同一版本"）。
 13. **§3.5 转换器**（F12）与 **§14 矩阵剩余 21 项**（时间档位边界/夏令时/汇率方向/重复换算/批次不完整等）按 Phase 计划补生产路径用例；优先"仅 Input 更新不得发布不完整批次"（与 P0-1 同批实施）。
 14. **运行时复核**（REAL-CALL 未决项）：获得授权后 rebuild `uter-bin` 并重启，复跑一次监测，确认四级链 status 非空且 fail-closed，闭环 `IMPLEMENTED_NOT_VERIFIED → VERIFIED`。

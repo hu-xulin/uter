@@ -88,7 +88,7 @@ async function createDraft(user: ReturnType<typeof userEvent.setup>) {
     }),
     'bailian-matrix-model{enter}'
   )
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
   // Uter-Bailian creates the real channel directly; there is no draft row.
   await waitFor(() =>

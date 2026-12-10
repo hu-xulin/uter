@@ -19,12 +19,12 @@ For commercial licensing, please contact support@uter.ai
 import { useQueryClient, useIsFetching, useQuery } from '@tanstack/react-query'
 import { useNavigate, getRouteApi } from '@tanstack/react-router'
 import type { Table } from '@tanstack/react-table'
-import { Eye, EyeOff } from '@/components/ui/hugeicon-adapter'
 import { useState, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import { Eye, EyeOff } from '@/components/ui/hugeicon-adapter'
 import {
   Select,
   SelectContent,

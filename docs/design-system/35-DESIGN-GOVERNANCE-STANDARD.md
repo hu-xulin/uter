@@ -26,13 +26,15 @@ Token / Component / Page / Dependency Graph / Acceptance Matrix / Deprecated / E
 
 1. 八份注册表：TOKEN-REGISTRY.json / COMPONENT-REGISTRY.json / PAGE-REGISTRY.json / DEPENDENCY-GRAPH.json / ACCEPTANCE-MATRIX.json / DEPRECATED-REGISTRY.json / EXCEPTION-REGISTRY.json + TOKEN-MANIFEST.json
 2. 所有注册表由 build.mjs 从 TOKEN-MANIFEST.json + 真实仓库扫描生成；禁止手工维护第二份数值
-3. Automated Checks：`check-design-system-8.0.0.mjs` 覆盖 Token 唯一性 / 完整性 / Light-Dark 完整性 / 未登记色值 / 未登记字号 / 未登记间距 / 未登记圆角 / 未登记阴影 / 未登记动效 / 依赖一致性 / Registry 一致性 / 渐变采样 / syntax 完整性 / 单一渐变出口
-4. 组件检查：8 个基础状态 + Responsive 必须逐一登记到 ACCEPTANCE-MATRIX.json
-5. 无障碍检查：axe-core / WCAG Contrast / Keyboard / Focus Visibility / Screen Reader / Reduced Motion 六类
-6. Visual Regression：至少覆盖 15 类页面 / 组件 × Light / Dark × Mobile / Desktop，保留截图、差异报告、运行日志
-7. CI Gate：本机门禁为 `bun run typecheck` / `lint` / `test` / `lint:design:strict` / `copyright:check` / `build:check`；设计系统检查器以独立脚本接入，未通过禁止变更数值
-8. 不得通过跳过测试、降低阈值、删除断言或扩大例外获得 PASS
-9. 状态判定：IMPLEMENTED / VERIFIED / ACCEPTANCE_READY / ACCEPTED 四级严格区分；ACCEPTED 只能由用户明确给出
+3. 任何新增页面或组件必须可追溯到同类已实现页面/组件与复用判定；设计门禁必须覆盖「新增页面是否沿用既有骨架与组件契约」，仅 Token 数值 PASS 不等于页面合规
+4. Automated Checks：`check-design-system-8.0.0.mjs` 覆盖 Token 唯一性 / 完整性 / Light-Dark 完整性 / 未登记色值 / 未登记字号 / 未登记间距 / 未登记圆角 / 未登记阴影 / 未登记动效 / 依赖一致性 / Registry 一致性 / 渐变采样 / syntax 完整性 / 单一渐变出口
+5. 组件检查：8 个基础状态 + Responsive 必须逐一登记到 ACCEPTANCE-MATRIX.json
+6. 无障碍检查：axe-core / WCAG Contrast / Keyboard / Focus Visibility / Screen Reader / Reduced Motion 六类
+7. Visual Regression：至少覆盖 15 类页面 / 组件 × Light / Dark × Mobile / Desktop，保留截图、差异报告、运行日志
+8. CI Gate：本机门禁为 `bun run typecheck` / `lint` / `test` / `lint:design:strict` / `copyright:check` / `build:check`；设计系统检查器以独立脚本接入，未通过禁止变更数值
+9. 不得通过跳过测试、降低阈值、删除断言或扩大例外获得 PASS
+10. 状态判定：IMPLEMENTED / VERIFIED / ACCEPTANCE_READY / ACCEPTED 四级严格区分；ACCEPTED 只能由用户明确给出
+11. 新增组件 / 页面 / 文案的验收必须包含多语言完备性：所有 UI 可见 / 可访问文字在首次实现时登记七语言，后端用户可见消息登记 en + zh；bun run lint 与 bun run i18n:check 未通过不得判定完成；`.md` 文档仍仅中文单语
 
 ## 3. Tokens
 
@@ -68,11 +70,15 @@ node web/scripts/check-design-system-8.0.0.mjs --json
 
 - 所有规范挂到可自动检查项
 - 门禁失败即停止
+- 新增页面前先登记同类页面/组件复用判定
+- 新增组件/文案首次实现即过 i18n 门禁
 
 ## 8. Don't
 
 - 删断言 / 降阈值 / 扩例外换 PASS
 - 手工维护第二份数值
+- 绕过同类组件与既有布局自行拼装
+- 接受硬编码单语 UI 文案或后续补翻译
 
 ## 9. Accessibility
 
@@ -92,10 +98,11 @@ node web/scripts/check-design-system-8.0.0.mjs --json
 
 1. 8 份注册表齐全
 2. 检查器全部项目 EXIT=0
-3. 本模块引用的每个 Token 必须能在 TOKEN-MANIFEST.json 中解析，且 CSS / TS / Showcase 三处数值一致
-4. check-design-system-8.0.0.mjs 对应检查项 EXIT=0
-5. Light / Dark 两套映射完整，无缺失键、无主题特例裸色值
-6. Do / Don’t 中的反例在全库静态扫描中命中数为 0（或已登记进 EXCEPTION-REGISTRY.json）
+3. 新增 UI 文案七语言齐全且 i18n 门禁 EXIT=0
+4. 本模块引用的每个 Token 必须能在 TOKEN-MANIFEST.json 中解析，且 CSS / TS / Showcase 三处数值一致
+5. check-design-system-8.0.0.mjs 对应检查项 EXIT=0
+6. Light / Dark 两套映射完整，无缺失键、无主题特例裸色值
+7. Do / Don’t 中的反例在全库静态扫描中命中数为 0（或已登记进 EXCEPTION-REGISTRY.json）
 
 | 检查项 | 执行方式 | 当前结果 |
 |---|---|---|

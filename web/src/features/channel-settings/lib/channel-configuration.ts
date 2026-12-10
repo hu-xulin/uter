@@ -19,18 +19,22 @@ For commercial licensing, please contact support@uter.ai
 import type { FieldErrors, FieldPath } from 'react-hook-form'
 
 import {
+  CHANNEL_TYPE_NEW_API,
   CHANNEL_TYPE_OLLAMA,
+  CHANNEL_TYPE_SGLANG,
   CHANNEL_TYPE_TASK_PLUGIN,
+  CHANNEL_TYPE_UTER,
   CHANNEL_TYPE_UTER_API,
   CHANNEL_TYPE_UTER_CLAUDE,
   CHANNEL_TYPE_UTER_GPT,
   CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_VLLM,
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
   MODEL_FETCHABLE_TYPES,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
 } from '../constants'
 import { CHANNEL_TYPE_ADVANCED_CUSTOM } from './advanced-custom'
-import { channelFormSchema, type ChannelFormValues } from './channel-form'
+import type { ChannelFormValues } from './channel-form'
 import { supportsResponsesWebSocket } from './responses-websocket'
 
 export type ChannelProviderTarget =
@@ -99,48 +103,54 @@ export type ChannelConfigurationStatus =
   | 'ready'
   | 'error'
 
-/** The four sections rendered by the upstream-aligned channel wizard. */
-export const FOUR_STEP_SECTIONS = [
+/**
+ * The six steps rendered by the channel creation wizard, in order:
+ * connection & models, prices & pricing, detection & updates, routing &
+ * mapping, request & response, other & confirm.
+ */
+export const WIZARD_STEP_IDS = [
   'connection',
+  'pricing',
+  'auto_update',
   'routing',
   'request',
   'other',
 ] as const satisfies readonly ChannelConfigurationSection[]
 
-export type FourStepSection = (typeof FOUR_STEP_SECTIONS)[number]
+export type WizardStepId = (typeof WIZARD_STEP_IDS)[number]
 
 /**
- * Map any internal configuration section onto the four wizard tabs.
+ * Map any internal configuration section onto the six wizard tabs.
  *
  * The drawer keeps its internal section state machine (models / pricing_fetch /
- * pricing_config / auto_update / review are still used by discovery effects,
- * validation jumps and the submit pipeline) while the wizard renders only the
- * upstream new-api four steps. Channel-scoped price controls resolve to
- * `other`, where the drawer composes them into the channel price section.
+ * pricing_config / review are still used by discovery effects, validation
+ * jumps and the submit pipeline) while the wizard renders six steps. Internal
+ * price steps collapse to `pricing`, upstream model detection to `auto_update`,
+ * and the review summary to `other` (Other & Confirm).
  */
-export function toFourStepSection(
+export function toWizardStep(
   section: ChannelConfigurationSection
-): FourStepSection {
+): WizardStepId {
   if (section === 'routing') return 'routing'
   if (section === 'request') return 'request'
+  if (section === 'auto_update') return 'auto_update'
   if (
-    section === 'other' ||
+    section === 'pricing' ||
     section === 'pricing_fetch' ||
-    section === 'pricing_config' ||
-    section === 'auto_update' ||
-    section === 'review'
+    section === 'pricing_config'
   ) {
-    return 'other'
+    return 'pricing'
   }
+  if (section === 'other' || section === 'review') return 'other'
   // connection, models and any future section: Connection & Models owns the
   // model picker, so all model-centric steps resolve here.
   return 'connection'
 }
 
-export function isFourStepSection(
+export function isWizardStep(
   section: ChannelConfigurationSection
-): section is FourStepSection {
-  return (FOUR_STEP_SECTIONS as readonly string[]).includes(section)
+): section is WizardStepId {
+  return (WIZARD_STEP_IDS as readonly string[]).includes(section)
 }
 
 const CONFIGURATION_BLOCKS = {
@@ -229,6 +239,49 @@ function hasConfiguredJson(value: string | undefined): boolean {
     // Preserve the presence of invalid input; validation errors take precedence.
   }
   return true
+}
+
+// Channel types whose schema requires a non-empty base URL. Mirrors the
+// superRefine rule in channel-form.ts so the status tooltip names exactly the
+// field the submit validator would reject.
+const BASE_URL_REQUIRED_TYPES = new Set<number>([
+  3,
+  36,
+  45,
+  CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER,
+  CHANNEL_TYPE_TASK_PLUGIN,
+  CHANNEL_TYPE_VLLM,
+  CHANNEL_TYPE_SGLANG,
+])
+
+/**
+ * Missing required fields for the `Connection & Models` wizard step, returned
+ * as i18n source keys so the UI can translate each name. Kept in lockstep with
+ * the submit validator (channel-form.ts) and the `ready` branch below: a field
+ * listed here is exactly one that still blocks the step. Managed credentials
+ * are exempt from key/base_url because the backend supplies them.
+ */
+export function getConnectionMissingFields(
+  values: ChannelFormValues,
+  isEditing: boolean,
+  managedCredentials: boolean
+): string[] {
+  const missing: string[] = []
+  if (!values.name?.trim()) missing.push('Name')
+  if (!values.group?.length) missing.push('User Group')
+  if (!managedCredentials && !isEditing && !values.key?.trim()) {
+    missing.push('Key')
+  }
+  if (
+    !managedCredentials &&
+    BASE_URL_REQUIRED_TYPES.has(values.type) &&
+    !values.base_url?.trim()
+  ) {
+    missing.push('Base URL')
+  }
+  return missing
 }
 
 export function getChannelConfigurationState(
@@ -322,28 +375,25 @@ export function getChannelConfigurationState(
     }
   }
 
-  // Reuse provider-specific validation without displaying errors before submit.
-  const validation = channelFormSchema.safeParse(values)
-  const connectionInvalid =
-    !validation.success &&
-    validation.error.issues.some(
-      (issue) =>
-        getChannelConfigurationSection(String(issue.path[0])) ===
-          'connection' &&
-        !(
-          managedCredentials &&
-          (String(issue.path[0]) === 'key' ||
-            String(issue.path[0]) === 'base_url')
-        )
-    )
-  if (
-    !connectionInvalid &&
-    values.name.trim() &&
-    values.type > 0 &&
-    (isEditing || managedCredentials || values.key?.trim())
-  ) {
-    sections.connection = 'ready'
+  // Connection readiness is driven by the exact fields this step owns, so the
+  // indicator updates on every keystroke. The old full-schema `safeParse`
+  // check made a filled form look permanently incomplete: `key` has no min(1)
+  // in the schema, yet the ready branch required it, and models (owned by a
+  // different step) were folded into the connection verdict.
+  const missingConnection = getConnectionMissingFields(
+    values,
+    isEditing,
+    managedCredentials
+  )
+  // Once every required field is present, reflect it as configured even before
+  // the step is "ready", so the indicator reacts immediately to input.
+  if (missingConnection.length === 0) {
+    sections.connection = 'configured'
+    if (values.type > 0) {
+      sections.connection = 'ready'
+    }
   }
+  // Field-level errors always win over the value-derived status.
   const hasConnectionFieldError = Object.keys(errors).some((field) => {
     if (managedCredentials && (field === 'key' || field === 'base_url')) {
       return false
@@ -356,5 +406,11 @@ export function getChannelConfigurationState(
   if (sections.models === 'idle' && values.models.trim()) {
     sections.models = 'configured'
   }
-  return { blocks, sections }
+  return {
+    blocks,
+    sections,
+    missing: { connection: missingConnection } as Partial<
+      Record<WizardStepId, string[]>
+    >,
+  }
 }

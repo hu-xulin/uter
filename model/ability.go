@@ -51,6 +51,75 @@ func GetAllEnableAbilityWithChannels() ([]AbilityWithChannel, error) {
 	return abilities, err
 }
 
+// GetPricingAbilitiesWithChannels is the pricing directory's single source of
+// channel/model abilities. It is the relay ability view (channels table) plus
+// one synthetic ability per (settings channel, group, model), because channels
+// created on the Channel Settings page live in channel_settings and never get
+// an abilities row of their own.
+//
+// Root cause this closes: updatePricing used to call
+// GetAllEnableAbilityWithChannels, which inner-joins the relay channels table.
+// A Uter channel created on the settings page (id >= ChannelSettingIDBase) is
+// absent from that join, so it disappeared from BOTH pricing surfaces: the
+// channel filter list (channelByID/pricingChannelsList) and the per-channel
+// price views (loadChannelInternalPrices filters price rows by channelNames).
+// Its channel_model_pricing rows were written correctly but silently dropped.
+//
+// The settings view is derived from the same authoritative fields the settings
+// page itself uses: enabled status, non-empty name, comma-separated groups and
+// models. Disabled, unnamed and empty-model channels stay out, matching the
+// relay view's contract. Relay abilities are left byte-for-byte unchanged so
+// routing, model metadata and their tests keep the exact same semantics.
+func GetPricingAbilitiesWithChannels() ([]AbilityWithChannel, error) {
+	abilities, err := GetAllEnableAbilityWithChannels()
+	if err != nil {
+		return nil, err
+	}
+	// The settings table is optional in isolated/minimal deployments (and in
+	// unit tests that only migrate the relay tables). A lookup failure must
+	// degrade to the relay ability view, never blank the whole pricing
+	// directory — otherwise a missing table would hide every relay channel.
+	settingsChannels, settingsErr := GetAllChannelSettingsAsChannels()
+	if settingsErr != nil {
+		common.SysLog(common.LogText("load channel settings for pricing abilities failed: %v", settingsErr))
+		return abilities, nil
+	}
+	for _, channel := range settingsChannels {
+		if channel == nil || !IsChannelSettingID(channel.Id) {
+			continue
+		}
+		if channel.Status != common.ChannelStatusEnabled || strings.TrimSpace(channel.Name) == "" {
+			continue
+		}
+		groups := channel.GetGroups()
+		models := channel.GetModels()
+		for _, group := range groups {
+			group = strings.TrimSpace(group)
+			if group == "" {
+				continue
+			}
+			for _, model := range models {
+				model = strings.TrimSpace(model)
+				if model == "" {
+					continue
+				}
+				abilities = append(abilities, AbilityWithChannel{
+					Ability: Ability{
+						Group:     group,
+						Model:     model,
+						ChannelId: channel.Id,
+						Enabled:   true,
+					},
+					ChannelType:   channel.Type,
+					ChannelName:   channel.Name,
+					ChannelStatus: channel.Status,
+				})
+			}
+		}
+	}
+	return abilities, nil
+}
+
 // GetEnabledChannelNamesForGroups 返回在给定分组内可用、且处于启用状态的
 // 渠道展示名（去重后按名称排序）。空名渠道不会出现在结果里。
 func GetEnabledChannelNamesForGroups(groups []string) []string {

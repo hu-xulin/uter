@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Code2, Eye, ShieldAlert } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useForm, useWatch, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -43,6 +42,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { Code2, Eye, ShieldAlert } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -1394,12 +1394,12 @@ export function PaymentSettingsSection({
                         >
                           {payMethodsVisualMode ? (
                             <>
-                              <Code2 className='mr-2 size-4.5' />
+                              <Code2 className='size-4.5' />
                               {t('JSON Editor')}
                             </>
                           ) : (
                             <>
-                              <Eye className='mr-2 size-4.5' />
+                              <Eye className='size-4.5' />
                               {t('Visual Editor')}
                             </>
                           )}
@@ -1459,12 +1459,12 @@ export function PaymentSettingsSection({
                           >
                             {amountOptionsVisualMode ? (
                               <>
-                                <Code2 className='mr-2 size-4.5' />
+                                <Code2 className='size-4.5' />
                                 {t('JSON Editor')}
                               </>
                             ) : (
                               <>
-                                <Eye className='mr-2 size-4.5' />
+                                <Eye className='size-4.5' />
                                 {t('Visual Editor')}
                               </>
                             )}
@@ -1519,12 +1519,12 @@ export function PaymentSettingsSection({
                           >
                             {amountDiscountVisualMode ? (
                               <>
-                                <Code2 className='mr-2 size-4.5' />
+                                <Code2 className='size-4.5' />
                                 {t('JSON Editor')}
                               </>
                             ) : (
                               <>
-                                <Eye className='mr-2 size-4.5' />
+                                <Eye className='size-4.5' />
                                 {t('Visual Editor')}
                               </>
                             )}
@@ -1770,17 +1770,17 @@ export function PaymentSettingsSection({
                   <ul className='list-inside list-disc space-y-1'>
                     <li>
                       {t('Webhook URL:')}{' '}
-                      <code className='text-mono bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
+                      <code className='text-mono-base bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
                         {'<ServerAddress>/api/stripe/webhook'}
                       </code>
                     </li>
                     <li>
                       {t('Required events:')}{' '}
-                      <code className='text-mono bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
+                      <code className='text-mono-base bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
                         {t('checkout.session.completed')}
                       </code>{' '}
                       {t('and')}{' '}
-                      <code className='text-mono bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
+                      <code className='text-mono-base bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
                         {t('checkout.session.expired')}
                       </code>
                     </li>
@@ -1963,7 +1963,7 @@ export function PaymentSettingsSection({
                   <ul className='list-inside list-disc space-y-1'>
                     <li>
                       {t('Webhook URL:')}{' '}
-                      <code className='text-mono bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
+                      <code className='text-mono-base bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
                         {'<ServerAddress>/api/creem/webhook'}
                       </code>
                     </li>
@@ -2058,12 +2058,12 @@ export function PaymentSettingsSection({
                         >
                           {creemProductsVisualMode ? (
                             <>
-                              <Code2 className='mr-2 size-4.5' />
+                              <Code2 className='size-4.5' />
                               {t('JSON Editor')}
                             </>
                           ) : (
                             <>
-                              <Eye className='mr-2 size-4.5' />
+                              <Eye className='size-4.5' />
                               {t('Visual Editor')}
                             </>
                           )}

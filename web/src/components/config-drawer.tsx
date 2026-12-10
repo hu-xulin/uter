@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 import { Radio as RadioPrimitive } from '@base-ui/react/radio'
 import { RadioGroup as Radio } from '@base-ui/react/radio-group'
-import { CircleCheck, Palette, RotateCcw } from '@/components/ui/hugeicon-adapter'
 import type { SVGProps } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -39,6 +38,11 @@ import {
   sideDrawerHeaderClassName,
 } from '@/components/drawer-layout'
 import { Button } from '@/components/ui/button'
+import {
+  CircleCheck,
+  Palette,
+  RotateCcw,
+} from '@/components/ui/hugeicon-adapter'
 import {
   Sheet,
   SheetContent,

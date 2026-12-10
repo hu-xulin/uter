@@ -30,7 +30,7 @@ export const DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES = 10
 
 export function defaultModelListModeForType(
   channelType: number | null | undefined
-): 'manual' | 'upstream' {
+): 'manual' | 'upstream' | 'review' {
   return channelType === CHANNEL_TYPE_UTER_API ||
     channelType === CHANNEL_TYPE_UTER_ROUTE
     ? 'upstream'
@@ -52,6 +52,7 @@ export function defaultScheduleForType(
     model_sync_interval_minutes: DEFAULT_MODEL_SYNC_INTERVAL_MINUTES,
     official_sync_interval_minutes: DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES,
     channel_sync_interval_minutes: DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES,
+    detection_interval_minutes: 0,
     model_list_mode: defaultModelListModeForType(channelType),
   }
 }

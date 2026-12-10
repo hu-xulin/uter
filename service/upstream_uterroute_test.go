@@ -11,12 +11,24 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/pkg/billingexpr"
+	"github.com/uter-ai/uter/setting/operation_setting"
 )
+
+// channelSaleUSD 按当前 USD 汇率把上游 credit dollars 面值换成真实美元，
+// 用于断言 2026-12-10 新口径的④渠道售价（②×分组折扣÷USD汇率，不含充值成本率）。
+func channelSaleUSD(credit float64) float64 {
+	rate := operation_setting.USDExchangeRate
+	if rate <= 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
+		rate = operation_setting.DefaultUSDExchangeRate
+	}
+	return credit / rate
+}
 
 const uterRoutePricingFixture = `{
   "success": true,
@@ -203,10 +215,16 @@ func TestUterRouteChannelPricingRecordsDeriveChannelPriceFromDiscount(t *testing
 	require.Contains(t, record.NormalizedPricing, `"unit":"per_1m_token"`)
 	require.NotContains(t, record.NormalizedPricing, `"OFFICIAL_API"`)
 
-	// Channel price is the official price times the upstream group discount,
-	// never the official price itself.
-	require.Contains(t, record.NormalizedPricing, `"input_per_million_usd":3`)
-	require.Contains(t, record.NormalizedPricing, `"output_per_million_usd":15`)
+	// ④渠道售价 = ②渠道原价 × 上游分组折扣 ÷ USD汇率，不含充值成本率。
+	// 原断言把上游 credit dollars 面值 3/15 当作真实美元，2026-12-10 新口径
+	// 必须按汇率归一后再比较。
+	var official model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &official))
+	require.NotNil(t, official.ChannelPrice)
+	require.NotNil(t, official.ChannelPrice.InputPerMillionUSD)
+	require.NotNil(t, official.ChannelPrice.OutputPerMillionUSD)
+	assert.InDelta(t, channelSaleUSD(3), official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, channelSaleUSD(15), official.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
 	require.Contains(t, record.NormalizedPricing, `"discount_ratio":0.6`)
 	require.Contains(t, record.NormalizedPricing, `"discount_model_group":"openai"`)
 	require.NotEmpty(t, record.InternalPricing)
@@ -490,7 +508,11 @@ func TestUterRouteSyncUsesAutoGroupChainAfterDataLayerFixIsOverwritten(t *testin
 	require.NotContains(t, record.NormalizedPricing, `"needs_review":true`)
 	require.Contains(t, record.NormalizedPricing, `"discount_ratio":0.75`)
 	require.Contains(t, record.NormalizedPricing, `"discount_model_group":"openai-image"`)
-	require.Contains(t, record.NormalizedPricing, `"input_per_million_usd":3.75`)
+	var official model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &official))
+	require.NotNil(t, official.ChannelPrice)
+	require.NotNil(t, official.ChannelPrice.InputPerMillionUSD)
+	assert.InDelta(t, channelSaleUSD(3.75), official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
 }
 
 func TestUterRouteDiscountSelectionIgnoresEnableGroupOrder(t *testing.T) {
@@ -1110,8 +1132,8 @@ func TestUterRouteExpressionWithoutAbsoluteLineShowsDiscountedChannelPrice(t *te
 	var view model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &view))
 	require.NotNil(t, view.ChannelPrice)
-	assert.InDelta(t, 6, view.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
-	assert.InDelta(t, 30, view.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, channelSaleUSD(6), view.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, channelSaleUSD(30), view.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
 	var internal model.ChannelInternalPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].InternalPricing, &internal))
 	assertExprScaledBy(t, `tier("base", p * 10 + c * 50 + cr * 1)`, internal.BillingExpr,
@@ -1366,7 +1388,7 @@ func TestUterRouteOfficialAPIPerCallRecordsKeepBrandPriceFields(t *testing.T) {
 	assert.InDelta(t, wantOriginal, official.ChannelOriginalPrice.PerUnitUSD.Float64(), 1e-9)
 	require.NotNil(t, official.ChannelPrice)
 	require.NotNil(t, official.ChannelPrice.PerUnitUSD)
-	assert.InDelta(t, 0.02755, official.ChannelPrice.PerUnitUSD.Float64(), 1e-9)
+	assert.InDelta(t, channelSaleUSD(0.02755), official.ChannelPrice.PerUnitUSD.Float64(), 1e-9)
 }
 
 func TestUterRouteCatalogModelNamesNilSnapshot(t *testing.T) {
@@ -1449,8 +1471,8 @@ func TestUterRouteRatioReferenceRecordsKeepBrandPriceFields(t *testing.T) {
 			official.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
 		require.NotNil(t, official.ChannelPrice, "④渠道销售价必须使用分组折扣")
 		require.NotNil(t, official.ChannelPrice.InputPerMillionUSD)
-		assert.InDelta(t, 0.285, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
-		assert.InDelta(t, 1.14, official.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
+		assert.InDelta(t, channelSaleUSD(0.285), official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+		assert.InDelta(t, channelSaleUSD(1.14), official.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
 	}
 }
 
@@ -1586,4 +1608,186 @@ func TestFetchUterRouteUpstreamMirrorsAllLiveFixtureRows(t *testing.T) {
 		require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &official))
 		require.NotEmpty(t, official.RawUpstream, "%s: normalized_pricing 必须携带原始行", record.ModelName)
 	}
+}
+
+// ⑤优特进价必须在同一记录生成点写入，且与 ④渠道售价逐维同构：④ 已含上游
+// 分组折扣，⑤ 只是再乘「充值成本率 ÷ USD 汇率」。缺 ④（needs_review / 无价）
+// 时不写采购价，前端按「未配置」展示，绝不用 ③渠道原价冒充进价。
+func TestUterRouteChannelPricingRecordsWritePurchaseCost(t *testing.T) {
+	ratio := func(v float64) *float64 { return &v }
+	previousRate := operation_setting.USDExchangeRate
+	previousCost := operation_setting.GetUterRouteCreditPurchaseCostRate()
+	operation_setting.USDExchangeRate = 7.3
+	operation_setting.SetUterRouteCreditPurchaseCostRate(6.886)
+	t.Cleanup(func() {
+		operation_setting.USDExchangeRate = previousRate
+		operation_setting.SetUterRouteCreditPurchaseCostRate(previousCost)
+	})
+
+	snapshot := &UpstreamSnapshot{
+		ProviderID: "uterroute",
+		PriceBasis: UpstreamPriceBasisRatioOnly,
+		GroupRatio: map[string]float64{"default": 1},
+		GroupGroupRatio: map[string]map[string]float64{
+			"default": {"openai": 0.6},
+		},
+		Models: []UpstreamModelRecord{
+			{
+				ModelName: "gpt-a", ModelRatio: ratio(2.5), EnableGroups: []string{"openai"},
+				CompletionRatio: ratio(5), PriceStatus: "OFFICIAL_API",
+				OfficialPrice: &UpstreamPriceLine{
+					Input: ratio(5), Output: ratio(25), Currency: "USD", Unit: "per_1m_token",
+				},
+			},
+			{
+				ModelName: "no-group", ModelRatio: ratio(1), PriceStatus: "OFFICIAL_API",
+				OfficialPrice: &UpstreamPriceLine{Input: ratio(2), Output: ratio(4), Currency: "USD", Unit: "per_1m_token"},
+			},
+		},
+	}
+	records, err := UterRouteChannelPricingRecords(snapshot, 42, []string{"gpt-a", "no-group"}, "default")
+	require.NoError(t, err)
+	require.Len(t, records, 2)
+
+	factor := 6.886 / 7.3
+	record := records[0]
+	require.NotEmpty(t, record.PurchasePricing, "优特-Router 必须写入 ⑤优特进价")
+
+	cost := model.ParseChannelPurchaseCost(record.PurchasePricing)
+	require.NotNil(t, cost)
+	require.False(t, cost.Verified, "上游分组估算是待核成本，不得自称已验证")
+	require.Contains(t, cost.Source, "uterroute")
+	require.Contains(t, cost.Source, "purchase")
+	require.NotContains(t, cost.Source, "official",
+		"采购价来源不得被写入守卫误判成厂商官方标价源")
+
+	var sale model.ChannelInternalPricing
+	require.NoError(t, common.UnmarshalJsonStr(record.InternalPricing, &sale))
+	require.NotNil(t, sale.InputUSDPerMillion)
+	require.NotNil(t, sale.OutputUSDPerMillion)
+	require.NotNil(t, cost.Pricing.InputUSDPerMillion)
+	require.NotNil(t, cost.Pricing.OutputUSDPerMillion)
+	// ⑤ = ④ × 成本率汇率：逐维精确断言，禁止只比「非空」。
+	assert.InDelta(t, sale.InputUSDPerMillion.Float64()*factor, cost.Pricing.InputUSDPerMillion.Float64(), 1e-9)
+	assert.InDelta(t, sale.OutputUSDPerMillion.Float64()*factor, cost.Pricing.OutputUSDPerMillion.Float64(), 1e-9)
+	assert.InDelta(t, 3*factor, cost.Pricing.InputUSDPerMillion.Float64(), 1e-9)
+	assert.InDelta(t, 15*factor, cost.Pricing.OutputUSDPerMillion.Float64(), 1e-9)
+
+	// ④ 缺失（无上游分组折扣 → needs_review）时绝不凭空写进价。
+	require.Empty(t, records[1].PurchasePricing)
+}
+
+// 用户重申的六价唯一口径：官网原价来自官网；②渠道原价是 billing_expr 首档
+// 系数原值（factor=1、不含分组倍率）；③=②；④=②×group_ratio÷USD汇率；
+// ⑤=④×充值成本率；⑥由定价规则计算。RATIO_ONLY / DERIVED_FROM_RATIOS
+// 模型待核时⑥不能自动启用计费，但⑤仍必须从④同源生成，不能缺字段。
+func TestUterRouteRatioOnlyReviewRowStillMirrorsPurchaseCost(t *testing.T) {
+	withReferenceBillingAuthorization(t, "false")
+	ratio := func(v float64) *float64 { return &v }
+	previousRate := operation_setting.USDExchangeRate
+	previousCost := operation_setting.GetUterRouteCreditPurchaseCostRate()
+	operation_setting.USDExchangeRate = 7.3
+	operation_setting.SetUterRouteCreditPurchaseCostRate(6.886)
+	t.Cleanup(func() {
+		operation_setting.USDExchangeRate = previousRate
+		operation_setting.SetUterRouteCreditPurchaseCostRate(previousCost)
+	})
+
+	snapshot := &UpstreamSnapshot{
+		ProviderID: "uterroute",
+		PriceBasis: UpstreamPriceBasisRatioOnly,
+		GroupRatio: map[string]float64{"default": 1},
+		GroupGroupRatio: map[string]map[string]float64{
+			"default": {"openai": 0.6},
+		},
+		Models: []UpstreamModelRecord{{
+			ModelName:       "ratio-only",
+			ModelRatio:      ratio(1),
+			CompletionRatio: ratio(2),
+			EnableGroups:    []string{"openai"},
+			PriceStatus:     "DERIVED_FROM_RATIOS",
+			OfficialPrice: &UpstreamPriceLine{
+				Input: ratio(0.3), Output: ratio(1.2), Currency: "USD", Unit: "per_1m_token",
+			},
+		}},
+	}
+	records, err := UterRouteChannelPricingRecords(snapshot, 42, []string{"ratio-only"}, "default")
+	require.NoError(t, err)
+	require.Len(t, records, 1)
+	row := records[0]
+	require.Contains(t, row.NormalizedPricing, `"needs_review":true`)
+	require.Empty(t, row.InternalPricing, "待核行不得自动启用⑥优特售价计费")
+	require.NotEmpty(t, row.PurchasePricing, "⑤优特进价必须从④渠道售价镜像生成")
+
+	var official model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(row.NormalizedPricing, &official))
+	require.NotNil(t, official.ChannelPrice)
+	require.NotNil(t, official.ChannelPrice.InputPerMillionUSD)
+	require.NotNil(t, official.ChannelPrice.OutputPerMillionUSD)
+
+	cost := model.ParseChannelPurchaseCost(row.PurchasePricing)
+	require.NotNil(t, cost)
+	require.NotNil(t, cost.Pricing.InputUSDPerMillion)
+	require.NotNil(t, cost.Pricing.OutputUSDPerMillion)
+	const costRate = 6.886
+	assert.InDelta(t, official.ChannelPrice.InputPerMillionUSD.Float64()*costRate,
+		cost.Pricing.InputUSDPerMillion.Float64(), 1e-9, "⑤ = ④ × 充值成本率")
+	assert.InDelta(t, official.ChannelPrice.OutputPerMillionUSD.Float64()*costRate,
+		cost.Pricing.OutputUSDPerMillion.Float64(), 1e-9, "⑤ = ④ × 充值成本率")
+}
+
+// tiered_expr 采购价契约只带规则不带金额，运营在「优特进价」列需要看到钱，
+// 因此构造点必须把 ④ 渠道售价的首档乘同一因子写成可显示的档位金额。
+func TestUterRoutePurchasePricingWritesDisplayTierForExpressionMode(t *testing.T) {
+	salePricing := model.ChannelInternalPricing{
+		Mode:        model.ChannelPricingModeTieredExpr,
+		BillingExpr: `tier("channel", p * 3 + c * 15)`,
+		Source:      "uterroute-discount",
+		UpdatedAt:   1,
+	}
+	encoded, err := common.Marshal(salePricing)
+	require.NoError(t, err)
+
+	factor := decimal.RequireFromString("0.9432876712")
+	saleInput, saleOutput := 3.0, 15.0
+	channelPrice := &model.ChannelPricingTier{
+		RangeName:           "channel",
+		Unit:                "per_1m_token",
+		InputPerMillionUSD:  floatMoneyPtr(&saleInput),
+		OutputPerMillionUSD: floatMoneyPtr(&saleOutput),
+	}
+
+	raw, ok := uterRoutePurchasePricing(string(encoded), channelPrice, factor)
+	require.True(t, ok)
+
+	cost := model.ParseChannelPurchaseCost(raw)
+	require.NotNil(t, cost)
+	require.Equal(t, model.ChannelPricingModeTieredExpr, cost.Pricing.Mode)
+	require.NotEqual(t, salePricing.BillingExpr, cost.Pricing.BillingExpr,
+		"采购价表达式必须逐系数缩放，不能原样搬运渠道售价表达式")
+	require.Len(t, cost.Pricing.Tiers, 1, "表达式模式必须同时写入可显示的档位金额")
+
+	tier := cost.Pricing.Tiers[0]
+	require.NotNil(t, tier.InputUSDPerMillion)
+	require.NotNil(t, tier.OutputUSDPerMillion)
+	require.Equal(t, "per_1m_token", tier.Unit)
+	factorFloat := factor.InexactFloat64()
+	assert.InDelta(t, 3*factorFloat, tier.InputUSDPerMillion.Float64(), 1e-9)
+	assert.InDelta(t, 15*factorFloat, tier.OutputUSDPerMillion.Float64(), 1e-9)
+}
+
+// 契约缺失或因子非法时必须 fail-closed，不能写出零价或凭空价。
+func TestUterRoutePurchasePricingFailsClosed(t *testing.T) {
+	factor := decimal.RequireFromString("0.9432876712")
+	_, ok := uterRoutePurchasePricing("", nil, factor)
+	require.False(t, ok)
+
+	encoded, err := common.Marshal(model.ChannelInternalPricing{
+		Mode:      model.ChannelPricingModePerMillionTokens,
+		Source:    "uterroute-discount",
+		UpdatedAt: 1,
+	})
+	require.NoError(t, err)
+	_, ok = uterRoutePurchasePricing(string(encoded), nil, decimal.Zero)
+	require.False(t, ok, "非正因子必须 fail-closed")
 }

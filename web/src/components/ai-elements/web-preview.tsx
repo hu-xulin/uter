@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { ChevronDownIcon } from '@/components/ui/hugeicon-adapter'
 import {
   type ComponentProps,
   createContext,
@@ -34,6 +33,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { ChevronDownIcon } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import {
   Tooltip,

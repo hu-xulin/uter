@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CheckCircle2, Loader2, XCircle } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -35,6 +34,11 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import {
+  CheckCircle2,
+  Loader2,
+  XCircle,
+} from '@/components/ui/hugeicon-adapter'
 import { Switch } from '@/components/ui/switch'
 import { testDeploymentConnectionWithKey } from '@/features/models/api'
 import { VerifiedSecretInput as SecretInput } from '@/features/system-settings/components/verified-secret-input'
@@ -78,7 +82,7 @@ export function IoNetDeploymentSettingsSection({
     },
   })
 
-  const { isDirty, isSubmitting } = form.formState
+  const { isSubmitting } = form.formState
   const enabled = useWatch({ control: form.control, name: 'enabled' })
 
   const [testState, setTestState] = useState<{
@@ -159,7 +163,6 @@ export function IoNetDeploymentSettingsSection({
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending || isSubmitting}
-            isSaveDisabled={!isDirty}
             saveLabel='Save io.net settings'
           />
           <FormField

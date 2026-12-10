@@ -19,13 +19,12 @@ For commercial licensing, please contact support@uter.ai
 import { useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { getCurrencyLabel } from '@/lib/currency'
 import { cn } from '@/lib/utils'
-import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
 import { useBillingTime } from '../hooks/use-billing-time'
 import { usePricingComparisonResult } from '../hooks/use-pricing-comparison-hooks'
+import { usePriceUnitCaption } from '../hooks/use-price-unit-caption'
 import {
   backendDiscountPercent,
   backendMarkupText,
@@ -67,6 +66,20 @@ export type ModelPriceCellOptions = {
    *   (current-billing summary).
    */
   layout?: 'stacked' | 'rows'
+  /**
+   * Which side of the official/Uter comparison to render. Model management
+   * splits the two prices into separate columns, while the pricing card keeps
+   * both sides in one cell.
+   */
+  side?: 'both' | 'uter' | 'official'
+  /**
+   * Declare the unit once in the column header instead of repeating it in every
+   * cell. Token dimensions drop their `/1M tokens` suffix and the cell footnote
+   * (both are covered by the header), while non-token units — `/request`,
+   * `/second`, `/image` — stay inline because one header cannot declare them
+   * all.
+   */
+  unitInHeader?: boolean
 }
 
 export function ModelPriceCell(props: {
@@ -77,12 +90,11 @@ export function ModelPriceCell(props: {
   showOfficialMeta?: boolean
 }) {
   const { t, i18n } = useTranslation()
-  const currency = useSystemConfigStore((state) => state.config.currency)
-  const currencyLabel =
-    currency.quotaDisplayType === 'TOKENS' ? 'USD' : getCurrencyLabel()
   const options = props.options ?? {}
+  const side = options.side ?? 'both'
   const tokenUnit = options.tokenUnit ?? DEFAULT_TOKEN_UNIT
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
+  const { currencyLabel, unitCaption } = usePriceUnitCaption(tokenUnit)
   const billingTime = useBillingTime(props.model.billing_expr)
   const comparison = usePricingComparisonResult(
     props.model,
@@ -112,7 +124,7 @@ export function ModelPriceCell(props: {
       options.showRechargePrice,
       options.selectedGroup,
       billingTime,
-      currency,
+      currencyLabel,
     ]
   )
   const officialDynamic = useMemo(
@@ -136,7 +148,7 @@ export function ModelPriceCell(props: {
       options.showRechargePrice,
       options.selectedGroup,
       billingTime,
-      currency,
+      currencyLabel,
     ]
   )
   let metrics: Array<{
@@ -152,10 +164,11 @@ export function ModelPriceCell(props: {
   const unconfiguredCaption = dynamic?.hasUnconfiguredProviders
     ? t('Not configured for some providers')
     : ''
-  let caption = t('{{currency}} / {{unit}} tokens', {
-    currency: currencyLabel,
-    unit: tokenUnitLabel,
-  })
+  // The unit lives either in the cell footnote (pricing card) or in the column
+  // header (model table). Only the extras — tiers, providers, scope — remain in
+  // the cell when `unitInHeader` is set.
+  let priceUnitCaption = unitCaption
+  const captionExtras: string[] = []
 
   if (
     props.model.channel_pricing_status &&
@@ -191,7 +204,7 @@ export function ModelPriceCell(props: {
           {statusLabel}
         </span>
         <span className='text-muted-foreground block text-sm tabular-nums'>
-          {t('Original')}: {officialLabel}
+          {t('Uter original price')}: {officialLabel}
         </span>
         <span className='text-muted-foreground block text-sm'>
           {statusHint}
@@ -214,16 +227,46 @@ export function ModelPriceCell(props: {
     const perSecondDiscount = backendDiscountPercent(perSecondRatio) ?? 0
     const perSecondMarkup = backendMarkupText(perSecondRatio)
     const fmt = (value: number) => `$${Number(value.toFixed(6))}`
+    if (side === 'official') {
+      return (
+        <span className='block w-full max-w-full min-w-0 space-y-1'>
+          <span className='text-sm font-semibold tabular-nums'>
+            {typeof officialPerSecond === 'number'
+              ? t('{{price}} / second', { price: fmt(officialPerSecond) })
+              : '—'}
+          </span>
+          {!options.unitInHeader && (
+            <span className='text-muted-foreground block text-sm'>
+              {t('USD / second')}
+            </span>
+          )}
+        </span>
+      )
+    }
+    if (side === 'uter') {
+      return (
+        <span className='block w-full max-w-full min-w-0 space-y-1'>
+          <span className='text-sm font-semibold tabular-nums'>
+            {t('{{price}} / second', { price: fmt(perSecondPrice) })}
+          </span>
+          {!options.unitInHeader && (
+            <span className='text-muted-foreground block text-sm'>
+              {t('USD / second')}
+            </span>
+          )}
+        </span>
+      )
+    }
     return (
       <span className='block w-full max-w-full min-w-0 space-y-1.5'>
         <span className='grid grid-cols-2 gap-x-4 gap-y-1'>
           <span className='text-muted-foreground text-sm'>
-            {t('Uter price')}
+            {t('Uter sale price')}
           </span>
           <span className='text-sm font-semibold tabular-nums'>
             {t('{{price}} / second', { price: fmt(perSecondPrice) })}
           </span>
-          <span className='text-muted-foreground text-sm'>{t('Original')}</span>
+          <span className='text-muted-foreground text-sm'>{t('Uter original price')}</span>
           <span className='text-muted-foreground text-sm tabular-nums'>
             {typeof officialPerSecond === 'number'
               ? t('{{price}} / second', { price: fmt(officialPerSecond) })
@@ -240,9 +283,11 @@ export function ModelPriceCell(props: {
             )}
           </span>
         </span>
-        <span className='text-muted-foreground block text-sm'>
-          {t('USD / second')}
-        </span>
+        {!options.unitInHeader && (
+          <span className='text-muted-foreground block text-sm'>
+            {t('USD / second')}
+          </span>
+        )}
       </span>
     )
   }
@@ -281,7 +326,11 @@ export function ModelPriceCell(props: {
       )
       let suffix = unitLabel ? `/${unitLabel}` : ''
       if (entry.unit === 'token') {
-        suffix = `/${t('{{unit}} tokens', { unit: tokenUnitLabel })}`
+        // The header already declares `USD / 1M tokens`; repeating it on every
+        // dimension is what made the cell unreadable.
+        suffix = options.unitInHeader
+          ? ''
+          : `/${t('{{unit}} tokens', { unit: tokenUnitLabel })}`
       }
       return {
         label:
@@ -307,14 +356,16 @@ export function ModelPriceCell(props: {
         </span>
       )
     }
-    if (dynamic.isTaskUsage || hasRequestPrice) caption = currencyLabel
+    if (dynamic.isTaskUsage || hasRequestPrice) priceUnitCaption = currencyLabel
     if (dynamic.isMixedBilling) {
-      caption += ` · ${t('Token or per-call pricing')}`
+      captionExtras.push(t('Token or per-call pricing'))
     }
-    if (providerCaption) caption += ` · ${providerCaption}`
-    if (unconfiguredCaption) caption += ` · ${unconfiguredCaption}`
+    if (providerCaption) captionExtras.push(providerCaption)
+    if (unconfiguredCaption) captionExtras.push(unconfiguredCaption)
     if (dynamic.tierCount > 1) {
-      caption += ` · ${t('{{count}} tiers', { count: dynamic.tierCount })}`
+      captionExtras.push(
+        t('{{count}} tiers', { count: dynamic.tierCount })
+      )
     }
   } else {
     if (isUnconfiguredTaskUsageModel(props.model)) {
@@ -392,6 +443,7 @@ export function ModelPriceCell(props: {
               type={dim.type}
               label={dim.label}
               unit={tokenUnitLabel}
+              hideUnit={options.unitInHeader}
               tokenUnit={tokenUnit}
               showRechargePrice={options.showRechargePrice}
               priceRate={options.priceRate}
@@ -400,6 +452,7 @@ export function ModelPriceCell(props: {
               officialPreset={officialPreset}
               comparison={comparison}
               showOfficialMeta={props.showOfficialMeta ?? false}
+              side={side}
             />
           ))}
         </>
@@ -419,14 +472,23 @@ export function ModelPriceCell(props: {
           officialPreset={officialPreset}
           comparison={comparison}
           showOfficialMeta={props.showOfficialMeta ?? false}
+          side={side}
         />
       )
-      caption = `${currencyLabel} / ${t('request')}`
+      priceUnitCaption = `${currencyLabel} / ${t('request')}`
     }
   }
   if (props.model.price_comparison_scope) {
-    caption += ` · ${props.model.price_comparison_scope}`
+    captionExtras.push(props.model.price_comparison_scope)
   }
+  const caption = [priceUnitCaption, ...captionExtras]
+    .filter(Boolean)
+    .join(' · ')
+  // With the unit moved into the column header the cell keeps only the extras;
+  // when there are none the footnote disappears entirely.
+  const footnote = options.unitInHeader
+    ? captionExtras.join(' · ')
+    : caption
   const officialByVar = options.officialPricesByVariable
   const hasPresetOfficial =
     Boolean(officialByVar) &&
@@ -442,7 +504,75 @@ export function ModelPriceCell(props: {
       ? String(Number(official.toFixed(6)))
       : '—'
 
+  const renderUterMetrics = () => (
+    <span
+      className={metrics.length > 1 ? 'grid grid-cols-2 gap-x-4' : 'grid'}
+    >
+      {metrics.map((metric) => (
+        <span
+          key={metric.label}
+          className='flex min-w-0 flex-col items-start gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-1.5'
+        >
+          <span
+            className='text-muted-foreground min-w-0 truncate text-sm font-normal'
+            title={metric.label}
+          >
+            {metric.label}
+          </span>
+          <span
+            className='min-w-0 text-sm break-words whitespace-normal tabular-nums'
+            title={metric.value}
+          >
+            {metric.value}
+          </span>
+        </span>
+      ))}
+    </span>
+  )
+
+  const renderOfficialMetrics = () => {
+    if (!hasPresetOfficial) {
+      return <span className='text-muted-foreground text-sm'>—</span>
+    }
+    return (
+      <span
+        className='grid min-w-0 items-baseline gap-x-4 gap-y-1'
+        style={{
+          gridTemplateColumns: `max-content repeat(${metrics.length}, minmax(56px, 1fr))`,
+        }}
+      >
+        <span aria-hidden />
+        {metrics.map((metric) => (
+          <span
+            key={`h-${metric.label}`}
+            className='text-muted-foreground text-sm whitespace-nowrap'
+            title={metric.label}
+          >
+            {metric.label}
+          </span>
+        ))}
+        {metrics.map((metric) => {
+          const official =
+            metric.variableKey != null
+              ? officialByVar?.[metric.variableKey]
+              : null
+          return (
+            <span
+              key={`o-${metric.label}`}
+              className='text-sm font-semibold whitespace-nowrap tabular-nums'
+              title={officialText(official)}
+            >
+              {officialText(official)}
+            </span>
+          )
+        })}
+      </span>
+    )
+  }
+
   const renderMetricGrid = () => {
+    if (side === 'uter') return renderUterMetrics()
+    if (side === 'official') return renderOfficialMetrics()
     if (hasPresetOfficial && options.layout === 'rows') {
       // Two aligned rows: Uter prices on top, official prices below.
       return (
@@ -475,7 +605,7 @@ export function ModelPriceCell(props: {
             </span>
           ))}
           <span className='text-muted-foreground text-sm whitespace-nowrap'>
-            {t('Original')}
+            {t('Uter original price')}
           </span>
           {metrics.map((metric) => {
             const official =
@@ -578,7 +708,7 @@ export function ModelPriceCell(props: {
                   )}
                 </span>
                 <span className='text-muted-foreground text-sm font-normal tabular-nums'>
-                  {t('Original')}: {officialText(official)}
+                  {t('Uter original price')}: {officialText(official)}
                 </span>
               </span>
             )
@@ -586,38 +716,16 @@ export function ModelPriceCell(props: {
         </span>
       )
     }
-    return (
-      <span
-        className={metrics.length > 1 ? 'grid grid-cols-2 gap-x-4' : 'grid'}
-      >
-        {metrics.map((metric) => (
-          <span
-            key={metric.label}
-            className='flex min-w-0 flex-col items-start gap-y-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-1.5'
-          >
-            <span
-              className='text-muted-foreground min-w-0 truncate text-sm font-normal'
-              title={metric.label}
-            >
-              {metric.label}
-            </span>
-            <span
-              className='min-w-0 text-sm break-words whitespace-normal tabular-nums'
-              title={metric.value}
-            >
-              {metric.value}
-            </span>
-          </span>
-        ))}
-      </span>
-    )
+    return renderUterMetrics()
   }
   return (
     <span className='block w-full max-w-full min-w-0 space-y-1.5'>
       {priceNodes ?? renderMetricGrid()}
-      {officialDynamic?.entries.length && !hasPresetOfficial ? (
+      {side === 'both' &&
+      officialDynamic?.entries.length &&
+      !hasPresetOfficial ? (
         <span className='text-muted-foreground block text-sm font-normal tabular-nums'>
-          {t('Original')}:{' '}
+          {t('Uter original price')}:{' '}
           {officialDynamic.entries
             .map((e) =>
               e.labelKind === 'schema'
@@ -627,12 +735,14 @@ export function ModelPriceCell(props: {
             .join(' · ')}
         </span>
       ) : null}
-      <span
-        className='text-muted-foreground block text-sm font-normal break-words whitespace-normal sm:truncate'
-        title={caption}
-      >
-        {caption}
-      </span>
+      {footnote ? (
+        <span
+          className='text-muted-foreground block text-sm font-normal break-words whitespace-normal sm:truncate'
+          title={footnote}
+        >
+          {footnote}
+        </span>
+      ) : null}
     </span>
   )
 }

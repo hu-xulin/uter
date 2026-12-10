@@ -195,7 +195,7 @@
 
 ## docs 站构建链路 / 重启密钥 / 目录编号（2026-10-24）
 - 🔴 **`/docs/*`、`/about/*`「样式全错＝返回 SPA 壳」根因**：docs 静态导出在 `web/dist/docs-content/`，被 `web rsbuild build` 清空（rsbuild 的 cleanDistPath 清整个 `web/dist`，连 docs 一起删）后若没回填就 `go build`，二进制 embed 的是缺 docs 的 `web/dist` → 这些路径掉进 SPA 兜底壳（HTTP 200、~3KB、`<html class=dark>`+`id="root"`、无 `nd-sidebar`/fumadocs 特征）。判据：curl 页面仅几 KB 且无 fumadocs 标记。修法：`cd docs-web && CODEBUDDY_SAFE_DELETE_ENABLED=0 npm run build`（postbuild 自动 `copy-to-web.mjs` 回填 `web/dist/docs-content`）→ `/usr/local/go/bin/go build -o uter-bin .` → 重启。embed 声明 `//go:embed web/dist all:web/dist/docs-content/_next`（`_next` 靠 `all:` 绕过默认跳 `_` 前缀；该 pattern 只要求 `_next` 存在、不校验 docs HTML，故 `checkEmbeddedDocs` 只告警不拦）。⚠️ **工作区常有并发会话跑 rsbuild/go build 抢 `web/dist`**：构建前先 `pgrep -fl 'rsbuild|next|turbopack'`，错开进行；go build 前必须确认 docs-content 在，否则 docs 再次丢失。
-- 🔴 **重启 `./uter-bin` 需要 `SESSION_SECRET`**，它**持久化在 `~/uter/.env`**（gitignore 隐藏文件，2026-10-25 实测键名：NODE_NAME / CUSTOMER_SERVICE_URL / REDIS_CONN_STRING / UTER_I18N_DIR / UTER_DOCS_DIR / **SESSION_SECRET**；无 CRYPTO_SECRET）。`main.go` 经 godotenv 在 `common.InitEnv()` 前 `Load(".env")`，故进程 **CWD 须为 `~/uter`** 才会加载；`common/secret_bootstrap.go` 的 `resolveSecret` 认 env 优先、无文件回退，缺则启动 fatal。⚠️ **绝不能新生成**：`CRYPTO_SECRET` 未单独设时数据加密密钥由 `SESSION_SECRET` 派生（`secret_crypto.go`），换值→DB 已加密密钥/2FA/支付机密永久解不开。**杀服务前先确认拿得到原 secret**（2026-10-24 踩坑：为应用新二进制 kill 了 60145，结果起不来，需用户提供）。dev 库默认 `one-api.db`（SQLite，`.env` 无 SQL_DSN）。origin 实际是 `git@github-huxulin:hu-xulin/uter.git`（非记忆旧记的 github-uter/uter-ai）。
+- 🔴 **重启 `./uter-bin` 需要 `SESSION_SECRET`**，它**持久化在 `~/uter/.env`**（gitignore 隐藏文件，2026-10-25 实测键名：NODE_NAME / CUSTOMER_SERVICE_URL / REDIS_CONN_STRING / UTER_I18N_DIR / UTER_DOCS_DIR / **SESSION_SECRET**；无 CRYPTO_SECRET）。`main.go` 经 godotenv 在 `common.InitEnv()` 前 `Load(".env")`，故进程 **CWD 须为 `~/uter`** 才会加载；`common/secret_bootstrap.go` 的 `resolveSecret` 认 env 优先、无文件回退，缺则启动 fatal。⚠️ **绝不能新生成**：`CRYPTO_SECRET` 未单独设时数据加密密钥由 `SESSION_SECRET` 派生（`secret_crypto.go`），换值→DB 已加密密钥/2FA/支付机密永久解不开。**杀服务前先确认拿得到原 secret**（2026-10-24 踩坑：为应用新二进制 kill 了 60145，结果起不来，需用户提供）。dev 库默认 `uter.db`（SQLite，`.env` 无 SQL_DSN；默认 DSN 见 `common/database.go`）。origin 实际是 `git@github-huxulin:hu-xulin/uter.git`（非记忆旧记的 github-uter/uter-ai）。
 - **右侧目录（clerk TOC）数字编号来源**：`docs-shell.tsx` 原给每个 `depth<=2` 目录项赋 `_step`，fumadocs clerk 目录（`node_modules/fumadocs-ui/dist/components/toc/clerk.js`）以 `_step !== undefined` 为门控渲染「实心圆+数字」。2026-10-24 按需求删 `_step` 赋值、改传原始 `toc`（提交 `ba0e49edd`）：编号/圆圈不再渲染，而连接树线与激活高亮不依赖 `_step`，版式不变。要去/加编号改 `docs-shell.tsx`，勿动 fumadocs。
 
 ## 主题（深浅色）存储与 docs/关于 iframe 同步（2026-10-25）
@@ -219,7 +219,7 @@
 - **存储口径＝品牌裸名**（`Claude`/`Meta`/`OpenAI`），彩色化只在渲染层发生：前端 `colorIconName()` 升级为 `.Color`/`.Avatar`。后端新增 `model.NormalizeVendorIconKey`（剥 `.Color`/`.Avatar` 后缀，链式高级写法原样保留）；`defaultVendorIconForSync`（仅**新建**供应商）写裸名。`models.icon` 仍存彩色键（上轮明确要求"所有同步过来的大模型都彩色"），渲染等价。
 - 🔴 **`defaultVendorIcons` 品牌映射曾把 `Meta` 误映射到 `Ollama`**（Meta 自身有 `.Color` 变体，上游给 `Meta.Color`）→ 已修为 `Meta`。该表只用于「新建供应商初始图标」与「默认品牌展示/归因兜底」，**不得用于改写既有记录**；上游若再漂移，修映射而非改存量。
 - **归因必须用供应商记录里的图标**：`vendorIconForAttribution(vendors, vendorName)`（`model_metadata_derive.go`），`deriveMetadataValuesFromCatalog/FromKeywords` 增加了带 vendors 的内部变体，自动填充（`model_metadata_autofill.go`）传 `vendors` 进去。否则模型卡片显示品牌默认图标，与供应商设置不一致。
-- **还原脚本**：`bin/restore-vendor-icon-brand-names.sql`（只处理未软删行；Meta 特判 `Meta`）。本地已执行（27 行还原为裸名），快照 `/tmp/one-api.db.bak-before-vendor-icon-restore`。⚠️ **生产/本地都必须先部署本提交的新二进制再执行**：旧二进制重启会把迁移再跑一遍、重新改写。
+- **还原脚本**：`bin/restore-vendor-icon-brand-names.sql`（只处理未软删行；Meta 特判 `Meta`）。本地已执行（27 行还原为裸名），快照 `/tmp/uter.db.bak-before-vendor-icon-restore`。⚠️ **生产/本地都必须先部署本提交的新二进制再执行**：旧二进制重启会把迁移再跑一遍、重新改写。
 - 匹配链现状：定价页卡片 `model.icon || model.vendor_icon`（`vendor_icon` 由 `use-pricing-data.ts` 从 `vendors[].icon` 映射）；管理端模型表格 `model.icon || vendor.icon`；编辑抽屉「继承供应商图标」= `selectedVendor?.icon`；排行榜 `vendor_icon` 取 `model.GetVendors()` 持久化值（不比较键值，还原无风险）。
 - ⚠️ **并发纪律实测**：并发会话曾对前端 200+ 文件做排版改造（`text-xs`→`text-uk-caption` 等 token 迁移），我的 hunk 与之落在同一文件的不同行。**正确做法**（见文末「混合文件的正确提交姿势」）：以 HEAD 为基线构造只含自己改动的 patch，`git apply --cached` 只更新索引，工作区并发内容零影响。**提交信息里不要写并发会话的事**（对外可读性）。
 
@@ -229,14 +229,14 @@
 - **前端**：`resolveModelIconKey(modelIcon, vendorIcon)`（`web/src/lib/lobe-icon.tsx`）——模型自身 icon 走 `colorIconName`（彩色），回退到供应商 icon 时走 `monoIconName`（单色）。供应商 logo 的**所有**消费点一律 `monoIconName`：定价页筛选 chips、表格供应商列、管理端供应商表格、供应商操作弹窗、排行榜（model-leaderboard）、脉冲榜（pulse-section）。`colorIconName`/`monoIconName` 均已改为接受 `string | undefined | null`。
 - 🔴 **公司 logo 多数只有 Avatar 形态**（Anthropic/OpenAI/XAI/Moonshot/ZAI/Jina/Stepfun 只有 avatar，无 Color），大模型产品 logo 才有 Color——这正是"供应商黑白 / 模型彩色"能自然成立的原因。
 - **定价页选项选中态**：筛选 chips 选中改为与工具栏「标准/充值」同一套 `aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground`（Base UI Button 输出 aria-pressed 而非 data-state），计数徽标选中态 `bg-primary-foreground/20 text-primary-foreground` 转白字。
-- **存量订正**：`bin/migrate-vendor-icons-to-company-logos.sql`（按供应商名匹配，只处理未软删行），本地已执行；备份 `/tmp/one-api.db.bak-before-company-logo-migrate`。生产需在部署 `cf94c1e0b` 之后执行。
+- **存量订正**：`bin/migrate-vendor-icons-to-company-logos.sql`（按供应商名匹配，只处理未软删行），本地已执行；备份 `/tmp/uter.db.bak-before-company-logo-migrate`。生产需在部署 `cf94c1e0b` 之后执行。
 - ⚠️ **混合文件的正确提交姿势（本次验证有效）**：并发会话在同一文件改了别的行时，不要 `git add` 整个文件。用 `git show HEAD:<file>` 取基线 → 只打上自己的改动 → `difflib.unified_diff` 生成 git patch → `git apply --cached` **只更新索引**，工作区并发内容零影响（提交后工作区相对新 HEAD 的差异正好剩他们的改动）。
 
 ## 定价页 logo 权威映射（2026-10-25 修复，`8d8867b86`）
 - **根因**：定价卡片回退 `vendor.icon`（`model/pricing.go` 的 `vendorsList` 直接取持久化 `Vendor.Icon`，再经前端 `colorIconName` 升级彩色）。上游同步建供应商时 `model_metadata_sync.go` 盲目用 `NormalizeColorIconKey(up.Icon)`，落库成 `Google→Google.Color`、`Anthropic→Anthropic.Avatar` 这类**品牌漂移**——gemini 系列回退到厂商图标就露出 Google logo、claude 系列露出 Anthropic logo（用户反馈 `claude-haiku-*` 没彩色、`gemini-3.1-flash-image` 用 Google logo）。
 - **权威源**：`model/pricing_default.go` 的 `defaultVendorIcons`（Google→Gemini、Anthropic→Claude、ByteDance→Doubao、OpenAI→OpenAI…），经 `getDefaultVendorIcon(name)`→`NormalizeColorIconKey` 出彩色键；`getDisplayVendor` 对已有真实供应商记录优先返回该记录（故持久化图标必须对齐权威映射）。
 - **两处修复**：① `model_metadata_sync.go` 同步建供应商改用 `defaultVendorIconForSync(name, up.Icon)`——已知品牌强制权威键、未知品牌仍信上游彩色键；② 启动迁移 `MigrateLobeIconColorKeys` 新增 `alignVendorIconsToDefaults()`，幂等把存量漂移订正回权威键（main.go 已在 MigrateRetiredFrontendOptions 旁注册）。
-- **历史漂移直改 `one-api.db`**（glebarez 第二连接读不了运行中的 WAL，故用 `sqlite3` CLI + `PRAGMA busy_timeout=30000` 写）：9 行被订正＝Alibaba→Qwen.Color、Anthropic→Claude.Color、Azure→AzureAI.Color、Baidu→Wenxin.Color、ByteDance→Doubao.Color、Google→Gemini.Color、Meta→Ollama.Avatar、Tencent→Hunyuan.Color、iFlytek→Spark.Color。运行中的旧二进制会在其 ~1 分钟定价缓存过期后读到新图标，无需重启即生效；新二进制（`v1.4.02`）重启时迁移再做一次安全网。
+- **历史漂移直改 `uter.db`**（glebarez 第二连接读不了运行中的 WAL，故用 `sqlite3` CLI + `PRAGMA busy_timeout=30000` 写）：9 行被订正＝Alibaba→Qwen.Color、Anthropic→Claude.Color、Azure→AzureAI.Color、Baidu→Wenxin.Color、ByteDance→Doubao.Color、Google→Gemini.Color、Meta→Ollama.Avatar、Tencent→Hunyuan.Color、iFlytek→Spark.Color。运行中的旧二进制会在其 ~1 分钟定价缓存过期后读到新图标，无需重启即生效；新二进制（`v1.4.02`）重启时迁移再做一次安全网。
 - **注意**：`vendor_meta.go` 的管理端「提升/复活」供应商路径仍尊重运营手设（不强制权威键），与「保护运营手设」旧约定一致；只有同步新建与启动迁移对已知品牌强制权威键。
 
 ## 仓库纪律事故与实现细节（2026-10-25 从 MEMORY.md 归并）
@@ -313,7 +313,7 @@
 - 🔴 SMTP 多账号轮换（2026-10-30）：option `SMTPAccounts`=JSON 数组（顺序即轮换序），每账号日限默认 400，满额切下一个、全满报错；用量表 `email_quota_usages`（date+account 复合 PK）成功提交才计数；选号=`service.SelectSMTPSender`（挂 `common.SMTPSenderProvider`），空→回退旧单账号；token 经 `excludedOptionKeys` 整条剔除，派生 `SMTPAccountsView`（掩码+today_sent）；保存 `MergeSMTPAccountsValue`——token 留空/掩码串=沿用原值勿覆盖。UI=`email-settings-section.tsx`（useFieldArray）。
 - 🔴 邮箱验证码登录（2026-10-30）：`POST/GET /api/user/login/email-code`，purpose=`"l"`；登录即注册（`provisionEmailCodeUser`，用户名取本地部分≤20 冲突回退）；开关 `EmailCodeLoginEnabled`（默认关，`/api/status` 暴露 `email_code_login`）；被禁账号静默不发；6 位/10 分钟/单次/5 次失败作废；默认令牌=`issueDefaultTokenForUser`；e2e=`e2e/login_email_code_test.go`。
 - 🔴 step-up 邮箱验证码（2026-10-30）：敏感操作再验证新增 `email_code` 方法（密码禁用后唯一可用方式）；码按操作上下文哈希存储（purpose=`"s"`）跨操作不可兑换、单次使用；发码=`POST /api/verify/email_code`（IP+用户级限流）回掩码地址；可用性门控=有邮箱+`stepUpEmailDeliveryAvailable()`；前端 `EmailCodePanel` 挂载自动发码+60s 冷却。
-- 🔴 登录/注册形态（2026-10-30 定案）：`RegisterEnabled` 只关自主注册表单，不阻断已验证身份登录即注册；守卫=`auth_flow_test.go`。线上 one-api.db：`RegisterEnabled=false`+`EmailCodeLoginEnabled=true`+`GitHubOAuthEnabled=true`+`PasswordLoginEnabled=false`；root 邮箱=info@uter.ai 可收码。`SyncOptions` 60s 热同步——直接改库即生效无需重启。
+- 🔴 登录/注册形态（2026-10-30 定案）：`RegisterEnabled` 只关自主注册表单，不阻断已验证身份登录即注册；守卫=`auth_flow_test.go`。线上 `uter.db`：`RegisterEnabled=false`+`EmailCodeLoginEnabled=true`+`GitHubOAuthEnabled=true`+`PasswordLoginEnabled=false`；root 邮箱=info@uter.ai 可收码。`SyncOptions` 60s 热同步——直接改库即生效无需重启。
 - 🔴 本地构建：并发 WIP 未收尾勿全量构建（信号=`git status --short` 出现非本次改动）；`SESSION_SECRET` 持久化 `~/uter/.env` 切勿重生成（换值 2FA TOTP 永久不可解密），进程 CWD 须 `~/uter`；rsbuild 静默挂起则 `pkill -f "rsbuild build"` 重跑（根因可能是 `rm` 被安全删除包装器 `genie-trash` 接管）；`web/dist` 是 gitignore，`web/dist/index.html` 缺失会让 `go vet` 的 `//go:embed` 失败（构建顺序/产物问题，非代码缺陷）。
 - 品牌：优特智能大模型服务平台 `Uter`/`uter.ai` 默认深色无下划线；logo 彩色版(#FC0/#F60/#C00)，换 logo 必 bump `LOGO_ASSET_VERSION`+5处 `?v=N`+重生成 `brandEmailLogoBase64`；字体锁 Inter+Noto Sans SC 勿重引入；首页 logo 文字「优特智能」来自 `localizedBrandName`。
 - 微信登录：仅网站应用扫码=`wechat_web`；跨域两段式回调 `wx.uter.cc`→`/api/oauth/wechat-web/origin?state=`；身份列 `wechat_web_id`；state/nonce 防 CSRF；新增路由后 `bunx @tanstack/router-cli generate`；文案统一「微信」，键 `WeChatWeb*` 不改名。
@@ -333,7 +333,7 @@
   2. **选侧**：`model/pricing.go loadChannelInternalPrices` 的「最低价」比较中，tiered_expr 候选 `inputUSD=1` 是占位值，恒赢绝对价行 → 展示/折扣徽标取表达式价；且同渠道同模型多身份时 `ResolveEffectiveChannelPricing` 直接 Billable=false（计费也被阻断）。
 - 修复：新增 `channelPricePreferred`（绝对价优先于表达式，同类再比金额），byChannel/best 两处统一；回归测试覆盖两种入库顺序。脏数据已删（备份 /tmp/newapi-dirty-rows-backup-*.sql）。
 - ⚠️ **写侧修复在并发会话工作区**（generic_upstream_pricing.go 的 `IsUterRouteHost` 跳过 + 改走 provider 解析器，未提交）。运行中的 uter-bin（11-24 02:37 构建）仍含写侧 bug；generic 同步默认 24h tick，**必须等并发会话提交并重建二进制**，否则脏行可能复现（届时选择层修复可兜底展示，但计费歧义仍会阻断）。
-- 验证手法：隔离实例跑法——`sqlite3 one-api.db ".backup /tmp/xx/one-api.db"`，副本上开 PasswordLoginEnabled + 临时哈希（生产库密码先备份后还原，本次已还原），`cd /tmp/xx && PORT=3100 SESSION_SECRET=<hex> uter-bin`（勿设 SQL_DSN，会被当 MySQL），登录取 access_token 后 Bearer 调 /api/pricing。
+- 验证手法：隔离实例跑法——`sqlite3 uter.db ".backup /tmp/xx/uter.db"`，副本上开 PasswordLoginEnabled + 临时哈希（生产库密码先备份后还原，本次已还原），`cd /tmp/xx && PORT=3100 SESSION_SECRET=<hex> uter-bin`（勿设 SQL_DSN，会被当 MySQL），登录取 access_token 后 Bearer 调 /api/pricing。
 
 ### 复发确认与全量审计（2026-11-24 03:33）
 - 脏行已复发一次：03:32:44 渠道 1233 又被 generic 同步写回 83 条 newapi-compatible 行（运行中的 02:37 二进制无写侧守卫；03:00 清理过一轮）。已再次删除并复核：活跃渠道双身份=0。
@@ -617,9 +617,10 @@
 - 更改代码时不能影响已有的功能和数据，但有影响时必须活动授权才可进行。
 
 ## 手动选择模型边界与自动定价规则（2026-11-29 用户红线）
-- 手动选择的渠道模型范围是绝对边界：任何自动/定时/目录同步代码都不得扩大或缩小它，只能更新已选模型的价格、状态等属性。用户选了哪些模型，自动更新就只能更新这些模型。
-- 唯一允许自动写入模型列表的场景：渠道尚无模型（新建未选择）时给初始值；用户在界面明确确认新增/删除模型的主动操作；以及 2026-11-30 用户新增授权的显式 opt-in（见下条）。
-- **大模型数量模式（2026-11-30 用户明确授权）**：自动更新面板新增「大模型数量」选择，`manual`=跟手动选择保持一致（默认、fail-closed，绝不自动增删），`upstream`=跟上游渠道保持一致（用户按渠道显式选择后，自动更新/定时任务才可按上游增删模型列表）。真值 `ChannelPricingSchedule.ModelListMode`（`service/channel_batch_pricing.go`），仅当 `schedule.Enabled=true` 且值为 `upstream` 时 `ChannelAutoModelListSyncEnabled()` 返回 true；未知/缺失值一律 manual。`controller/channel_upstream_update.go` 的上游检测任务与 `RunChannelPricingUpdateNow` 是唯一应用点；Uter-API/Uter Route 仍走各自授权门禁，不得由 newapi 通用同步覆盖。
+- 手动选择模型边界（2026-12-10 用户裁决修正，原「绝对边界、不得增删」表述作废）：自动/定时/目录同步不得扩大手动选择范围（上游新上架且落在范围外的模型不自动加入）；必须能缩小范围（上游已下架且落在手动选择范围内的已选模型自动删除，前提 `schedule.Enabled=true`，与 `ModelListMode` 无关）。用户原话：「手动选择后，上游下架（下架的大模型落在手动选择的范围内）后要自动删除；上游新上架（上架的大模型落在手动选择的范围外）不自动选择。」
+- 允许自动写入模型列表的场景：渠道尚无模型（新建未选择）时给初始值；用户在界面明确确认新增/删除模型的主动操作；手动选择范围内上游已下架模型的自动删除（2026-12-10 裁决）；以及 `ModelListMode=upstream` 显式 opt-in 下的双向增删。
+- **大模型数量模式（2026-11-30 授权，2026-12-10 修正 manual 语义）**：`manual`（默认、fail-closed）不得自动加入上游新模型，但 `schedule.Enabled=true` 时必须自动删除上游已下架的已选模型；`upstream`（按渠道显式选择）才允许自动加入新模型，增删条件必须对称（原实现加模型要四个开关全开、删模型只需 enabled，属缺陷）。真值 `ChannelPricingSchedule.ModelListMode`（`service/channel_batch_pricing.go`），仅当 `schedule.Enabled=true` 且值为 `upstream` 时 `ChannelAutoModelListSyncEnabled()` 返回 true；未知/缺失值一律 manual。`controller/channel_upstream_update.go` 的上游检测任务与 `RunChannelPricingUpdateNow` 是唯一应用点；Uter-API/Uter Route 仍走各自授权门禁，不得由 newapi 通用同步覆盖。
+- **检测频率按渠道配置（2026-12-10 用户裁决）**：新增 `ChannelPricingSchedule.detection_interval_minutes`，全局 `model_update` cron 仅作执行引擎，逐渠道按各自间隔判断是否到期，仍受 `channelUpstreamModelUpdateMinCheckIntervalSeconds` 下限约束；官方价/渠道价两个间隔保留但折叠进「高级」。
 - 自动更新的唯一价格规则是创建/编辑渠道时保存的面板规则（`channels.settings.batch_pricing_config`）：按既定时间间隔刷新官方价/渠道价，只在价格变化时重算优特价（销售价）。隐藏 `ChannelPricingSchedule` 的 basis/mode/value 不得参与自动定价；无有效面板规则或空模型列表一律 fail-closed，不允许按隐藏规则或抓取默认规则计算销售价。
 - 已知越界路径与修复：`controller/bailian_catalog.go` 的目录合并/发现（曾把手工 31 个扩成目录全量 278 个）、`controller/channel_upstream_update.go` 的 auto-sync 追加；均已改为只暂存待确认模型。
 - `service/upstream_uterroute.go` 的 `pruneHiddenUterRouteModels` 已改为只把手工选中的隐藏模型标记为 `needs_review` 并清自动售价，不再修改 `channel.Models` 或删除价格行。

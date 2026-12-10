@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { useFormContext, useFormState, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -32,6 +31,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { VerifiedSecretFileInput as SecretFileInput } from '@/features/system-settings/components/verified-secret-input'

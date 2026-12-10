@@ -24,7 +24,7 @@ import { GroupBadge } from '@/components/group-badge'
 import { StatusBadgeTypeContext } from '@/components/status-badge'
 
 import { CHANNEL_STATUS } from '../constants'
-import { isTagAggregateRow, parseGroupsList } from '../lib'
+import { formatChannelSettingId, isTagAggregateRow, parseGroupsList } from '../lib'
 import type { Channel } from '../types'
 import { ChannelRowActionsLayoutContext } from './channel-row-actions-context'
 import { useChannels } from './channels-provider'
@@ -113,7 +113,9 @@ function ChannelCardComponent({
             <div className='min-w-0 overflow-hidden text-sm'>
               {!isTagRow && (
                 <div className={labelClass}>
-                  {`ID ${sensitiveVisible ? String(row.original.id).padStart(3, '0') : SENSITIVE_MASK}`}
+                  {sensitiveVisible
+                    ? formatChannelSettingId(row.original.id)
+                    : SENSITIVE_MASK}
                 </div>
               )}
               {nameCell}

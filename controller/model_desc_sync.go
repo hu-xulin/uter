@@ -263,6 +263,18 @@ func init() {
 				vendorByModel[item.Name] = item.VendorName
 			}
 		}
+		// 渠道设置里的其他渠道可能没有出现在本轮同步批次中；把它们并入后，
+		// 缺失的元数据行按定价页同一套名称归因规则建最小行（只建行、不覆盖）。
+		for _, name := range model.GetAllChannelSettingModelNames() {
+			if _, exists := vendorByModel[name]; exists {
+				continue
+			}
+			names = append(names, name)
+			if inferred := model.InferVendorNameForModel(name); inferred != "" {
+				vendorByModel[name] = inferred
+			}
+		}
+		names = mergeDimensionModelNames(names)
 		if _, err := autoFillOfficialMetadata(ctx, names); err != nil {
 			common.SysLog(fmt.Sprintf("post-sync metadata fill failed: %v", err))
 		}
@@ -274,6 +286,9 @@ func init() {
 		} else if len(created) > 0 {
 			common.SysLog(fmt.Sprintf("post-sync created %d metadata rows from upstream vendors: %v", len(created), created))
 		}
+		// 方案 C：先按 model_mapping 的上游真名与内部文档补空白维度，
+		// 再做多语描述同步；价格字段完全不在这里处理。
+		completeMissingDimensions(ctx, names)
 		syncLocalizedDescriptions(ctx, names)
 	})
 }

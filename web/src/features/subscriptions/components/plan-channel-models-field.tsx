@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { Plus, Trash2 } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { MultiSelect } from '@/components/multi-select'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import { Plus, Trash2 } from '@/components/ui/hugeicon-adapter'
 import { Label } from '@/components/ui/label'
 import { getChannels } from '@/features/channel-settings/api'
 import { parseChannelModels } from '@/features/subscriptions/lib/channel-models'

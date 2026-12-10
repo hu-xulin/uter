@@ -34,7 +34,8 @@ func setupUterAPIFixDB(t *testing.T) *gorm.DB {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	require.NoError(t, db.AutoMigrate(
-		&model.Channel{}, &model.ChannelModelPricing{}, &model.ChannelPricingHistory{},
+		&model.Channel{}, &model.ChannelSetting{}, &model.ChannelModelPricing{},
+		&model.ChannelPricingHistory{},
 		&model.ChannelSyncState{}, &model.Option{}, &model.BillingPriceSnapshot{},
 		&model.BillingCostBreakdown{}, &model.BillingFinancialLedger{},
 		&model.SystemTask{}, &model.SystemTaskLock{}, &model.PricingRelease{},

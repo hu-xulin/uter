@@ -2,12 +2,12 @@
 
 ## 状态
 
-**EXECUTED_ON_LOCAL_DB / PARTIALLY_VERIFIED**。用户明确授权后，已对本地 `one-api.db` 执行在线备份、价格所有权回填与孤儿活动价格行清理。生产库未连接、未改写；不可变账单与价格快照未改写。
+**EXECUTED_ON_LOCAL_DB / PARTIALLY_VERIFIED**。用户明确授权后，已对本地 `uter.db` 执行在线备份、价格所有权回填与孤儿活动价格行清理。生产库未连接、未改写；不可变账单与价格快照未改写。
 
 ## 备份
 
-- Apiko 清理前：`/tmp/one-api.db.bak-apiko-20261124-194856`
-- 历史迁移前：`/tmp/one-api.db.bak-migration-20261124-201209`
+- Apiko 清理前：`/tmp/uter.db.bak-apiko-20261124-194856`
+- 历史迁移前：`/tmp/uter.db.bak-migration-20261124-201209`
 
 两份备份均通过 SQLite `backup()` API 在线生成，包含 WAL 内容，可用于回滚。
 

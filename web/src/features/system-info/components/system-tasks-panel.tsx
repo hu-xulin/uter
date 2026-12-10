@@ -17,12 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { ListChecks, RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ListChecks, RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Heading } from '@/design-system'
 import { listSystemTasks } from '@/features/system-settings/api'

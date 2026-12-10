@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import { useTranslation } from 'react-i18next'
+
 import { cn } from '@/lib/utils'
 
 import { UterBrandLogo } from './uter-brand-logo'
@@ -34,11 +36,13 @@ interface HeaderLogoProps {
  */
 export function HeaderLogo({
   src,
-  alt = 'logo',
+  alt,
   loading,
   logoLoaded,
   className,
 }: HeaderLogoProps) {
+  const { t } = useTranslation()
+  const resolvedAlt = alt ?? t('Logo')
   return (
     <div
       className={cn(
@@ -47,7 +51,7 @@ export function HeaderLogo({
         className
       )}
     >
-      <UterBrandLogo src={src} alt={alt} />
+      <UterBrandLogo src={src} alt={resolvedAlt} />
     </div>
   )
 }

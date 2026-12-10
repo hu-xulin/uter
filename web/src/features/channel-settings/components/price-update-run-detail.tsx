@@ -189,7 +189,7 @@ export function PriceUpdateRunDetailPanel({ channelId }: DetailProps) {
             <ul className='text-muted-foreground space-y-1'>
               {detail.calculation.map((calc) => (
                 <li key={`${calc.model_id}-${calc.dimension_key}`}>
-                  {calc.model_id} · {t('Original')} {t('Input')}/{t('Output')}:{' '}
+                  {calc.model_id} · {t('Uter original price')} {t('Input')}/{t('Output')}:{' '}
                   {calc.official_input_usd || '-'}/
                   {calc.official_output_usd || '-'} · {t('Channel')}:{' '}
                   {calc.channel_input_usd || '-'}/

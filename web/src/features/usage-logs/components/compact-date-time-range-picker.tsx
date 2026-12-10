@@ -16,13 +16,31 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { CalendarDays } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import type { DateRange } from 'react-day-picker'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import { CalendarDays } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import {
   Popover,
@@ -145,7 +163,7 @@ export function CompactDateTimeRangePicker({
               // 此前吃 Button 的默认档（36px），一行里输入框比日期框高 4px，
               // 筛选行看起来是锯齿的。Button 的高度在 size 变体里，与这里的
               // 同名工具类同组，twMerge 会让后写的这一个生效。
-              'h-(--ds-control-height-md) w-full justify-start gap-2 px-2.5 text-sm font-normal tabular-nums',
+              'h-(--ds-control-height-md) w-full justify-start gap-2 text-sm font-normal tabular-nums',
               !start && !end && 'text-muted-foreground',
               className
             )}
@@ -217,7 +235,7 @@ export function CompactDateTimeRangePicker({
               type='button'
               variant='secondary'
               size='sm'
-              className='flex-1 px-2 text-sm'
+              className='flex-1 text-sm'
               onClick={() => applyPreset('today')}
             >
               {t('Today')}
@@ -226,7 +244,7 @@ export function CompactDateTimeRangePicker({
               type='button'
               variant='secondary'
               size='sm'
-              className='flex-1 px-2 text-sm'
+              className='flex-1 text-sm'
               onClick={() => applyPreset('7d')}
             >
               {t('7 Days')}
@@ -235,7 +253,7 @@ export function CompactDateTimeRangePicker({
               type='button'
               variant='secondary'
               size='sm'
-              className='flex-1 px-2 text-sm'
+              className='flex-1 text-sm'
               onClick={() => applyPreset('week')}
             >
               {t('This week')}
@@ -244,7 +262,7 @@ export function CompactDateTimeRangePicker({
               type='button'
               variant='secondary'
               size='sm'
-              className='flex-1 px-2 text-sm'
+              className='flex-1 text-sm'
               onClick={() => applyPreset('30d')}
             >
               {t('30 Days')}
@@ -253,7 +271,7 @@ export function CompactDateTimeRangePicker({
               type='button'
               variant='secondary'
               size='sm'
-              className='flex-1 px-2 text-sm'
+              className='flex-1 text-sm'
               onClick={() => applyPreset('month')}
             >
               {t('Current month')}

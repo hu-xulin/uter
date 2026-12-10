@@ -25,7 +25,7 @@
 ## 2. Rules
 
 1. 实际扫描结果：引擎为 CodeMirror 6 + Lezer + Yace 1.1.0 + Marked 18 + Shiki 4.3.0；组件位于 `web/src/components/ai-elements/code-block.tsx`、`web/src/components/json-code-editor.tsx`、`web/src/components/json-editor.tsx`、`web/src/components/ui/markdown.tsx`
-2. 代码字体强制 `var(--ds-font-mono)`（保留 Uter 现有栈），默认 13px/20px
+2. 代码字体强制 `var(--ds-font-mono)`（保留 Uter 现有栈），默认 **14px / 22px**（`--text-mono-code`，与 `--text-mono-base` 同值）。**唯一例外**：首页 hero 终端演示区用 13px / 20px（`text-mono`）——它是装饰性产品截图，不承载需要逐行阅读的配置。任何组件禁止再写死 px / rem 字号；Yace、CodeMirror 等编辑器写在 JS 内联 style 上的字号必须引用令牌，否则 Tailwind 字号类会被内联样式压过而失效（2026-12-10 用户裁定）
 3. 代码背景 `--ds-color-code-background` #F6F8FA / #0E1524；默认前景 4.5:1 起
 4. 20 个 Syntax Token 全部有 Light / Dark 明确 HEX，在真实代码背景上实测：Light 最低 5.15:1、Dark 最低 7.11:1；行号 `--ds-color-code-gutter` #5B6779 / #94A3B8 同样实测 ≥4.5:1（axe color-contrast 通过）
 5. 统一语义映射：`--ds-syntax-*` → Highlighter Adapter → Renderer；不同引擎不得为同一语义使用不同颜色
@@ -43,8 +43,8 @@
 | Token | Light | Dark | 单位 | 说明 |
 |---|---|---|---|---|
 | `--ds-font-mono` | ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace, 'Noto Sans SC Variable', 'Noto Sans SC', 'Source Han Sans SC', 'Source Han Sans CN', '思源黑体', 'PingFang SC', 'Microsoft YaHei', sans-serif | —（同值） | stack | 等宽字体栈（CJK 回退置于 monospace 之后，保持拉丁等宽） |
-| `--ds-text-xs` | 13px | —（同值） | px | 密集表格 / 代码 / 标签 |
-| `--ds-leading-code` | 20px | —（同值） | px | 13px 代码 / 20px 控件 |
+| `--ds-text-xs` | 13px | —（同值） | px | 密集表格 / 标签（代码自 2026-12-10 起用 14px） |
+| `--ds-leading-code` | 20px | —（同值） | px | 20px 控件 / 密集文本行高（代码行高 22px 见 `--text-mono-code`） |
 | `--ds-color-code-background` | #F6F8FA | #0E1524 | color | 编辑器背景 |
 | `--ds-color-code-foreground` | #0F172A | #E2E8F0 | color | 编辑器默认前景 |
 | `--ds-color-code-gutter` | #5B6779 | #94A3B8 | color | 行号（真实代码背景实测 ≥4.5:1，axe color-contrast 通过） |

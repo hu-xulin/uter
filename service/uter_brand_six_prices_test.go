@@ -112,7 +112,7 @@ func TestBrandedUterCardOriginalPriceIsRawFirstTier(t *testing.T) {
 	assert.Nil(t, legacy.CardOriginalPrice, "legacy channels must stay byte-for-byte unchanged")
 }
 
-func TestBrandedUterChannelOriginalPriceUsesSameFactorWithoutGroupRatio(t *testing.T) {
+func TestBrandedUterChannelOriginalPriceEqualsCardOriginal(t *testing.T) {
 	card := model.ChannelPricingTier{
 		RangeName:                  "card_original",
 		Unit:                       "per_1m_token",
@@ -127,6 +127,7 @@ func TestBrandedUterChannelOriginalPriceUsesSameFactorWithoutGroupRatio(t *testi
 		{ModelName: "claude-sonnet-5-5", NormalizedPricing: string(normalized)},
 	}
 
+	// 入参保留旧签名只为兼容调用点，必须被忽略：③优特原价恒等于②渠道原价。
 	factor := decimal.NewFromFloat(1.0304)
 	require.NoError(t, setBrandedChannelOriginalPricing(records, factor, "utergpt"))
 
@@ -134,11 +135,11 @@ func TestBrandedUterChannelOriginalPriceUsesSameFactorWithoutGroupRatio(t *testi
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &updated))
 	require.NotNil(t, updated.ChannelOriginalPrice)
 	require.NotNil(t, updated.ChannelOriginalPrice.InputPerMillionUSD)
-	assert.InDelta(t, 2*1.0304, updated.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
-	assert.InDelta(t, 10*1.0304, updated.ChannelOriginalPrice.OutputPerMillionUSD.Float64(), 1e-9)
-	// ③由②整档等比缩放，新增的 cc1h 维度必须一起换算，不能只缩四个 token 维度。
+	assert.InDelta(t, 2, updated.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, 10, updated.ChannelOriginalPrice.OutputPerMillionUSD.Float64(), 1e-9)
+	// ③由②整档原值复制，新增的 cc1h 维度必须一起保留，不能只复制四个 token 维度。
 	require.NotNil(t, updated.ChannelOriginalPrice.CreateCache1hPerMillionUSD)
-	assert.InDelta(t, 4*1.0304, updated.ChannelOriginalPrice.CreateCache1hPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, 4, updated.ChannelOriginalPrice.CreateCache1hPerMillionUSD.Float64(), 1e-9)
 
 	legacyNormalized := string(normalized)
 	legacy := []model.ChannelOfficialPricingRecord{{NormalizedPricing: legacyNormalized}}
@@ -295,9 +296,8 @@ func TestPreviewPathEmitsChannelOriginalPriceForBrandedRows(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	factor, err := currentUterAPICreditChannelFactorForProvider(UterClaudeProviderID)
-	require.NoError(t, err)
-	wantInput, _ := factor.Mul(decimal.NewFromInt(1)).Float64()
+	// 2026-12-10 新口径：③优特原价不乘充值成本率/汇率，恒等于②渠道原价。
+	wantInput := 1.0
 
 	records := []model.ChannelOfficialPricingRecord{
 		{ModelName: "claude-haiku-4-5", NormalizedPricing: string(normalized)},
@@ -306,7 +306,7 @@ func TestPreviewPathEmitsChannelOriginalPriceForBrandedRows(t *testing.T) {
 
 	var updated model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &updated))
-	require.NotNil(t, updated.ChannelOriginalPrice, "preview must emit ③ channel original price")
+	require.NotNil(t, updated.ChannelOriginalPrice, "preview must emit ③ uter original price")
 	require.NotNil(t, updated.ChannelOriginalPrice.InputPerMillionUSD)
 	assert.InDelta(t, wantInput, updated.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
 	// ② 优特官方价 is the raw first-tier coefficient and must never be scaled by
@@ -381,13 +381,13 @@ func TestUterOfficialBasisKeepsExpressionDimensions(t *testing.T) {
 }
 
 // TestBrandedUterSixPriceChainIsOneArithmeticChain 把六价之间的等式一次性
-// 锁死，作为「五价只有唯一来源、其他地方只能消费」的可执行证据：
+// 锁死，作为「六价只有唯一来源、其他地方只能消费」的可执行证据：
 //
-//	②优特官方价 = billing_expr 首档系数原值
-//	③渠道原始价 = ② × 充值成本率 ÷ USD 汇率
-//	④渠道销售价 = ③ × group_ratio
-//	⑤优特采购价 = ④（默认，未人工覆盖时）
-//	⑥优特销售价 = ② 的表达式 × 定价规则倍率
+//	②渠道原价 = billing_expr 首档系数原值
+//	③优特原价 = ②
+//	④渠道售价 = ② × group_ratio ÷ USD 汇率
+//	⑤优特进价 = ④ × 充值成本率
+//	⑥优特售价 = ② 的表达式 × 定价规则倍率
 //
 // 任何一环出现第二套换算，这些等式都会立刻破掉。
 func TestBrandedUterSixPriceChainIsOneArithmeticChain(t *testing.T) {
@@ -404,12 +404,21 @@ func TestBrandedUterSixPriceChainIsOneArithmeticChain(t *testing.T) {
 
 	expr := `tier("standard", p * 2 + cr * 0.2 + cc * 2.5 + cc1h * 4 + c * 10)`
 
-	// ①官网官方价不参与本链：它由独立采集器写入，绝不从②反推。
+	// ①官网原价不参与本链：它由独立采集器写入，绝不从②反推。
 	official := model.ChannelOfficialPricing{}
 	setBrandedCardOriginalPrice(&official, expr, "uterclaude")
 	require.NotNil(t, official.CardOriginalPrice, "② must come from the raw first tier")
 	cardIn := official.CardOriginalPrice.InputPerMillionUSD.Float64()
 	require.InDelta(t, 2, cardIn, 1e-9)
+
+	// 上游先用 group_ratio 把②折成 credit dollars 面值，转换入口只负责除以汇率。
+	const groupRatio = 0.9
+	channelCreditIn := cardIn * groupRatio
+	official.ChannelPrice = &model.ChannelPricingTier{
+		RangeName:          "channel",
+		Unit:               "per_1m_token",
+		InputPerMillionUSD: model.MoneyFromFloatPtr(ptrFloat64ForTest(channelCreditIn)),
+	}
 
 	records := []model.ChannelOfficialPricingRecord{}
 	encoded, err := common.Marshal(official)
@@ -417,30 +426,28 @@ func TestBrandedUterSixPriceChainIsOneArithmeticChain(t *testing.T) {
 	records = append(records, model.ChannelOfficialPricingRecord{
 		ModelName: "claude-sonnet-5", NormalizedPricing: string(encoded),
 	})
-	// ③ 与 ④ 由同一个转换入口产出：先③（不含 group_ratio），再④。
 	require.NoError(t, applyUterAPICreditExchangeRateForProvider(records, "uterclaude"))
 
 	var converted model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &converted))
 	require.NotNil(t, converted.ChannelOriginalPrice, "③ must be emitted by the same converter")
 	channelOriginalIn := converted.ChannelOriginalPrice.InputPerMillionUSD.Float64()
-	assert.InDelta(t, cardIn*costRate/rate, channelOriginalIn, 1e-9,
-		"③ = ② × 充值成本率 ÷ USD 汇率")
+	assert.InDelta(t, cardIn, channelOriginalIn, 1e-9, "③ = ②")
 
-	// ④ = ③ × group_ratio。group_ratio 只在这一步进入，绝不能提前污染③。
-	const groupRatio = 0.9
-	scaled := *converted.ChannelOriginalPrice
-	scaleChannelPricingTier(&scaled, decimal.NewFromFloat(groupRatio))
-	require.NotNil(t, scaled.InputPerMillionUSD)
-	assert.InDelta(t, channelOriginalIn*groupRatio, scaled.InputPerMillionUSD.Float64(), 1e-9,
-		"④ = ③ × group_ratio")
+	require.NotNil(t, converted.ChannelPrice, "④ must be emitted by the same converter")
+	channelPriceIn := converted.ChannelPrice.InputPerMillionUSD.Float64()
+	assert.InDelta(t, channelCreditIn/rate, channelPriceIn, 1e-9,
+		"④ = ② × group_ratio ÷ USD 汇率")
 
-	// ⑤优特采购价默认等于④：同步路径把同一个 group 倍率冻结进采购契约。
-	assert.InDelta(t, scaled.InputPerMillionUSD.Float64(),
-		channelOriginalIn*groupRatio, 1e-9,
-		"⑤ defaults to ④; only an explicit operator override may differ")
+	// ⑤的唯一换算因子必须是充值成本率÷汇率，不能混进③或④。
+	factor, err := currentUterAPICreditChannelFactorForProvider("uterclaude")
+	require.NoError(t, err)
+	require.InDelta(t, costRate/rate, factor.InexactFloat64(), 1e-9)
+	purchaseIn := channelPriceIn * costRate
+	assert.InDelta(t, factor.InexactFloat64()*channelCreditIn, purchaseIn, 1e-9,
+		"⑤ = ④ × 充值成本率")
 
-	// ⑥优特销售价 = ②表达式 × 规则倍率，逐维等比缩放。
+	// ⑥优特售价 = ②表达式 × 规则倍率，逐维等比缩放。
 	const ruleFactor = 0.3
 	scaledExpr, ok := scaleBatchExpression(expr, ruleFactor)
 	require.True(t, ok, "a multiplicative rule must scale the whole expression")
@@ -449,10 +456,11 @@ func TestBrandedUterSixPriceChainIsOneArithmeticChain(t *testing.T) {
 	assert.Contains(t, scaledExpr, "cc1h * 1.2",
 		"⑥ must keep every dimension, not just input/output")
 
-	// 六价必须是六个不同口径，任何两价被同一函数同时改写都意味着来源混用。
-	assert.NotEqual(t, cardIn, channelOriginalIn, "② and ③ are different denominations")
-	assert.NotEqual(t, channelOriginalIn, scaled.InputPerMillionUSD.Float64(),
-		"③ must not already contain group_ratio")
+	// ②与③同值但身份不同；④和⑤分别只多一层汇率/分组折扣与充值成本率。
+	assert.NotEqual(t, channelOriginalIn, channelPriceIn,
+		"③ must not contain group_ratio or FX")
+	assert.NotEqual(t, channelPriceIn, purchaseIn,
+		"④ must not contain 充值成本率")
 }
 
 // upstreamExpressionTier 是②卡片原价与④渠道销售价共用的唯一构造点。

@@ -459,7 +459,7 @@ func BuildBailianCatalogCoverage(channelID int) (*BailianCatalogCoverage, error)
 // stale snapshot. The snapshot remains a fail-closed fallback when upstream is
 // temporarily unavailable.
 func BuildBailianCatalogCoverageWithContext(ctx context.Context, channelID int) (*BailianCatalogCoverage, error) {
-	channel, err := model.GetChannelById(channelID, true)
+	channel, err := model.GetChannelByIDForPricing(channelID, true)
 	if err != nil || channel == nil {
 		return nil, errors.New("channel not found")
 	}

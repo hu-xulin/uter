@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RotateCcw, X } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -29,6 +28,7 @@ import { LoadingState } from '@/components/loading-state'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import { History, X } from '@/components/ui/hugeicon-adapter'
 import {
   Sheet,
   SheetContent,
@@ -331,7 +331,7 @@ function PluginDetailContent(props: { plugin: TaskPluginListItem }) {
                         disabled={version.active || activateMutation.isPending}
                         onClick={() => activateMutation.mutate(version.version)}
                       >
-                        <RotateCcw />
+                        <History />
                         {t('Activate / Roll back')}
                       </Button>
                     </TableCell>

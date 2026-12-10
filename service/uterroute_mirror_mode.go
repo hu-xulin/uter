@@ -29,9 +29,10 @@ import (
 )
 
 // 本文件实现设计 §9.4 / §11.2 的三处决策开关 D1/D2/D3。
-// 纯镜像模式是显式 opt-in：默认关闭，不改变任何既有渠道的计费、人工复核与
-// 模型选择行为；只有运营在首次确认中明确选择"纯镜像"的渠道才走新规则。
-// 这样既满足"首次确认后全自动"，也遵守"不得影响已有功能和数据"红线。
+// 纯镜像模式默认开启：未显式关闭的渠道都走纯镜像规则，运营可手工关闭。
+// 关闭必须显式落入 option（记为 false），缺省/未配置一律视为开启；这样既有
+// 渠道自动获得"完全镜像"行为，而手工关闭的渠道保留原有人工复核与模型边界。
+// channelID<=0 恒为关闭，避免无效 id 误命中默认分支。
 
 const UterRouteMirrorModeOptionKey = "UterRouteMirrorMode"
 
@@ -54,15 +55,21 @@ func loadUterRouteMirrorModeSetting() UterRouteMirrorModeSetting {
 	return setting
 }
 
-// UterRouteMirrorModeEnabled 报告渠道是否已显式选择纯镜像模式。
+// UterRouteMirrorModeEnabled 报告渠道是否处于纯镜像模式。
+// 默认开启：option 中缺该渠道或显式 true 都视为开启，仅显式 false 为关闭。
 func UterRouteMirrorModeEnabled(channelID int) bool {
 	if channelID <= 0 {
 		return false
 	}
-	return loadUterRouteMirrorModeSetting().Channels[fmt.Sprintf("%d", channelID)]
+	value, explicitlySet := loadUterRouteMirrorModeSetting().Channels[fmt.Sprintf("%d", channelID)]
+	if !explicitlySet {
+		return true
+	}
+	return value
 }
 
-// SetUterRouteMirrorMode 由运营在首次确认时写入；禁 AI 自动开启。
+// SetUterRouteMirrorMode 由运营手工切换；禁 AI 自动改变此开关。
+// 关闭必须显式写入 false（不能删键），否则缺省分支会把渠道重新视为开启。
 func SetUterRouteMirrorMode(channelID int, enabled bool) error {
 	if channelID <= 0 {
 		return fmt.Errorf("channel id is required")
@@ -70,12 +77,7 @@ func SetUterRouteMirrorMode(channelID int, enabled bool) error {
 	uterRouteMirrorModeMu.Lock()
 	defer uterRouteMirrorModeMu.Unlock()
 	setting := loadUterRouteMirrorModeSetting()
-	key := fmt.Sprintf("%d", channelID)
-	if enabled {
-		setting.Channels[key] = true
-	} else {
-		delete(setting.Channels, key)
-	}
+	setting.Channels[fmt.Sprintf("%d", channelID)] = enabled
 	raw, err := common.Marshal(setting)
 	if err != nil {
 		return err

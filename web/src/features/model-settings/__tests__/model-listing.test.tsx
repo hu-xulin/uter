@@ -97,7 +97,7 @@ function CatalogPrice(props: { model: PricingModel }) {
     <div role='group' aria-label='Catalog price'>
       <ModelPriceCell
         model={props.model}
-        options={{ tokenUnit: 'M' }}
+        options={{ tokenUnit: 'M', side: 'uter' }}
         showExpression={false}
       />
     </div>
@@ -116,11 +116,15 @@ async function renderList(
     initialUrl?: string
     total?: number
     channels?: Array<{ id: number; name: string; type: number }>
+    officialPrices?: Record<string, Record<string, number>>
   } = {}
 ) {
   useAuthStore.getState().auth.setUser({ id: 1, username: 'admin', role: 100 })
   const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
-    if (url === '/api/model-setting/models/' || url === '/api/model-setting/models/search') {
+    if (
+      url === '/api/model-setting/models/' ||
+      url === '/api/model-setting/models/search'
+    ) {
       return {
         data: {
           success: true,
@@ -138,6 +142,18 @@ async function renderList(
           data: {
             items: options.channels ?? [],
             total: options.channels?.length ?? 0,
+          },
+        },
+      }
+    }
+    if (url === '/api/pricing') {
+      return {
+        data: {
+          success: true,
+          data: {
+            data: [],
+            official_prices: options.officialPrices ?? {},
+            pricing_source: 'official',
           },
         },
       }
@@ -400,6 +416,52 @@ it('keeps prices and channel explanations readable in the mobile card and detail
   ).toBeVisible()
 })
 
+it('splits pricing into official and Uter columns like the pricing card', async () => {
+  await renderList([metadata], {
+    pricing: [
+      {
+        model_name: metadata.model_name,
+        version: 'v1',
+        configured: {},
+        effective: { ModelRatio: 0.625, CompletionRatio: 8 },
+      },
+    ],
+    officialPrices: {
+      [metadata.model_name]: {
+        model_ratio: 1,
+        completion_ratio: 5,
+        official_usd_input: 2,
+        official_usd_output: 10,
+      },
+    },
+  })
+  const headers = screen
+    .getAllByRole('columnheader')
+    .map((node) => node.textContent?.trim())
+  // 两个定价列头都带一次单位说明，单元格不再逐维重复。
+  expect(headers.some((header) => header?.includes('Official pricing'))).toBe(
+    true
+  )
+  expect(headers.some((header) => header?.includes('Uter pricing'))).toBe(true)
+  expect(screen.getAllByText('USD / 1M tokens')).toHaveLength(2)
+
+  const official = screen.getByRole('button', {
+    name: 'View official pricing for catalog-only',
+  })
+  expect(official).toHaveTextContent('Input')
+  expect(official).toHaveTextContent('$2')
+  expect(official).toHaveTextContent('$10')
+  expect(official).not.toHaveTextContent('Original')
+  expect(official).not.toHaveTextContent('1M tokens')
+
+  const uter = screen.getByRole('button', {
+    name: 'View pricing for catalog-only',
+  })
+  expect(uter).toHaveTextContent('$1.25')
+  expect(uter).not.toHaveTextContent('Original')
+  expect(uter).not.toHaveTextContent('1M tokens')
+})
+
 it('uses backend square states for success, warning, hidden, and partial rows including models without metadata', async () => {
   const activeChannels = [{ name: 'Active', type: 1 }]
   await renderList([
@@ -563,7 +625,8 @@ it.each([
     name: 'legacy',
     effective: { ModelRatio: 1.5, CompletionRatio: 5, CacheRatio: 0.1 },
     catalog: { model_ratio: 1.5, completion_ratio: 5, cache_ratio: 0.1 },
-    text: 'Input$31MOriginal:$31MOutput$151MOriginal:$151MCacheRead$0.31MOriginal:$0.31M',
+    text: 'Input$3Output$15CacheRead$0.3',
+    cardUnit: '1M tokens',
   },
   {
     name: 'single-expression',
@@ -575,7 +638,8 @@ it.each([
       billing_mode: 'tiered_expr',
       billing_expr: 'tier("base", p * 3 + c * 15 + cr * 0.3)',
     },
-    text: 'Input3/1MtokensOutput15/1MtokensCacheRead0.3/1Mtokens',
+    text: 'Input3Output15CacheRead0.3',
+    cardUnit: '1M tokens',
   },
   {
     name: 'tier-expression',
@@ -589,19 +653,23 @@ it.each([
       billing_expr:
         'len <= 200000 ? tier("standard", p * 3 + c * 15) : tier("long", p * 6 + c * 22.5)',
     },
-    text: 'Input3/1MtokensOutput15/1MtokensOriginal:Input3·Output15USD/1Mtokens·2tiers',
+    text: 'Input3Output152tiers',
+    cardUnit: '1M tokens',
   },
   {
     name: 'free-request',
     effective: { ModelPrice: 0 },
     catalog: { quota_type: 1, model_price: 0 },
-    text: 'Per-request$0requestOriginal:$0requestUSD/request',
+    // 按次价的单位与列头声明的 token 口径不同，必须留在单元格里。
+    text: 'Per-request$0request',
+    cardUnit: 'request',
   },
   {
     name: 'free-tokens',
     effective: { ModelRatio: 0, CompletionRatio: 2 },
     catalog: { model_ratio: 0, completion_ratio: 2 },
-    text: 'Input$01MOriginal:$01MOutput$01MOriginal:$01M',
+    text: 'Input$0Output$0',
+    cardUnit: '1M tokens',
   },
   {
     name: 'free-expression',
@@ -613,11 +681,12 @@ it.each([
       billing_mode: 'tiered_expr',
       billing_expr: 'tier("free", p * 0 + c * 0)',
     },
-    text: 'Input0/1MtokensOutput0/1Mtokens',
+    text: 'Input0Output0',
+    cardUnit: '1M tokens',
   },
 ])(
   'shows $name effective pricing like the catalog without requiring a listed model',
-  async ({ name, effective, catalog, text }) => {
+  async ({ name, effective, catalog, text, cardUnit }) => {
     const model = { ...channel, model_name: name }
     await renderList([model], {
       pricing: [{ model_name: name, version: 'v1', configured: {}, effective }],
@@ -627,6 +696,13 @@ it.each([
     })
     expect(button.textContent?.replaceAll(/\s/g, '')).toContain(text)
     expect(button).not.toHaveTextContent('Unset price')
+    // 列头已经声明了 token 单位，单元格不再重复；按次价单位不在列头口径内，
+    // 因此仍留在单元格。
+    if (cardUnit === '1M tokens') {
+      expect(button).not.toHaveTextContent('1M tokens')
+    } else {
+      expect(button).toHaveTextContent(cardUnit)
+    }
     render(
       <CatalogPrice
         model={{
@@ -640,9 +716,10 @@ it.each([
         }}
       />
     )
-    expect(button.textContent).toBe(
-      screen.getByRole('group', { name: 'Catalog price' }).textContent
-    )
+    // 定价页卡片没有列头可依赖，仍必须自带单位。
+    expect(
+      screen.getByRole('group', { name: 'Catalog price' })
+    ).toHaveTextContent(cardUnit)
   }
 )
 
@@ -679,7 +756,9 @@ it('shows task tier ranges in the schema unit and converts site currency only on
   })
   expect(button).toHaveTextContent(/2.8.*5.6/)
   expect(button).toHaveTextContent('/s')
-  expect(button).toHaveTextContent('CNY')
+  // 站点货币只出现在列头单位说明里，单元格不再重复。
+  expect(screen.getAllByText('CNY / 1M tokens').length).toBeGreaterThan(0)
+  expect(button).not.toHaveTextContent('CNY')
   expect(button).not.toHaveTextContent('¥')
   expect(button).not.toHaveTextContent('1M tokens')
 })
@@ -758,9 +837,7 @@ it('filters actual visibility independently of policy and restores filters throu
     total: 100,
   })
   const user = userEvent.setup()
-  await user.click(
-    screen.getByRole('button', { name: 'Model square visibility' })
-  )
+  await user.click(screen.getByRole('button', { name: 'Display status' }))
   await user.click(screen.getByRole('option', { name: 'Partly shown' }))
   await waitFor(() =>
     expect(get).toHaveBeenCalledWith('/api/model-setting/models/search', {
@@ -790,14 +867,56 @@ it('filters actual visibility independently of policy and restores filters throu
       square_state: ['partial'],
     })
   )
-  await user.click(
-    screen.getByRole('button', { name: /Model square visibility/ })
-  )
+  await user.click(screen.getByRole('button', { name: /Display status/ }))
   await user.click(screen.getByRole('option', { name: 'Clear filters' }))
   await waitFor(() =>
     expect(router.state.location.search).not.toHaveProperty('square_state')
   )
   expect(router.state.location.search).toMatchObject({ status: ['enabled'] })
+})
+
+it('orders the toolbar facets channel, model, official price, Uter price, policy, status, sync, vendor', async () => {
+  await renderList([metadata, channel], {
+    officialPrices: {
+      [metadata.model_name]: { model_ratio: 1, official_usd_input: 2 },
+    },
+  })
+  const expected = [
+    'Channel',
+    'Model',
+    'Official pricing',
+    'Uter pricing',
+    'Display policy',
+    'Display status',
+    'Sync policy',
+    'Vendor',
+  ]
+  const labels = screen
+    .getAllByRole('button')
+    .map((node) => node.textContent?.trim() ?? '')
+    .filter((label) => expected.includes(label))
+  expect(labels).toEqual(expected)
+})
+
+it('narrows the list by whether the official preset covers the model', async () => {
+  await renderList([metadata, channel], {
+    officialPrices: {
+      [metadata.model_name]: { model_ratio: 1, official_usd_input: 2 },
+    },
+  })
+  const user = userEvent.setup()
+  expect(screen.getByRole('button', { name: 'catalog-only' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'channel-only' })).toBeVisible()
+
+  await user.click(screen.getByRole('button', { name: 'Official pricing' }))
+  await user.click(screen.getByRole('option', { name: 'No official price' }))
+
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('button', { name: 'catalog-only' })
+    ).not.toBeInTheDocument()
+  )
+  expect(screen.getByRole('button', { name: 'channel-only' })).toBeVisible()
 })
 
 it('keeps all columns while collapsing tags and connection counts', async () => {
@@ -828,7 +947,7 @@ it('keeps an active visibility filter when its server result is empty', async ()
   expect(screen.getByText('No Models Found')).toBeVisible()
   expect(screen.getByText('Try adjusting your search')).toBeVisible()
   expect(
-    screen.getByRole('button', { name: /Model square visibility.*Unavailable/ })
+    screen.getByRole('button', { name: /Display status.*Unavailable/ })
   ).toBeVisible()
   expect(get).toHaveBeenCalledWith('/api/model-setting/models/search', {
     params: expect.objectContaining({ square_state: 'unavailable', p: 1 }),
@@ -863,11 +982,11 @@ it.each([
       name: 'View pricing for channel-only',
     })
     expect(button.textContent?.replaceAll(/\s/g, '')).toContain(
-      type === 'CUSTOM'
-        ? 'Input🐱0.51MOriginal:🐱0.51MOutput🐱11MOriginal:🐱11M'
-        : 'Input$0.51MOriginal:$0.51MOutput$11MOriginal:$11M'
+      type === 'CUSTOM' ? 'Input🐱0.5Output🐱1' : 'Input$0.5Output$1'
     )
-    expect(within(button).getAllByText(caption)).toHaveLength(1)
+    // 单位只在列头出现，单元格不再重复。
+    expect(within(button).queryByText(caption)).not.toBeInTheDocument()
+    expect(screen.getAllByText(caption).length).toBeGreaterThan(0)
   }
 )
 
@@ -893,7 +1012,9 @@ it('shows a Channel column before Model with bound channel names only, without t
   expect(screen.getByText('Uter-GPT')).toBeVisible()
   expect(screen.getByText('Uter-Router')).toBeVisible()
   expect(screen.queryByText('Uter-GPT · Uter-GPT')).not.toBeInTheDocument()
-  expect(screen.queryByText('Uter-Router · Uter-Router')).not.toBeInTheDocument()
+  expect(
+    screen.queryByText('Uter-Router · Uter-Router')
+  ).not.toBeInTheDocument()
 })
 
 it('filters the model list by channel when a channel badge is clicked', async () => {
@@ -931,8 +1052,12 @@ it('filters the model list by channel when a channel badge is clicked', async ()
       }),
     })
   )
-  expect(await screen.findByRole('button', { name: 'claude-model' })).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'gpt-model' })).not.toBeInTheDocument()
+  expect(
+    await screen.findByRole('button', { name: 'claude-model' })
+  ).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'gpt-model' })
+  ).not.toBeInTheDocument()
 })
 
 it('exposes the channel facet in the toolbar with configured channels', async () => {
@@ -1022,3 +1147,56 @@ it.each(channelFacetCases)(
     expect(actual).toEqual(expected)
   }
 )
+
+// 缺元数据（渠道投影）行与已落库行一样，都要显示模型自己的产品 logo。
+// 回归背景：投影行曾经没有 icon，模型设置列退化成裸文本首字母（截图里的 M / c）。
+it.each([
+  {
+    name: 'MiniMax',
+    modelName: 'MiniMax-H3',
+    icon: 'Minimax',
+    title: 'Minimax',
+  },
+  {
+    name: 'Claude',
+    modelName: 'claude-fable-5',
+    icon: 'Claude',
+    title: 'Claude',
+  },
+])(
+  '模型设置页按产品 logo 渲染 $name 而不是首字母',
+  async ({ modelName, icon, title }) => {
+    await renderList([{ ...channel, model_name: modelName, icon }])
+    await waitFor(() => {
+      const svg = [...document.querySelectorAll('svg')].find((node) => {
+        const nodeTitle = node.querySelector('title')?.textContent?.trim()
+        return nodeTitle === title || nodeTitle === `${title}.Color`
+      })
+      expect(svg, `${modelName} 必须以产品 logo 渲染`).toBeTruthy()
+    })
+    expect(screen.queryByText(modelName[0])).toBeNull()
+  }
+)
+
+it('没有产品 logo 时渲染统一的圆形首字母占位而非裸文本', async () => {
+  await renderList([{ ...channel, model_name: 'totally-unknown-model-x7' }])
+  const placeholder = [...document.querySelectorAll('.rounded-full')].find(
+    (node) => node.textContent?.trim() === 'T'
+  )
+  expect(placeholder, '无图标时应走 getLobeIcon 的圆形首字母占位').toBeTruthy()
+})
+
+it.each([
+  { name: '裸 OpenAI 键', icon: 'OpenAI' },
+  { name: '显式 Avatar 键', icon: 'OpenAI.Avatar' },
+])('模型设置页的 GPT logo 用无背景 Mono 字形：$name', async ({ icon }) => {
+  await renderList([{ ...channel, model_name: 'gpt-6.2-astra', icon }])
+  await waitFor(() => {
+    const svg = [...document.querySelectorAll('svg')].find(
+      (node) => node.querySelector('title')?.textContent?.trim() === 'OpenAI'
+    )
+    expect(svg, 'GPT 必须渲染 OpenAI 图标').toBeTruthy()
+    expect(svg?.getAttribute('fill')).toBe('currentColor')
+    expect(svg?.querySelector('rect'), 'Mono 字形不应带背景块').toBeNull()
+  })
+})

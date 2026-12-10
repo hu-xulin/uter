@@ -175,7 +175,7 @@ export and a supplier→Uter request-id mapping.
 
 ## Active local DB drift (2026-11-23 10:17)
 
-The shared local `one-api.db` changed outside this task after the pricing
+The shared local `uter.db` changed outside this task after the pricing
 validation. Channels `32`, `34` and `54`–`60` disappeared from the active
 channel table and a draft channel `61` appeared; pricing rows for the removed
 channels still exist and are now orphaned. This task did not delete any channel
@@ -407,7 +407,7 @@ P0-6 已代码修复并通过本轮全量回归；仍未完成：十进制精度
 
 ### 备份与审计
 
-- 备份文件：`/tmp/one-api.db.bak-apiko-20261124-194856`（SQLite backup API 在线备份，包含 WAL 内容）。
+- 备份文件：`/tmp/uter.db.bak-apiko-20261124-194856`（SQLite backup API 在线备份，包含 WAL 内容）。
 - 全库只读扫描 55 张表后确认：`channel_model_pricing` 中已无 Apiko 价格行；残留仅存在于供应商同步状态与运营配置。
 - 审计日志中的 14 条 Apiko 操作历史属于审计证据，不属于供应商配置或价格数据，按保留历史原则未删除。
 
@@ -435,7 +435,7 @@ P0-6 已代码修复并通过本轮全量回归；仍未完成：十进制精度
 
 ### 本地库执行结果
 
-- 备份：`/tmp/one-api.db.bak-migration-20261124-201209`。
+- 备份：`/tmp/uter.db.bak-migration-20261124-201209`。
 - owner 回填 962 行，全部 `AUTO`（`uterroute-official` 828、`bailian-channel` 134）。
 - 删除 715 条孤儿活动价格行，涉及已删除渠道 62 / 1235 / 63 / 64 / 65 / 1233 / 1234 / 1237。
 - 复核：剩余活动价格 247 行，孤儿 0、空 owner 0、重复身份 0、owner 索引 1。

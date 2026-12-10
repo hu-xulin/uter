@@ -88,7 +88,7 @@ cd .ai-worktrees/ai-a-window-1
 | 资源 | 隔离方式 |
 |---|---|
 | 端口 | 从 `4100-4999` 动态分配，跳过 `protected_ports`（3000/3001/3100/3101/3200/6379/6380 等）与他人已登记端口 |
-| SQLite | `SQLITE_PATH=<run>/database/test.db`；解析后等于主仓库 `one-api.db` 立即 **fail-closed 拒绝** |
+| SQLite | `SQLITE_PATH=<run>/database/test.db`；解析后等于主仓库 `uter.db` 立即 **fail-closed 拒绝** |
 | Redis | `REDIS_KEY_PREFIX=uter:test:<run_id>:`（共享实例、独立命名空间） |
 | 临时目录 | `TMPDIR=<run>/temp` |
 | 日志/产物 | `<run>/logs`、`<run>/artifacts`、`<run>/screenshots` |

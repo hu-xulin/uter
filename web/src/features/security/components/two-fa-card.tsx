@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Shield, AlertTriangle, RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
@@ -28,6 +27,29 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  Shield,
+  AlertTriangle,
+  RefreshCw,
+} from '@/components/ui/hugeicon-adapter'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
@@ -159,7 +181,7 @@ export function TwoFACard({ loading: pageLoading }: TwoFACardProps) {
                   className='flex-1'
                   onClick={() => dialogs.open('backup')}
                 >
-                  <RefreshCw className='mr-2 h-4.5 w-4.5' />
+                  <RefreshCw className='h-4.5 w-4.5' />
                   {t('Regenerate Backup Codes')}
                 </Button>
                 <Button
@@ -167,7 +189,7 @@ export function TwoFACard({ loading: pageLoading }: TwoFACardProps) {
                   className='flex-1'
                   onClick={() => dialogs.open('disable')}
                 >
-                  <AlertTriangle className='mr-2 h-4.5 w-4.5' />
+                  <AlertTriangle className='h-4.5 w-4.5' />
                   {t('Disable 2FA')}
                 </Button>
               </div>

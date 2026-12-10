@@ -19,7 +19,6 @@ For commercial licensing, please contact support@uter.ai
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-import { GitMerge, MoreHorizontal } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -37,6 +36,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { GitMerge, MoreHorizontal } from '@/components/ui/hugeicon-adapter'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { formatTimestampToDate } from '@/lib/format'
 import { getLobeIcon, monoIconName } from '@/lib/lobe-icon'
@@ -50,7 +50,9 @@ import { VendorMergeRulesDialog } from './dialogs/vendor-merge-rules-dialog'
 import { VendorOperationDialog } from './dialogs/vendor-operation-dialog'
 import { useModels } from './models-provider'
 
-const route = getRouteApi('/_authenticated/system-settings/model-settings/$section')
+const route = getRouteApi(
+  '/_authenticated/system-settings/model-settings/$section'
+)
 
 export function VendorsTable() {
   const { t } = useTranslation()

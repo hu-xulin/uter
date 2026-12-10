@@ -1,6 +1,8 @@
 package service
 
 import (
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,6 +11,22 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
 )
+
+// TestBailianPricingIdentityCommitsAreIdSpaceAware 固定根因：Bailian 的两处
+// 价格版本身份校验曾用 tx.First 直接查 relay channels，settings 页渠道
+// （>=ChannelSettingIDBase）会 record not found，导致版本提交整体回滚。
+// 两处都必须走 id-space-aware 的事务内 helper。
+func TestBailianPricingIdentityCommitsAreIdSpaceAware(t *testing.T) {
+	src, err := os.ReadFile("bailian_upstream_task.go")
+	if err != nil {
+		t.Fatalf("read source: %v", err)
+	}
+	count := strings.Count(string(src), "model.GetChannelByIDForPricingInTx(tx, channel.Id, true)")
+	require.GreaterOrEqual(t, count, 2,
+		"both Bailian identityCommit closures must resolve the channel by id space")
+	require.NotContains(t, string(src), `tx.First(&live, "id = ?", channel.Id)`,
+		"relay-only lookup would break settings-channel price commits")
+}
 
 func TestBailianSeenChannelModelsIncludesDeclaredTaskPluginModels(t *testing.T) {
 	catalog := &BailianCatalog{}

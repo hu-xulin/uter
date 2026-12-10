@@ -19,7 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { modelsQueryKeys } from '@/features/models/lib/query-keys'
+import { modelsQueryKeys } from '@/features/shared/query-keys'
 
 import {
   batchDeleteChannels,

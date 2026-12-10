@@ -308,7 +308,7 @@ export function ModelMutateDrawer(props: {
                   >
                     {/* Basic Information */}
                     <SideDrawerSection>
-                      <h3 className='text-base font-semibold font-semibold'>
+                      <h3 className='text-base font-semibold'>
                         {t('Basic Information')}
                       </h3>
 
@@ -431,7 +431,7 @@ export function ModelMutateDrawer(props: {
 
                     {/* Matching Configuration */}
                     <SideDrawerSection>
-                      <h3 className='text-base font-semibold font-semibold'>
+                      <h3 className='text-base font-semibold'>
                         {t('Matching Rules')}
                       </h3>
 
@@ -482,7 +482,7 @@ export function ModelMutateDrawer(props: {
                     {/* Endpoints Configuration */}
                     <SideDrawerSection>
                       <div className='flex items-center justify-between'>
-                        <h3 className='text-base font-semibold font-semibold'>
+                        <h3 className='text-base font-semibold'>
                           {t('Endpoints')}
                         </h3>
                         <Combobox
@@ -531,7 +531,7 @@ export function ModelMutateDrawer(props: {
 
                     {/* Status & Sync */}
                     <SideDrawerSection>
-                      <h3 className='text-base font-semibold font-semibold'>
+                      <h3 className='text-base font-semibold'>
                         {t('Status & Sync')}
                       </h3>
 

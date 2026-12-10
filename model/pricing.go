@@ -127,11 +127,12 @@ type Pricing struct {
 	// amount and computes the markup against the matching tier, instead of
 	// comparing a single sale tier against an unrelated single official value.
 	ChannelOfficialTiers []PricingOfficialTier `json:"channel_official_tiers,omitempty"`
-	// Uter-Claude / Uter-GPT 六价字段：②是 billing_expr 首档系数原值，③是
-	// ②按充值成本率与汇率换算后的渠道原价。只由新品牌渠道写入，存量渠道
-	// 保持空值，比较 API 与收费广场必须经同一显示契约读取。
-	CardOriginalPrice    *ChannelPricingTier `json:"card_original_price,omitempty"`
-	ChannelOriginalPrice *ChannelPricingTier `json:"channel_original_price,omitempty"`
+	// Uter-Claude / Uter-GPT / Uter-Router 六价字段：②渠道原价是 billing_expr
+	// 首档系数原值，③优特原价恒等于②，不计算充值成本率与汇率。只由这三个
+	// 品牌渠道写入，存量渠道保持空值，比较 API 与收费广场必须经同一显示契约读取。
+	CardOriginalPrice    *ChannelPricingTier   `json:"card_original_price,omitempty"`
+	ChannelOriginalPrice *ChannelPricingTier   `json:"channel_original_price,omitempty"`
+	CardOriginalTiers    []PricingOfficialTier `json:"card_original_tiers,omitempty"`
 	// ChannelInternalPerSecondUSD is the channel's configured sale price for a
 	// per-second media model. The card shows it as the Uter price instead of
 	// the global usage expression.
@@ -278,10 +279,11 @@ type PricingChannelPrice struct {
 	// separate from ChannelPrice (④) and InternalPricing (⑥) so the plaza can
 	// show the correct original-price row and the batch engine can use ③ as a
 	// declared base without changing existing channels.
-	CardOriginalPrice    *ChannelPricingTier `json:"card_original_price,omitempty"`
-	ChannelOriginalPrice *ChannelPricingTier `json:"channel_original_price,omitempty"`
-	BillingMode          string              `json:"billing_mode,omitempty"`
-	BillingExpr          string              `json:"billing_expr,omitempty"`
+	CardOriginalPrice    *ChannelPricingTier   `json:"card_original_price,omitempty"`
+	ChannelOriginalPrice *ChannelPricingTier   `json:"channel_original_price,omitempty"`
+	CardOriginalTiers    []PricingOfficialTier `json:"card_original_tiers,omitempty"`
+	BillingMode          string                `json:"billing_mode,omitempty"`
+	BillingExpr          string                `json:"billing_expr,omitempty"`
 	// ExpressionSummary is the AST-derived description of a tiered expression.
 	// The plaza must render an expression from this complete summary instead of
 	// treating the first `p * number` coefficient as the whole price.
@@ -609,6 +611,7 @@ type channelInternalPrice struct {
 	officialUnit         string
 	officialTiers        []PricingOfficialTier
 	cardOriginalPrice    *ChannelPricingTier
+	cardOriginalTiers    []PricingOfficialTier
 	channelOriginalPrice *ChannelPricingTier
 	officialVerified     bool
 	officialSource       string
@@ -794,6 +797,69 @@ func channelPricingSixPriceView(raw string) (card, channelOriginal *ChannelPrici
 		return nil, nil
 	}
 	return view.CardOriginalPrice, view.ChannelOriginalPrice
+}
+
+// CardOriginalTiersFromExpression is the single source of truth for expanding
+// an upstream multi-tier billing expression into original-price tiers. Both
+// the sync write path (service) and the pricing read path (model) call it, so
+// newly synced and already-stored rows produce identical tiers. Every amount
+// is read verbatim from the expression via billingexpr.ParseAllTiers; nothing
+// is derived. Fewer than two usable tiers returns nil (legacy single path).
+func CardOriginalTiersFromExpression(expr string) []PricingOfficialTier {
+	parsed := billingexpr.ParseAllTiers(expr)
+	if len(parsed) < 2 {
+		return nil
+	}
+	out := make([]PricingOfficialTier, 0, len(parsed))
+	for _, tier := range parsed {
+		if !tier.OK || tier.UnitAmount <= 0 {
+			continue
+		}
+		out = append(out, PricingOfficialTier{
+			Label: tier.Label, USD: tier.UnitAmount,
+			Dimension: cardOriginalTierUnit(tier.UnitVar),
+			Currency:  "USD", Source: "billing_expr",
+		})
+	}
+	if len(out) < 2 {
+		return nil
+	}
+	return out
+}
+
+// cardOriginalTierUnit maps the expression's priced variable to the display
+// unit vocabulary. Unknown variables keep the raw name rather than a guessed
+// unit; the amount itself is never changed.
+func cardOriginalTierUnit(unitVar string) string {
+	switch unitVar {
+	case "duration":
+		return "per_second"
+	case "image_count":
+		return "per_image"
+	case "p", "input", "":
+		return "per_1m_token"
+	default:
+		return unitVar
+	}
+}
+
+// channelPricingCardOriginalTiers reads the full multi-tier original price.
+// Newly synced rows carry CardOriginalTiers directly. Legacy rows (written
+// before this field existed) fall back to parsing the preserved billing_expr,
+// so existing data self-heals on read without a migration or re-sync. The
+// stored field always wins when present, so a curated value is never replaced.
+func channelPricingCardOriginalTiers(raw string) []PricingOfficialTier {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var view ChannelOfficialPricing
+	if err := common.UnmarshalJsonStr(raw, &view); err != nil {
+		return nil
+	}
+	if len(view.CardOriginalTiers) > 0 {
+		return view.CardOriginalTiers
+	}
+	return CardOriginalTiersFromExpression(view.BillingExpr)
 }
 
 func channelPricingOfficialView(raw string) (channelOfficialView, error) {
@@ -1067,6 +1133,7 @@ func buildChannelInternalPriceViews(channelNames map[int]string, rows []ChannelM
 				}
 			}
 			entry.cardOriginalPrice, entry.channelOriginalPrice = channelPricingSixPriceView(row.NormalizedPricing)
+			entry.cardOriginalTiers = channelPricingCardOriginalTiers(row.NormalizedPricing)
 			// 状态元数据与档位可用性解耦：没有 tiers 的行同样要回报真实状态，
 			// 否则下游会把「未回报」当成「未验证」而永久隐藏角标。
 			applyChannelEvidenceState(&entry, row.NormalizedPricing)
@@ -1095,6 +1162,7 @@ func buildChannelInternalPriceViews(channelNames map[int]string, rows []ChannelM
 			}
 		}
 		candidate.cardOriginalPrice, candidate.channelOriginalPrice = channelPricingSixPriceView(row.NormalizedPricing)
+		candidate.cardOriginalTiers = channelPricingCardOriginalTiers(row.NormalizedPricing)
 		// 状态元数据与档位可用性解耦：没有 tiers 的行同样要回报真实状态，
 		// 否则下游会把「未回报」当成「未验证」而永久隐藏角标。
 		applyChannelEvidenceState(&candidate, row.NormalizedPricing)
@@ -1729,6 +1797,7 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 	entry.OfficialVerified = price.officialVerified
 	entry.CardOriginalPrice = price.cardOriginalPrice
 	entry.ChannelOriginalPrice = price.channelOriginalPrice
+	entry.CardOriginalTiers = price.cardOriginalTiers
 	return entry
 }
 
@@ -1765,6 +1834,7 @@ func applyChannelPriceDisplay(pricing *Pricing, entry PricingChannelPrice) bool 
 	pricing.ChannelOfficialTiers = entry.OfficialTiers
 	pricing.CardOriginalPrice = entry.CardOriginalPrice
 	pricing.ChannelOriginalPrice = entry.ChannelOriginalPrice
+	pricing.CardOriginalTiers = entry.CardOriginalTiers
 
 	if entry.QuotaType < 0 {
 		return false
@@ -2225,9 +2295,9 @@ func resolvePricingIcon(
 
 func updatePricing() {
 	//modelRatios := common.GetModelRatios()
-	enableAbilities, err := GetAllEnableAbilityWithChannels()
+	enableAbilities, err := GetPricingAbilitiesWithChannels()
 	if err != nil {
-		common.SysLog(common.LogText("GetAllEnableAbilityWithChannels error: %v", err))
+		common.SysLog(common.LogText("GetPricingAbilitiesWithChannels error: %v", err))
 		return
 	}
 	// 预加载模型元数据与供应商一次，避免循环查询

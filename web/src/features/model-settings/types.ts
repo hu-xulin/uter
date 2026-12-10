@@ -45,6 +45,17 @@ export type ModelSquareState = 'visible' | 'unavailable' | 'hidden' | 'partial'
 export type ModelMetadataFilter = 'has' | 'none'
 
 /**
+ * Whether the official reference price covers a model.
+ *
+ * `available` — the official price preset carries at least one finite price
+ *               dimension for the model, so the Uter price can be expressed as
+ *               a discount against it.
+ * `missing`   — the official preset has no usable entry, so there is no
+ *               reference price to compare against.
+ */
+export type ModelOfficialPricingFilter = 'available' | 'missing'
+
+/**
  * How a model is priced.
  *
  * `standard`      — ordinary per-token pricing: a `ModelRatio` (plus the

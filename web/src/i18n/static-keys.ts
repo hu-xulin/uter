@@ -848,4 +848,27 @@ export const STATIC_I18N_KEYS = [
   'Jina Rerank (/v1/rerank)',
   'Image Generation (/v1/images/generations)',
   'Embeddings (/v1/embeddings)',
+  // 渠道向导与自动更新区块的动态键：这些文案以变量形式传给 t()，
+  // 字面量扫描器看不到，登记后由 check-i18n-keys 守护七语言覆盖。
+  'User Group',
+  'Base URL',
+  'Invalid model mapping',
+  // 后端 ApiErrorT 通过 message_key 交给前端翻译的渠道设置错误。
+  'Invalid channel id',
+  'Channel not found',
+  'Add and remove models together with the upstream catalogue.',
+  'Only detect upstream model changes and stage them for review; never change the model list automatically.',
+  'Never add upstream models outside your selection; remove selected models that upstream no longer offers.',
+  // 百炼 V2 / Uter-Router 镜像设置的动态回退键与 Zod 校验消息。
+  'Bailian V2: billing source save failed',
+  'Bailian V2: override save failed',
+  'Bailian V2: ref required',
+  'Bailian V2: ref format',
+  'Bailian V2: ref placeholder',
+  'Bailian V2: channel id format',
+  'Bailian V2: entry required',
+  'Bailian V2: value required',
+  'Bailian V2: value format',
+  'Uter-Router mirror: save failed',
+  'Uter-Router mirror: channel id required',
 ] as const

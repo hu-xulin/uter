@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronDown, Combine, Layers, RotateCcw } from '@/components/ui/hugeicon-adapter'
 import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -28,6 +27,30 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  ChevronDown,
+  Combine,
+  Eraser,
+  Layers,
+} from '@/components/ui/hugeicon-adapter'
 import { useTheme } from '@/context/theme-provider'
 import { Heading } from '@/design-system'
 import { ChannelTypeLogo } from '@/features/channel-settings/components/channel-type-badge'
@@ -147,7 +170,7 @@ function FilterChip(props: FilterChipProps) {
       aria-pressed={props.active}
       className={cn(
         // 固定 32px 高：定高后同一列 chip 高度完全一致。
-        'h-(--ds-control-sm) max-w-full gap-1.5 px-2 text-sm',
+        'h-(--ds-control-sm) max-w-full gap-1.5 text-sm',
         // 一行一个，宽度占行宽的 2/3：长名（「SiliconFlow 硅基流动」）不再
         // 被两列布局挤成省略号，右侧留出的 1/3 是固定的呼吸位，不用铺满整行。
         'w-2/3 justify-start',
@@ -527,9 +550,9 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
           size='sm'
           onClick={props.onClearFilters}
           disabled={!props.hasActiveFilters}
-          className='gap-1.5 px-2 text-sm'
+          className='gap-2 text-sm'
         >
-          <RotateCcw className='size-4.5' />
+          <Eraser className='size-4.5' aria-hidden='true' />
           {t('Reset')}
         </Button>
       </div>

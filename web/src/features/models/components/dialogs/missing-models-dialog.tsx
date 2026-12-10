@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Plus, Search } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -33,6 +32,12 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Search,
+} from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { createServerError } from '@/lib/server-error-message'
@@ -203,7 +208,7 @@ export function MissingModelsDialog({
                     </div>
                     <Button
                       size='sm'
-                      className='flex-shrink-0 gap-1'
+                      className='flex-shrink-0 gap-2'
                       onClick={() => handleConfigureModel(modelName)}
                     >
                       <Plus className='h-4 w-4' />

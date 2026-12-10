@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Save } from '@/components/ui/hugeicon-adapter'
 import {
   forwardRef,
   useCallback,
@@ -51,6 +50,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { AlertTriangle, Save } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import {
@@ -1291,7 +1291,7 @@ export const ModelPricingEditorPanel = forwardRef<
                           className={cn(
                             'min-w-0 text-sm',
                             row.multiline
-                              ? 'font-mono text-mono break-words whitespace-pre-wrap'
+                              ? 'font-mono text-mono-base break-words whitespace-pre-wrap'
                               : 'truncate'
                           )}
                         >

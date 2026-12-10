@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { resolveModelIconKey } from '@/lib/lobe-icon'
+import { resolveModelIconKeyTransparent } from '@/lib/lobe-icon'
 
 import { EXCLUDED_GROUPS, FILTER_ALL, QUOTA_TYPE_VALUES } from '../constants'
 import type { PricingModel } from '../types'
@@ -52,10 +52,7 @@ export function pricingModelIconKey(
   modelIcon: string | undefined | null,
   modelName?: string | undefined | null
 ): string {
-  const key = resolveModelIconKey(modelIcon, modelName)
-  const base = key.split('.')[0]?.trim().toLowerCase()
-  if (base === 'openai') return 'OpenAI.Mono'
-  return key
+  return resolveModelIconKeyTransparent(modelIcon, modelName)
 }
 
 /**

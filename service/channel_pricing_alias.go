@@ -213,7 +213,7 @@ func aliasPricingProviderForChannel(channel *model.Channel) string {
 // is missing, ambiguous or not billable is skipped and returned as unresolved
 // so callers still fail closed at the publish gate.
 func EnsureRedirectAliasPricing(channelID int) (created int, unresolved []string, err error) {
-	channel, err := model.GetChannelById(channelID, true)
+	channel, err := model.GetChannelByIDForPricing(channelID, true)
 	if err != nil || channel == nil {
 		return 0, nil, err
 	}

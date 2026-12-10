@@ -289,7 +289,7 @@
 ### 基线与实际证据
 
 - 工作区 HEAD：`d87883ee439155761ca6305f17a47316faef21fd`；`origin/main`：`89bd163c807c2d1d313a76f7362c36e30ee3f284`。并发会话仍在活跃改仓库，本轮未 reset、未 clean、未覆盖未提交改动。
-- 只读查询本地 `one-api.db` 的真实行：渠道 `1375 GPT-Pro`、`1377 GPT-Max`、`1379 GPT-Ultra` 中 `gpt-6-luna` / `gpt-5.6-luna` 的 `official_pricing.billing_expr` 与同渠道 `gpt-6-sol` / `gpt-5.6-sol` 逐字相同（`p * 2 + c * 10`、`p * 5 + c * 30`），属于模型身份串价。
+- 只读查询本地 `uter.db` 的真实行：渠道 `1375 GPT-Pro`、`1377 GPT-Max`、`1379 GPT-Ultra` 中 `gpt-6-luna` / `gpt-5.6-luna` 的 `official_pricing.billing_expr` 与同渠道 `gpt-6-sol` / `gpt-5.6-sol` 逐字相同（`p * 2 + c * 10`、`p * 5 + c * 30`），属于模型身份串价。
 - 这些行的 `normalized_pricing` 为 `price_kind=BILLING_EXPRESSION`、`tiers=null`、`channel_price` 为分组折扣后的上游报价，说明 sol 档上游表达式被当成 luna 的官方基准。
 - P0/P1 真实官方参考价来自 models.dev 的 OpenAI 官方 Provider：`gpt-6-luna` 输入 `$0.1` / 输出 `$0.5` / cache_read `$0.01` / cache_write `$0.125`；`gpt-5.6-luna` 输入 `$0.2` / 输出 `$1.2` / cache_read `$0.02` / cache_write `$0.25`。
 - 当前售价基准来自错误表达式：`×0.2/×0.3/×0.4` 分别写成 `p*0.4+c*2`、`p*0.6+c*3`、`p*0.8+c*4`（gpt-6-luna），与真实官方价计算结果相差约 20 倍。

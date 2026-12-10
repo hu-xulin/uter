@@ -30,7 +30,7 @@ func RunChannelPricingUpdateNow(ctx context.Context, channelID int) (*ChannelPri
 	if channelID <= 0 {
 		return nil, fmt.Errorf("channel id is required")
 	}
-	channel, err := model.GetChannelById(channelID, true)
+	channel, err := model.GetChannelByIDForPricing(channelID, true)
 	if err != nil || channel == nil {
 		return nil, fmt.Errorf("channel not found")
 	}

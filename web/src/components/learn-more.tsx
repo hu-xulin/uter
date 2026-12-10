@@ -45,7 +45,7 @@ export function LearnMore({
       <PopoverTrigger
         {...triggerProps}
         className={cn('size-5', triggerProps?.className)}
-        render={<Button variant='outline' size='icon' />}
+        render={<Button variant='outline' size='icon'/>}
       >
         <span className='sr-only'>{t('Learn more')}</span>
         <CircleQuestionMark className='size-4.5 [&>circle]:hidden' />

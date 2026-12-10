@@ -73,18 +73,29 @@ func applyUterAPICreditExchangeRateForProvider(records []model.ChannelOfficialPr
 	}
 	factor := decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))
 	channelFactor := factor.Mul(decimal.NewFromFloat(costRate))
-	// ③渠道原始价与④渠道销售价必须由同一个转换入口一起产出。历史实现只在
-	// 保存/同步路径（attachUterAPICreditGroupPurchaseCostForProvider）里推导
-	// ③，创建前的价格预览走不到那条路径，于是六价表格的「渠道原始价」一列
-	// 全部显示「不可用」，而保存后同样的模型却有值 —— 预览与落库不同构。
-	// ③只由②（card_original_price，优特官方价）乘同一个 channelFactor 得到，
-	// 不依赖 group_ratio，所以放在这里既不会与保存路径重复换算（每次都是
-	// 全新 records），也不会被下面的 ChannelPrice 缩放二次污染。
-	if err := setBrandedChannelOriginalPricing(records, channelFactor, provider); err != nil {
-		return err
+	// 2026-12-10 六价口径（三品牌渠道统一）：
+	//   ②渠道原价 = billing_expr 首档系数原值（factor=1，不含分组倍率）
+	//   ③优特原价 = ②（不计算充值成本率，也不计算汇率）
+	//   ④渠道售价 = ② × group_ratio ÷ USD汇率（成本率移出到⑤）
+	//   ⑤优特进价 = ④ × 充值成本率（见 attachGenericGroupPurchaseCost）
+	//   ⑥优特售价 = 定价规则产物（本函数用纯汇率 factor 缩放，不引入成本率）
+	// 充值成本率只允许出现在⑤，绝不能同时出现在③或④，否则同一笔采购成本
+	// 会被重复计入两次。legacy 渠道（uterapi / newapi-compatible）不发布六价，
+	// 保持旧口径 ④=②×group_ratio×成本率÷汇率，存量价格行不变。
+	branded := isBrandedUterSixPriceProvider(provider)
+	if branded {
+		// ③ = ②：只复制首档系数原值，不乘任何成本率/汇率因子。
+		if err := setBrandedChannelOriginalPricing(records, decimal.NewFromInt(1), provider); err != nil {
+			return err
+		}
 	}
 	for i := range records {
-		if err := applyUterAPICreditFXToRecordWithChannelFactor(&records[i], factor, channelFactor); err != nil {
+		// ④ 渠道售价：品牌渠道只除汇率；legacy 仍用成本率÷汇率。
+		channelPriceFactor := channelFactor
+		if branded {
+			channelPriceFactor = factor
+		}
+		if err := applyUterAPICreditFXToRecordWithChannelFactor(&records[i], factor, channelPriceFactor); err != nil {
 			return err
 		}
 	}
@@ -122,10 +133,12 @@ func currentUterAPICreditUSDToRealUSDFactorForProvider(provider string) (decimal
 	)
 }
 
-// currentUterAPICreditChannelFactor returns the exact factor applied to the
-// Uter-API channel price (credit dollars → real USD, including the operator's
-// 充值成本率). The procurement contract MUST use this same factor so its
-// pricing rule matches the displayed channel price dimension by dimension —
+// currentUterAPICreditChannelFactor returns the credit-dollar → real-USD factor
+// that combines the operator's 充值成本率 with the USD exchange rate. For the
+// three branded six-price providers, ④渠道售价 uses FX only and this factor is
+// reserved for ⑤优特进价 (④ × 充值成本率); legacy Uter-API still applies it to
+// its ④ channel price. The procurement contract MUST use this same factor so
+// its pricing rule matches the displayed sale price dimension by dimension —
 // splitting into FX-only and FX+surcharge paths silently understated the
 // purchase cost by the recharge rate. Fail closed on an invalid rate.
 func currentUterAPICreditChannelFactor() (decimal.Decimal, error) {
@@ -143,8 +156,8 @@ func currentUterAPICreditChannelFactorForProvider(provider string) (decimal.Deci
 // attachUterAPICreditGroupPurchaseCost is the ONLY purchase-cost writer on the
 // Uter-API sync path. It resolves the credit→USD factor from the same settings
 // that scale the channel price, so a later refactor cannot silently fall back
-// to an FX-only factor. Invalid settings fail closed before any contract is
-// written.
+// to an FX-only factor. For branded six-price providers this factor belongs to
+// ⑤优特进价 only; invalid settings fail closed before any contract is written.
 func attachUterAPICreditGroupPurchaseCost(
 	channelID int,
 	group string,
@@ -156,8 +169,8 @@ func attachUterAPICreditGroupPurchaseCost(
 }
 
 // attachUterAPICreditGroupPurchaseCostForProvider is the per-provider purchase
-// cost writer. The factor must match the one used to convert the channel price
-// so procurement never understates the recharge surcharge.
+// cost writer. The factor is 充值成本率 ÷ USD汇率, so the resulting ⑤优特进价 is
+// exactly ④渠道售价 × 充值成本率 and never drops the recharge surcharge.
 func attachUterAPICreditGroupPurchaseCostForProvider(
 	channelID int,
 	group string,
@@ -170,8 +183,9 @@ func attachUterAPICreditGroupPurchaseCostForProvider(
 	if err != nil {
 		return err
 	}
-	// ③渠道原价与④渠道售价使用同一个充值成本率/汇率因子，但③不含
-	// group_ratio。必须先于采购价写入，保证同步后的两行来自同一冻结口径。
+	// ③优特原价 = ②渠道原价，不能带成本率/汇率；必须先于采购价写入，
+	// 保证同步后的两行来自同一冻结口径。factor 在本调用中被忽略，仅为
+	// 兼容既有签名。
 	if err := setBrandedChannelOriginalPricing(records, factor, provider); err != nil {
 		return err
 	}
@@ -179,25 +193,22 @@ func attachUterAPICreditGroupPurchaseCostForProvider(
 	return nil
 }
 
-// setBrandedChannelOriginalPricing derives ③ from ② with the same factor used
-// to convert ④. Only the two new brand providers are touched; legacy channels
-// keep their normalized pricing bytes unchanged.
+// setBrandedChannelOriginalPricing writes ③ out of ② verbatim. Only the three
+// Uter-owned brand providers are touched; legacy channels keep their normalized
+// pricing bytes unchanged.
 //
-// 优特-Router 是唯一例外：③ Dreamrouter目录价是上游自己的目录价，与 ② 同源首档，
-// 不乘我方充值成本率与汇率（《优特-Router 价格名字与规则重定义 2026-12-09》§2：
-// 「③ 计算式 = 首档系数原值（数值 = ②）」）。成本率与汇率只出现在 ⑤ Router采购价，
-// 否则 ③ 与 ④ 会混成同一口径，④ 与 ⑤ 也拉不开差距。
+// 2026-12-10 三品牌统一口径：③优特原价 = ②渠道原价 = billing_expr 首档系数原值，
+// 不计算充值成本率，也不计算 USD 汇率。充值成本率只允许出现在⑤优特进价，汇率
+// 出现在④渠道售价与⑤优特进价；若③也乘成本率/汇率，同一笔采购成本会被计两次。
+// 入参 factor 保留仅为兼容既有调用点（含保存/同步路径与测试），实现中一律忽略，
+// 确保创建预览、定时同步、保存后复核三条路径写出的③恒等于②。
 func setBrandedChannelOriginalPricing(
 	records []model.ChannelOfficialPricingRecord,
-	factor decimal.Decimal,
+	_ decimal.Decimal,
 	provider string,
 ) error {
 	if !isBrandedUterSixPriceProvider(provider) {
 		return nil
-	}
-	applyFactor := factor
-	if strings.TrimSpace(provider) == "uterroute" {
-		applyFactor = decimal.NewFromInt(1)
 	}
 	for i := range records {
 		raw := strings.TrimSpace(records[i].NormalizedPricing)
@@ -211,8 +222,8 @@ func setBrandedChannelOriginalPricing(
 		if official.CardOriginalPrice == nil {
 			continue
 		}
+		// 逐维原值复制，不缩放任何维度。
 		tier := *official.CardOriginalPrice
-		scaleChannelPricingTier(&tier, applyFactor)
 		official.ChannelOriginalPrice = &tier
 		encoded, err := common.Marshal(official)
 		if err != nil {
@@ -270,11 +281,11 @@ func applyUterAPICreditFXToRecordWithChannelFactor(
 		if err := common.UnmarshalJsonStr(raw, &official); err != nil {
 			return fmt.Errorf("%s: decode normalized pricing: %w", record.ModelName, err)
 		}
-		// official.Tiers is the public reference price and must stay untouched.
-		// ChannelPrice is the upstream quote under the selected group — that is
-		// the one written in credit dollars, so it needs the FX conversion plus
-		// the real recharge cost rate to become the true channel price shown in
-		// the create/edit channel forms.
+		// official.Tiers is ①官网原价 and must stay untouched.
+		// ④渠道售价 = ②渠道原价 × group_ratio ÷ USD汇率，不含充值成本率：
+		// 品牌渠道传入的 channelFactor 是纯汇率因子 factor；legacy 渠道
+		// 仍传旧的「成本率÷汇率」因子以保持存量行不变。充值成本率只允许在
+		// ⑤优特进价出现一次（attachGenericGroupPurchaseCost）。
 		scaleChannelPricingTier(official.ChannelPrice, channelFactor)
 		for i := range official.ChannelPriceTiers {
 			scaleChannelPricingTier(&official.ChannelPriceTiers[i], channelFactor)

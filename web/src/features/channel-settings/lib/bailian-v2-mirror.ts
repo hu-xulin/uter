@@ -25,12 +25,7 @@ import { api } from '@/lib/api'
 export type BailianV2DisplayCell = {
   entryId: string
   itemKey: string
-  cellState:
-    | 'VERIFIED'
-    | 'FREE'
-    | 'NOT_CHARGED'
-    | 'NOT_AVAILABLE'
-    | 'REFERENCE'
+  cellState: 'VERIFIED' | 'FREE' | 'NOT_CHARGED' | 'NOT_AVAILABLE' | 'REFERENCE'
   displayText: string
   amount: string
   currency: string
@@ -65,19 +60,32 @@ export type BailianV2MatrixResponse = {
   /** L0b status metadata only; no credential reference or value is exposed. */
   l0b_enabled?: boolean
   l0b_reason?: string
+  /** Unpaged spec count for the current filter, so the pager can show a total. */
+  total?: number
+  limit?: number
+  offset?: number
 }
 
-/** Fetch the published V2 mirror matrix. No client-side price derivation. */
+/**
+ * Fetch the published V2 mirror matrix. No client-side price derivation.
+ *
+ * The published snapshot holds 1600+ specs; the viewer must page over them.
+ * Returning everything produced thousands of cards and froze the page.
+ */
 export async function getBailianV2Matrix(params: {
   model?: string
   region?: string
+  limit?: number
+  offset?: number
 }): Promise<BailianV2MatrixResponse> {
   const query = new URLSearchParams()
   if (params.model) query.set('model', params.model)
   if (params.region) query.set('region', params.region)
+  if (params.limit !== undefined) query.set('limit', String(params.limit))
+  if (params.offset !== undefined) query.set('offset', String(params.offset))
   const suffix = query.toString() ? `?${query.toString()}` : ''
   const res = await api.get<BailianV2MatrixResponse>(
-    `/api/ratio_sync/bailian/v2/matrix${suffix}`,
+    `/api/ratio_sync/bailian/v2/matrix${suffix}`
   )
   return res.data
 }

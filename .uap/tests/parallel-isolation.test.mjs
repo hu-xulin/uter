@@ -235,7 +235,7 @@ test('ports: 同进程并发分配不死锁且端口唯一（回归：同步自�
 
 test('db: 指向运营库 fail-closed，指向测试目录放行', () => {
   withFixture((root) => {
-    assert.throws(() => assertDisposableDb(path.join(root, 'one-api.db'), root), /operator database/);
+    assert.throws(() => assertDisposableDb(path.join(root, 'uter.db'), root), /operator database/);
     assert.doesNotThrow(() => assertDisposableDb(path.join(root, '.ai-test-runs', 'r', 'test.db'), root));
   });
 });
@@ -317,7 +317,7 @@ test('runIsolated: 真实注入隔离环境并在结束后释放端口', async (
     const [port, sqlite, prefix] = line.split('|');
     assert.equal(Number(port), result.port);
     assert.ok(sqlite.includes('.ai-test-runs'));
-    assert.ok(!sqlite.endsWith('/one-api.db'));
+    assert.ok(!sqlite.endsWith('/uter.db'));
     assert.equal(prefix, `uter:test:${result.test_run_id}:`);
     assert.equal(result.port_released.released, true);
     assert.equal(activePorts(root)[result.port], undefined);

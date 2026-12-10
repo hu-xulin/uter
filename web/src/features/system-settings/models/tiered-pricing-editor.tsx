@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Copy, Plus, Trash2 } from '@/components/ui/hugeicon-adapter'
 import {
   memo,
   useCallback,
@@ -38,6 +37,25 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Field, FieldLabel } from '@/components/ui/field'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import { Copy, Plus, Trash2 } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -623,7 +641,7 @@ function RuleGroupCard({
             size='sm'
             onClick={() => handleAddCondition(false)}
           >
-            <Plus className='mr-1 size-4.5' />
+            <Plus className='size-4.5' />
             {t('Add param/header')}
           </Button>
           <Button
@@ -631,7 +649,7 @@ function RuleGroupCard({
             size='sm'
             onClick={() => handleAddCondition(true)}
           >
-            <Plus className='mr-1 size-4.5' />
+            <Plus className='size-4.5' />
             {t('Add time condition')}
           </Button>
         </div>
@@ -679,7 +697,7 @@ function PresetSection({ applyPreset }: PresetSectionProps) {
           <Button
             variant='ghost'
             size='sm'
-            className='px-2 text-sm'
+            className='text-sm'
             onClick={() => setExpanded((prev) => !prev)}
           >
             {expanded ? t('Collapse') : t('More templates...')}
@@ -1004,9 +1022,9 @@ function LlmPromptHelper({ modelName }: LlmPromptHelperProps) {
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger
-        render={<Button variant='ghost' size='sm' className='px-2 text-sm' />}
+        render={<Button variant='ghost' size='sm' className='text-sm' />}
       >
-        <Copy className='mr-1.5 size-4.5' />
+        <Copy className='size-4.5' />
         {t('LLM prompt helper')}
       </CollapsibleTrigger>
       <CollapsibleContent className='mt-2'>
@@ -1023,7 +1041,7 @@ function LlmPromptHelper({ modelName }: LlmPromptHelperProps) {
               className='ml-3 shrink-0'
               onClick={handleCopy}
             >
-              <Copy className='mr-1.5 size-4.5' />
+              <Copy className='size-4.5' />
               {t('Copy prompt')}
             </Button>
           </div>
@@ -1300,7 +1318,7 @@ export const TieredPricingEditor = memo(function TieredPricingEditor({
                     ])
                   }
                 >
-                  <Plus className='mr-2 h-4.5 w-4.5' />
+                  <Plus className='h-4.5 w-4.5' />
                   {t('Add rule group')}
                 </Button>
               </>

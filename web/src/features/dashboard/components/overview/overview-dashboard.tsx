@@ -18,6 +18,17 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { motion, useReducedMotion } from 'motion/react'
+import { useId, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+
+import { SectionPageLayout } from '@/components/layout'
+import {
+  CardStaggerContainer,
+  CardStaggerItem,
+} from '@/components/page-transition'
+import { Button } from '@/components/ui/button'
 import {
   ArrowRight,
   BookOpen,
@@ -36,17 +47,6 @@ import {
   Timer,
   type LucideIcon,
 } from '@/components/ui/hugeicon-adapter'
-import { motion, useReducedMotion } from 'motion/react'
-import { useId, useMemo, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-
-import { SectionPageLayout } from '@/components/layout'
-import {
-  CardStaggerContainer,
-  CardStaggerItem,
-} from '@/components/page-transition'
-import { Button } from '@/components/ui/button'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Heading } from '@/design-system'
 import { useSecureVerification } from '@/features/auth/secure-verification'
@@ -373,7 +373,7 @@ function RequestPreview(props: {
           <Button
             variant='outline'
             size='sm'
-            className='gap-1.5 px-2 text-sm'
+            className='gap-2 text-sm'
             disabled={isCopying}
             onClick={handleCopyRequest}
             aria-label={t('Copy ready-to-run curl')}
@@ -467,7 +467,7 @@ function CompactQuickAction(props: { action: QuickAction }) {
     <Button
       variant='outline'
       size='sm'
-      className='bg-background/70 min-w-24 gap-1.5 px-2.5'
+      className='bg-background/70 min-w-24 gap-2'
       render={<Link to={props.action.to} />}
     >
       <Icon data-icon='inline-start' />

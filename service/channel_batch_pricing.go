@@ -2777,6 +2777,10 @@ type ChannelPricingSchedule struct {
 	// list. An absent or unknown value always fails closed to manual.
 	ModelListMode string `json:"model_list_mode"`
 
+	// DetectionIntervalMinutes is the per-channel cadence for upstream model
+	// detection. Zero keeps the legacy global task interval.
+	DetectionIntervalMinutes int `json:"detection_interval_minutes"`
+
 	// Independent price sync cadences in minutes. Zero uses the defaults below.
 	// ModelSyncIntervalMinutes is accepted for backward compatibility but no
 	// longer schedules model additions: the upstream model detection task is
@@ -2809,30 +2813,77 @@ const (
 const (
 	ChannelModelListModeManual   = "manual"
 	ChannelModelListModeUpstream = "upstream"
+	// ChannelModelListModeReview detects upstream changes but applies none of
+	// them automatically: every add and remove stays staged for operator review.
+	ChannelModelListModeReview = "review"
 )
 
-// normalizeChannelModelListMode fails closed: only an explicit "upstream"
-// value opts a channel into automatic model additions/removals.
+// normalizeChannelModelListMode fails closed: only explicit upstream/review
+// values opt a channel out of the manual boundary; unknown values stay manual.
 func normalizeChannelModelListMode(mode string) string {
-	if strings.EqualFold(strings.TrimSpace(mode), ChannelModelListModeUpstream) {
+	trimmed := strings.ToLower(strings.TrimSpace(mode))
+	if trimmed == ChannelModelListModeUpstream {
 		return ChannelModelListModeUpstream
+	}
+	if trimmed == ChannelModelListModeReview {
+		return ChannelModelListModeReview
 	}
 	return ChannelModelListModeManual
 }
 
-// ChannelAutoModelListSyncEnabled reports whether the operator explicitly
-// chose to mirror the upstream model list for this channel. Missing schedule,
-// disabled automatic updates, unknown values and invalid channel IDs all keep
-// the manual selection boundary.
-func ChannelAutoModelListSyncEnabled(channelID int) bool {
+// UpstreamSyncPolicy is the single decision contract for the channel wizard's
+// "Detection & updates" panel. Every path that changes a channel's model list
+// must resolve its decision here instead of reading the legacy
+// upstream_model_update_* switches directly.
+//
+// The 2026-12-10 user ruling defines the two reporting modes:
+//   - manual: never add upstream models outside the operator's selection, but
+//     do remove selected models that the upstream catalogue no longer offers;
+//   - upstream: mirror the catalogue in both directions (additions and
+//     removals share one condition);
+//   - review: detect and stage everything, apply nothing automatically.
+type UpstreamSyncPolicy struct {
+	Enabled                  bool
+	Mode                     string
+	DetectionIntervalMinutes int
+}
+
+// ResolveUpstreamSyncPolicy is the only authority that decides whether a
+// channel's model list may change. Missing schedule, disabled updates and
+// unknown modes fail closed to a disabled manual policy.
+func ResolveUpstreamSyncPolicy(channelID int) UpstreamSyncPolicy {
 	if channelID <= 0 {
-		return false
+		return UpstreamSyncPolicy{Mode: ChannelModelListModeManual}
 	}
 	schedule, explicit := GetChannelPricingSchedule(channelID)
 	if !explicit || !schedule.Enabled {
-		return false
+		return UpstreamSyncPolicy{Mode: ChannelModelListModeManual}
 	}
-	return normalizeChannelModelListMode(schedule.ModelListMode) == ChannelModelListModeUpstream
+	return UpstreamSyncPolicy{
+		Enabled:                  true,
+		Mode:                     normalizeChannelModelListMode(schedule.ModelListMode),
+		DetectionIntervalMinutes: schedule.DetectionIntervalMinutes,
+	}
+}
+
+// RemoveStaleSelectedModels reports whether selections missing from a
+// successful upstream catalogue fetch must be removed. It deliberately holds
+// for manual as well as upstream: a dead model must not remain routable just
+// because the operator picked it earlier.
+func (p UpstreamSyncPolicy) RemoveStaleSelectedModels() bool {
+	return p.Enabled && p.Mode != ChannelModelListModeReview
+}
+
+// AddNewUpstreamModels reports whether newly discovered upstream models may
+// be added. This is the explicit upstream opt-in only.
+func (p UpstreamSyncPolicy) AddNewUpstreamModels() bool {
+	return p.Enabled && p.Mode == ChannelModelListModeUpstream
+}
+
+// ChannelAutoModelListSyncEnabled reports whether the operator explicitly
+// chose to mirror the upstream model list for this channel.
+func ChannelAutoModelListSyncEnabled(channelID int) bool {
+	return ResolveUpstreamSyncPolicy(channelID).AddNewUpstreamModels()
 }
 
 // EffectiveIntervals fills zero values with the documented defaults.
@@ -3029,7 +3080,7 @@ func loadChannelManualBatchPricingConfig(channelID int) (channelManualBatchPrici
 	if channelID <= 0 || model.DB == nil {
 		return config, false
 	}
-	channel, err := model.GetChannelById(channelID, true)
+	channel, err := model.GetChannelByIDForPricing(channelID, true)
 	if err != nil || channel == nil {
 		return config, false
 	}
@@ -3479,10 +3530,11 @@ func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) e
 	}
 	// Validate the raw value before normalization: an unknown mode must be
 	// rejected instead of silently collapsing to the manual default.
-	rawModelListMode := strings.TrimSpace(schedule.ModelListMode)
+	rawModelListMode := strings.ToLower(strings.TrimSpace(schedule.ModelListMode))
 	if rawModelListMode != "" &&
 		rawModelListMode != ChannelModelListModeManual &&
-		rawModelListMode != ChannelModelListModeUpstream {
+		rawModelListMode != ChannelModelListModeUpstream &&
+		rawModelListMode != ChannelModelListModeReview {
 		return scheduleValidationError(i18n.MsgChannelPricingScheduleModelListModeInvalid)
 	}
 	channelPricingScheduleMutex.Lock()
@@ -3502,7 +3554,8 @@ func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) e
 	}
 	if schedule.ModelSyncIntervalMinutes < 0 || schedule.ModelSyncIntervalMinutes > maxChannelPricingIntervalMinutes ||
 		schedule.OfficialSyncIntervalMinutes < 0 || schedule.OfficialSyncIntervalMinutes > maxChannelPricingIntervalMinutes ||
-		schedule.ChannelSyncIntervalMinutes < 0 || schedule.ChannelSyncIntervalMinutes > maxChannelPricingIntervalMinutes {
+		schedule.ChannelSyncIntervalMinutes < 0 || schedule.ChannelSyncIntervalMinutes > maxChannelPricingIntervalMinutes ||
+		schedule.DetectionIntervalMinutes < 0 || schedule.DetectionIntervalMinutes > maxChannelPricingIntervalMinutes {
 		return scheduleValidationError(i18n.MsgChannelPricingScheduleSyncIntervalInvalid)
 	}
 	if schedule.Enabled {

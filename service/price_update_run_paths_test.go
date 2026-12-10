@@ -112,7 +112,7 @@ func TestAllAutomaticPricingPathsTrackRuns(t *testing.T) {
 // 数据库必须留下已完成的 run，且冻结快照与配置哈希可回读。
 func TestUterAPISyncTracksRealRun(t *testing.T) {
 	db := setupUterAPIFixDB(t)
-	require.NoError(t, db.AutoMigrate(&model.PriceUpdateRun{}))
+	require.NoError(t, db.AutoMigrate(&model.PriceUpdateRun{}, &model.ChannelSetting{}))
 
 	model.WaitCacheSyncForTest()
 	redisServer := miniredis.RunT(t)

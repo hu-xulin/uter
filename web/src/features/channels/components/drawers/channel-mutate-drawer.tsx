@@ -19,30 +19,6 @@ For commercial licensing, please contact support@uter.ai
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowRight,
-  ArrowLeft,
-  ArrowRightLeft,
-  PanelLeftOpen,
-  AlertCircle,
-  Puzzle,
-  ChevronDown,
-  ClipboardPaste,
-  Loader2,
-  Server,
-  Sparkles,
-  Trash2,
-  Copy,
-  FileText,
-  Eraser,
-  Eye,
-  RefreshCw,
-  Code,
-  Route,
-  Settings,
-  SlidersHorizontal,
-  Wand2,
-} from '@/components/ui/hugeicon-adapter'
-import {
   type ComponentProps,
   type ReactNode,
   useEffect,
@@ -81,6 +57,30 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import {
+  ArrowRight,
+  ArrowLeft,
+  ArrowRightLeft,
+  PanelLeftOpen,
+  AlertCircle,
+  Puzzle,
+  ChevronDown,
+  ClipboardPaste,
+  Loader2,
+  Server,
+  Sparkles,
+  Trash2,
+  Copy,
+  FileText,
+  Eraser,
+  Eye,
+  RefreshCw,
+  Code,
+  Route,
+  Settings,
+  SlidersHorizontal,
+  Wand2,
+} from '@/components/ui/hugeicon-adapter'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
 import { PopoverDescription, PopoverTitle } from '@/components/ui/popover'
@@ -408,9 +408,7 @@ function CardHeading(props: {
           {props.icon}
         </IconBadge>
       )}
-      <h3 className='min-w-0 flex-1 text-base font-semibold font-semibold'>
-        {props.title}
-      </h3>
+      <h3 className='min-w-0 flex-1 text-base font-semibold'>{props.title}</h3>
       {props.status && (
         <ChannelConfigurationStatusIndicator status={props.status} />
       )}
@@ -2878,7 +2876,7 @@ export function ChannelMutateDrawer({
                     size='sm'
                     onClick={() => setParamOverrideEditorOpen(true)}
                   >
-                    <Wand2 className='mr-2 h-4 w-4' />
+                    <Wand2 className='h-4 w-4' />
                     {t('Visual edit')}
                   </Button>
                   <Button
@@ -2911,7 +2909,7 @@ export function ChannelMutateDrawer({
                       )
                     }}
                   >
-                    <Code className='mr-2 h-4 w-4' />
+                    <Code className='h-4 w-4' />
                     {t('New Format Template')}
                   </Button>
                   <Button
@@ -3369,7 +3367,7 @@ export function ChannelMutateDrawer({
                         )
                       }
                     >
-                      <Settings className='mr-2 h-4 w-4' aria-hidden='true' />
+                      <Settings className='h-4 w-4' aria-hidden='true' />
                       {t('Configure Models')}
                     </Button>
                   </div>
@@ -3634,7 +3632,7 @@ export function ChannelMutateDrawer({
                   onClick={handleFillRelatedModels}
                   disabled={!basicModels.length}
                 >
-                  <FileText className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <FileText className='h-4 w-4' aria-hidden='true' />
                   {t('Fill Related Models')}
                 </Button>
                 {modelFetchable && (
@@ -3648,7 +3646,7 @@ export function ChannelMutateDrawer({
                         !canDiscoverModels || discovery.status === 'loading'
                       }
                     >
-                      <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
+                      <Sparkles className='h-4 w-4' aria-hidden='true' />
                       {t('Fetch from Upstream')}
                     </Button>
                     {!canDiscoverModels && (
@@ -3665,7 +3663,7 @@ export function ChannelMutateDrawer({
                   onClick={handleCopyModels}
                   disabled={currentModelsArray.length === 0}
                 >
-                  <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Copy className='h-4 w-4' aria-hidden='true' />
                   {t('Copy All')}
                 </Button>
                 <Button
@@ -3675,7 +3673,7 @@ export function ChannelMutateDrawer({
                   onClick={handleClearModels}
                   disabled={currentModelsArray.length === 0}
                 >
-                  <Eraser className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Eraser className='h-4 w-4' aria-hidden='true' />
                   {t('Clear All')}
                 </Button>
               </div>
@@ -4534,7 +4532,7 @@ export function ChannelMutateDrawer({
                         size='sm'
                         onClick={() => setAdvancedCustomEditorOpen(true)}
                       >
-                        <Route className='mr-2 h-4 w-4' />
+                        <Route className='h-4 w-4' />
                         {t('Configure routes')}
                       </Button>
                     </div>
@@ -4700,7 +4698,7 @@ export function ChannelMutateDrawer({
                                 onClick={handleDeduplicateKeys}
                                 className='w-fit'
                               >
-                                <Trash2 className='mr-2 h-4 w-4' />
+                                <Trash2 className='h-4 w-4' />
                                 {t('Remove Duplicates')}
                               </Button>
                             )}
@@ -4731,9 +4729,9 @@ export function ChannelMutateDrawer({
                                 >
                                   {isChannelKeyLoading ||
                                   verification.isActive ? (
-                                    <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                                    <Loader2 className='h-4 w-4 animate-spin' />
                                   ) : (
-                                    <Eye className='mr-2 h-4 w-4' />
+                                    <Eye className='h-4 w-4' />
                                   )}
                                   {t('Reveal key')}
                                 </Button>
@@ -4748,7 +4746,7 @@ export function ChannelMutateDrawer({
                                   }}
                                   disabled={!channelKey}
                                 >
-                                  <Copy className='mr-2 h-4 w-4' />
+                                  <Copy className='h-4 w-4' />
                                   {t('Copy')}
                                 </Button>
                               </div>
@@ -4788,9 +4786,9 @@ export function ChannelMutateDrawer({
                           }
                         >
                           {isCodexCredentialRefreshing ? (
-                            <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                            <Loader2 className='h-4 w-4 animate-spin' />
                           ) : (
-                            <RefreshCw className='mr-2 h-4 w-4' />
+                            <RefreshCw className='h-4 w-4' />
                           )}
                           {isCodexCredentialRefreshing
                             ? t('Refreshing...')
@@ -5328,9 +5326,7 @@ export function ChannelMutateDrawer({
                   (isEditing && !channelData?.data)
                 }
               >
-                {isSubmitting && (
-                  <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-                )}
+                {isSubmitting && <Loader2 className='h-4 w-4 animate-spin' />}
                 {submitLabel}
               </Button>
             )}

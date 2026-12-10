@@ -30,8 +30,10 @@
 4. 文档列出但仓库无独立路由的模板（API Key Detail / Model Detail / Channel Detail / Recharge / Orders / Refunds）登记为 `ROUTE_NOT_FOUND`，由现有页面内的 Drawer / Dialog / Tab 承载，禁止伪造页面
 5. 每个模板必须声明：布局、栅格、组件清单、数据状态（default / loading / empty / error）、断点矩阵、验收项
 6. 页面模板不得直接引用 Primitive 色值；全部经 Semantic / Component Token
-7. 真实产品页面预览在 Showcase 中优先复用真实组件，不以静态设计稿替代
-8. 首页（public home）首屏身份胶囊复用 §21「营销首屏胶囊（Hero Pill Badge）」规则与 info 语义 Token，不另立色值、字号或组件出口
+7. 新增或大幅重写页面区块、组件前，必须先按用途、行为与数据形态检索同路由/同层级已有页面、`web/src/components/` 与 `web/src/components/ui/`，登记候选路径及不能复用的具体原因；优先复用现有布局骨架、组件组合、状态组件、信息层级与操作位置，禁止自造等价控件或自由摆放控件
+8. 页面区块必须遵循宿主页面的状态与操作约定：设置类区块复用 `SettingsSection` / `SettingsForm` / `SettingsControlGroup` / `SettingsPageFormActions` 等既有骨架，数据区块复用 `LoadingState` / `EmptyState` / `ErrorState`；不得用手排 flex 表单或裸 `Text` 替代状态组件
+9. 真实产品页面预览在 Showcase 中优先复用真实组件，不以静态设计稿替代
+10. 首页（public home）首屏身份胶囊复用 §21「营销首屏胶囊（Hero Pill Badge）」规则与 info 语义 Token，不另立色值、字号或组件出口
 
 ## 3. Tokens
 
@@ -70,11 +72,13 @@ Showcase 中 `#mod-31` 分区提供本模块的真实渲染：色块、字号、
 
 - 按真实路由登记模板
 - 缺失路由标 ROUTE_NOT_FOUND
+- 落地前先检索并复用同类页面与组件
 
 ## 8. Don't
 
 - 伪造页面或功能
 - 把 Dialog 承载的功能写成独立路由
+- 自造等价控件或自由摆放控件
 
 ## 9. Accessibility
 

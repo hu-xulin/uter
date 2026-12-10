@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { Download, Loader2, RefreshCcw, Terminal } from '@/components/ui/hugeicon-adapter'
 /*
 Copyright (C) 2023-2026 Uter.ai
 
@@ -42,6 +41,12 @@ import { useTranslation } from 'react-i18next'
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import {
+  Download,
+  Loader2,
+  RefreshCcw,
+  Terminal,
+} from '@/components/ui/hugeicon-adapter'
 import { IconBadge } from '@/components/ui/icon-badge'
 import {
   Select,
@@ -185,23 +190,27 @@ export function ViewLogsDialog({
     )
   } else if (containers.length === 0) {
     logsContent = (
-      <div className='py-8 text-center text-muted-foreground'>{t('No containers')}</div>
+      <div className='text-muted-foreground py-8 text-center'>
+        {t('No containers')}
+      </div>
     )
   } else if (!containerId) {
     logsContent = (
-      <div className='py-8 text-center text-muted-foreground'>
+      <div className='text-muted-foreground py-8 text-center'>
         {t('Please select a container')}
       </div>
     )
   } else if (!logsText.trim()) {
     logsContent = (
-      <div className='py-8 text-center text-muted-foreground'>{t('No logs')}</div>
+      <div className='text-muted-foreground py-8 text-center'>
+        {t('No logs')}
+      </div>
     )
   } else {
     logsContent = (
       <div className='font-mono text-sm'>
         {keyedLogLines.map(({ key, line }) => (
-          <div key={key} className='whitespace-pre-wrap text-fg-secondary'>
+          <div key={key} className='text-fg-secondary whitespace-pre-wrap'>
             {line}
           </div>
         ))}
@@ -241,9 +250,9 @@ export function ViewLogsDialog({
             disabled={isFetchingLogs || isFetchingContainers}
           >
             {isFetchingLogs || isFetchingContainers ? (
-              <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+              <Loader2 className='h-4 w-4 animate-spin' />
             ) : (
-              <RefreshCcw className='mr-2 h-4 w-4' />
+              <RefreshCcw className='h-4 w-4' />
             )}
             {t('Refresh')}
           </Button>
@@ -253,7 +262,7 @@ export function ViewLogsDialog({
             onClick={handleDownload}
             disabled={!logsText.trim()}
           >
-            <Download className='mr-2 h-4 w-4' />
+            <Download className='h-4 w-4' />
             {t('Download')}
           </Button>
           <div className='col-span-2 flex items-center justify-between gap-2 rounded-md border px-3 py-1.5 sm:col-span-1'>

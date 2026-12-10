@@ -43,6 +43,36 @@ const (
 	// explicitly while keeping the same logical index on every dialect.
 	// Exported so integration tests can assert on its presence/absence.
 	V2TopUpUserStatusIndex = "idx_topups_user_status"
+
+	// V3BailianEntryDimIndex is the composite unique index that replaces the
+	// old global-unique DimensionKey index. GORM AutoMigrate names the composite
+	// index exactly as declared on the model tags, so the migration must use the
+	// same name to stay idempotent with AutoMigrate.
+	V3BailianEntryDimIndex = "idx_bailian_entry_dim"
+
+	// V4BailianSnapshotScopedPK is the migration that widens the six Bailian
+	// mirror tables from a single-column primary key to (snapshot_id, id).
+	// Row IDs are content-derived and stable across upstream versions, so the
+	// single-column key made every version bump fail with
+	// "UNIQUE constraint failed" and froze published prices at the first
+	// version. Scoping the key by snapshot keeps history (design §10.3).
+	V4BailianSnapshotScopedPK = "bailian_snapshot_scoped_primary_keys"
+
+	// V5ChannelSettingIDNamespace moves the Channel Settings page into its own
+	// id range. channel_settings and channels are separate tables with separate
+	// auto-increment sequences, yet every per-channel price, sync and invoice
+	// row is keyed by the bare channel id. Two independent sequences therefore
+	// let settings channel 22 overwrite relay channel 22. Rebasing the settings
+	// rows above ChannelSettingIDBase removes the collision permanently without
+	// duplicating the price tables.
+	V5ChannelSettingIDNamespace = "channel_settings_id_namespace"
+
+	// V6ChannelSettingIDCompact shortens the settings id range from the V5
+	// 100000000 base to the compact 2000 base (id 100000002 -> 2000, shown as
+	// "UD2000" in the UI). Rows are renumbered by ascending old id starting at
+	// ChannelSettingIDBase, and every shared per-channel configuration row is
+	// remapped with them so no price/sync/invoice row is stranding on a dead id.
+	V6ChannelSettingIDCompact = "channel_settings_id_compact"
 )
 
 // SchemaMigration describes one versioned, ordered structural change.
@@ -98,6 +128,67 @@ var schemaRegistry = []SchemaMigration{
 		Reversible: true,
 		Up:         migrateV2CreateIndex,
 		Down:       migrateV2DropIndex,
+	},
+	{
+		Version:     3,
+		Name:        "bailian_price_entry_dim_composite_unique",
+		Fingerprint: "v3:bailian_price_entry drop unique(dimension_key); create unique(spec_id,dimension_key) " + V3BailianEntryDimIndex,
+		Rationale: "DimensionKey is unique only within a spec, not globally: 1910 entries " +
+			"collapse to 302 distinct keys with 181 keys shared across specs. A global " +
+			"unique index aborted the very first publish (UNIQUE constraint failed) and " +
+			"rolled the snapshot back, so the mirror page always reported 'no published " +
+			"mirror snapshot'. The composite (spec_id, dimension_key) is the real key.",
+		Reversible: true,
+		Up:         migrateV3BailianEntryDimIndex,
+		Down:       migrateV3DropBailianEntryDimIndex,
+	},
+	{
+		Version:     4,
+		Name:        V4BailianSnapshotScopedPK,
+		Fingerprint: "v4:bailian mirror tables primary key (id) -> (snapshot_id,id) for spec/entry/component/quota/rule/raw_cell; backfill snapshot_id from spec lineage",
+		Rationale: "SpecID/EntryID/ComponentID are content-derived stable hashes, so a new " +
+			"upstream version reuses the same IDs. With a single-column primary key the " +
+			"second publish always failed (UNIQUE constraint failed: " +
+			"bailian_price_spec.spec_id), the transaction rolled back, and prices stayed " +
+			"frozen at the first version forever. Scoping every mirror row by snapshot " +
+			"lets a new version insert its own rows while the previous version stays " +
+			"readable (design §10.3 keeps history; readers filter to the latest published " +
+			"snapshot). Down is deliberately lossy: it collapses each ID to its newest " +
+			"published snapshot because the pre-V4 key physically cannot hold more than " +
+			"one row per ID.",
+		Reversible: true,
+		Up:         migrateV4BailianSnapshotScopedPK,
+		Down:       migrateV4DropBailianSnapshotScopedPK,
+	},
+	{
+		Version:     5,
+		Name:        V5ChannelSettingIDNamespace,
+		Fingerprint: "v5:channel_settings ids at or below 100000000 rebased by +100000000; channel_id references in per-channel configuration tables remapped with them",
+		Rationale: "channel_settings and channels keep separate auto-increment sequences while " +
+			"the pricing, sync-state and invoice tables are keyed by the bare channel id. " +
+			"The first settings row that reaches an id the relay table also uses would " +
+			"silently share that channel's prices. Rebasing existing settings rows into " +
+			"the isolated range keeps both pages correct on an upgraded database. Down " +
+			"refuses to collapse two settings rows onto one relay id, so a rollback that " +
+			"would lose the isolation fails closed instead of merging channels.",
+		Reversible: true,
+		Up:         migrateV5ChannelSettingIDNamespace,
+		Down:       migrateV5DropChannelSettingIDNamespace,
+	},
+	{
+		Version:     6,
+		Name:        V6ChannelSettingIDCompact,
+		Fingerprint: "v6:channel_settings ids above 100000000 renumbered from 2000 ascending; channel_id references in per-channel configuration tables remapped with them",
+		Rationale: "The settings id range was intentionally far above any relay id, which made " +
+			"every settings channel an unreadable nine-digit number. V6 keeps the same isolation " +
+			"contract but uses a compact base (2000): relay channels are guarded below it, settings " +
+			"channels start at it. Renumbering is by ascending old id so the mapping is stable and " +
+			"every shared per-channel row follows its channel; Down is deliberately lossy on the " +
+			"exact old ids and restores the 100000000-range by rank, because the original sparse " +
+			"ids are not recoverable once compacted.",
+		Reversible: true,
+		Up:         migrateV6ChannelSettingIDCompact,
+		Down:       migrateV6DropChannelSettingIDCompact,
 	},
 }
 
@@ -624,9 +715,686 @@ func migrateV2DropIndex(db *gorm.DB) error {
 	}
 }
 
+// bailianEntryDimIndexColumns reports the column list of the existing
+// idx_bailian_entry_dim index, or nil when it is absent. Used by V3 to decide
+// whether the legacy global-unique index must be replaced.
+func bailianEntryDimIndexColumns(db *gorm.DB) []string {
+	type idxRow struct {
+		Name string
+	}
+	var rows []idxRow
+	switch n := dialectName(db); n {
+	case "sqlite":
+		if err := db.Raw("SELECT name FROM pragma_index_info('" + V3BailianEntryDimIndex + "')").Scan(&rows).Error; err != nil {
+			return nil
+		}
+	case "postgres":
+		if err := db.Raw("SELECT a.attname AS name FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) WHERE i.indexrelid = to_regclass(?)", V3BailianEntryDimIndex).Scan(&rows).Error; err != nil {
+			return nil
+		}
+	case "mysql":
+		if err := db.Raw("SELECT COLUMN_NAME AS name FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bailian_price_entry' AND INDEX_NAME = ? ORDER BY SEQ_IN_INDEX", V3BailianEntryDimIndex).Scan(&rows).Error; err != nil {
+			return nil
+		}
+	default:
+		return nil
+	}
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, r.Name)
+	}
+	return out
+}
+
+// migrateV3BailianEntryDimIndex replaces the legacy global-unique
+// DimensionKey index with the composite (spec_id, dimension_key) unique index.
+// Idempotent: when the index is already composite it does nothing.
+func migrateV3BailianEntryDimIndex(db *gorm.DB) error {
+	if db == nil || !db.Migrator().HasTable(&BailianPriceEntry{}) {
+		return nil
+	}
+	cols := bailianEntryDimIndexColumns(db)
+	if len(cols) == 2 && cols[0] == "spec_id" && cols[1] == "dimension_key" {
+		return nil // already migrated
+	}
+	// Drop whatever legacy shape exists (global-unique or missing) then create
+	// the composite index. DROP INDEX IF EXISTS is supported on every dialect.
+	if err := db.Exec("DROP INDEX IF EXISTS " + V3BailianEntryDimIndex).Error; err != nil {
+		return err
+	}
+	switch n := dialectName(db); n {
+	case "sqlite", "postgres":
+		return db.Exec("CREATE UNIQUE INDEX " + V3BailianEntryDimIndex + " ON bailian_price_entry(spec_id, dimension_key)").Error
+	case "mysql":
+		return db.Exec("CREATE UNIQUE INDEX " + V3BailianEntryDimIndex + " ON bailian_price_entry(spec_id, dimension_key(160))").Error
+	default:
+		return fmt.Errorf("V3: unsupported dialect %q (fail closed)", n)
+	}
+}
+
+func migrateV3DropBailianEntryDimIndex(db *gorm.DB) error {
+	if db == nil {
+		return nil
+	}
+	return db.Exec("DROP INDEX IF EXISTS " + V3BailianEntryDimIndex).Error
+}
+
+// bailianSnapshotScopedTable describes one mirror table whose primary key must
+// become (snapshot_id, id).
+type bailianSnapshotScopedTable struct {
+	Table string
+	Model interface{}
+	// LegacyModel is the pre-V4 shape (single-column key) used only by the
+	// reversible Down path, which collapses history to the newest snapshot.
+	LegacyModel interface{}
+	// SnapshotExpr is a SQL expression producing the snapshot_id of an old row
+	// aliased "o". Parents are migrated before children so the subquery can read
+	// an already-migrated parent table.
+	SnapshotExpr string
+	// Columns is the explicit column list in the NEW table's order. The first
+	// entry is always snapshot_id and is filled from SnapshotExpr; every other
+	// entry is copied verbatim from the staged old row.
+	Columns []string
+	// LegacyColumns is the column list of the pre-V4 table (no snapshot_id for
+	// child tables; spec and raw_cell already carried it).
+	LegacyColumns []string
+}
+
+// bailianSnapshotScopedTables returns the six mirror tables in dependency
+// order (spec before entry before component) so the snapshot_id backfill can
+// follow the existing spec lineage.
+func bailianSnapshotScopedTables() []bailianSnapshotScopedTable {
+	return []bailianSnapshotScopedTable{
+		{
+			Table:        "bailian_price_spec",
+			Model:        &BailianPriceSpec{},
+			LegacyModel:  &legacyBailianPriceSpec{},
+			SnapshotExpr: "COALESCE(NULLIF(o.snapshot_id,''), 'legacy')",
+			Columns: []string{
+				"snapshot_id", "spec_id", "model_id", "alias_of", "region",
+				"deployment_scope", "category", "source_url", "fetched_at",
+				"fingerprint", "unit_set",
+			},
+			LegacyColumns: []string{
+				"spec_id", "snapshot_id", "model_id", "alias_of", "region",
+				"deployment_scope", "category", "source_url", "fetched_at",
+				"fingerprint", "unit_set",
+			},
+		},
+		{
+			Table:       "bailian_price_entry",
+			Model:       &BailianPriceEntry{},
+			LegacyModel: &legacyBailianPriceEntry{},
+			SnapshotExpr: "COALESCE((SELECT s.snapshot_id FROM bailian_price_spec s " +
+				"WHERE s.spec_id = o.spec_id ORDER BY s.snapshot_id DESC LIMIT 1), 'legacy')",
+			Columns: []string{
+				"snapshot_id", "entry_id", "spec_id", "dimension_key",
+				"path_region", "path_scope", "path_mode", "path_tier",
+				"path_modality", "path_output_mod", "path_output_spec",
+				"path_translation", "path_charge_type", "path_asset_type",
+				"path_window", "path_call", "path_cache", "path_prompt_ext",
+				"billing_unit", "credit_rate", "rounding", "duration_rule",
+				"cell_state", "cell_reference", "display_note", "raw_cell_id",
+			},
+			LegacyColumns: []string{
+				"entry_id", "spec_id", "dimension_key",
+				"path_region", "path_scope", "path_mode", "path_tier",
+				"path_modality", "path_output_mod", "path_output_spec",
+				"path_translation", "path_charge_type", "path_asset_type",
+				"path_window", "path_call", "path_cache", "path_prompt_ext",
+				"billing_unit", "credit_rate", "rounding", "duration_rule",
+				"cell_state", "cell_reference", "display_note", "raw_cell_id",
+			},
+		},
+		{
+			Table:       "bailian_price_component",
+			Model:       &BailianPriceComponent{},
+			LegacyModel: &legacyBailianPriceComponent{},
+			SnapshotExpr: "COALESCE((SELECT e.snapshot_id FROM bailian_price_entry e " +
+				"WHERE e.entry_id = o.entry_id ORDER BY e.snapshot_id DESC LIMIT 1), 'legacy')",
+			Columns: []string{
+				"snapshot_id", "component_id", "entry_id", "item_key", "amount",
+				"currency", "unit", "cond_kind", "cond_field", "cond_op",
+				"cond_value", "billing_timing",
+			},
+			LegacyColumns: []string{
+				"component_id", "entry_id", "item_key", "amount",
+				"currency", "unit", "cond_kind", "cond_field", "cond_op",
+				"cond_value", "billing_timing",
+			},
+		},
+		{
+			Table:       "bailian_free_quota",
+			Model:       &BailianFreeQuota{},
+			LegacyModel: &legacyBailianFreeQuota{},
+			SnapshotExpr: "COALESCE((SELECT s.snapshot_id FROM bailian_price_spec s " +
+				"WHERE s.spec_id = o.spec_id ORDER BY s.snapshot_id DESC LIMIT 1), 'legacy')",
+			Columns: []string{
+				"snapshot_id", "quota_id", "spec_id", "quantity", "unit", "scope",
+				"reset_cycle", "validity_days", "grant_schedule", "effective_from",
+				"shared_io",
+			},
+			LegacyColumns: []string{
+				"quota_id", "spec_id", "quantity", "unit", "scope",
+				"reset_cycle", "validity_days", "grant_schedule", "effective_from",
+				"shared_io",
+			},
+		},
+		{
+			Table:       "bailian_rule_set",
+			Model:       &BailianRuleSet{},
+			LegacyModel: &legacyBailianRuleSet{},
+			SnapshotExpr: "COALESCE((SELECT s.snapshot_id FROM bailian_price_spec s " +
+				"WHERE s.spec_id = o.spec_id ORDER BY s.snapshot_id DESC LIMIT 1), 'legacy')",
+			Columns: []string{
+				"snapshot_id", "rule_id", "spec_id", "rule_name", "rule_params",
+			},
+			LegacyColumns: []string{
+				"rule_id", "spec_id", "rule_name", "rule_params",
+			},
+		},
+		{
+			Table:        "bailian_raw_cell",
+			Model:        &BailianRawCell{},
+			LegacyModel:  &legacyBailianRawCell{},
+			SnapshotExpr: "COALESCE(NULLIF(o.snapshot_id,''), 'legacy')",
+			Columns: []string{
+				"snapshot_id", "raw_cell_id", "section_heading", "table_heading",
+				"logical_col", "physical_td_index", "inherited_from", "raw_text",
+			},
+			LegacyColumns: []string{
+				"raw_cell_id", "snapshot_id", "section_heading", "table_heading",
+				"logical_col", "physical_td_index", "inherited_from", "raw_text",
+			},
+		},
+	}
+}
+
+// migrateV4BailianSnapshotScopedPK rebuilds each mirror table with the
+// composite (snapshot_id, id) primary key and backfills snapshot_id from the
+// existing spec lineage. Idempotent: it does nothing once the key is composite.
+func migrateV4BailianSnapshotScopedPK(db *gorm.DB) error {
+	if db == nil || !db.Migrator().HasTable(&BailianPriceEntry{}) {
+		return nil
+	}
+	if bailianPrimaryKeyHasSnapshot(db, "bailian_price_entry") {
+		return nil // already migrated
+	}
+	for _, t := range bailianSnapshotScopedTables() {
+		if !db.Migrator().HasTable(t.Table) {
+			continue
+		}
+		if err := migrateBailianTableScopedPK(db, t); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// migrateBailianTableScopedPK stages the old rows, drops the legacy table (so
+// its single-column primary key and legacy indexes cannot collide with the
+// recreated ones), lets AutoMigrate build the snapshot-scoped table, then
+// copies the staged rows back with snapshot_id backfilled.
+func migrateBailianTableScopedPK(db *gorm.DB, t bailianSnapshotScopedTable) error {
+	stage := t.Table + "_v4_stage"
+	if db.Migrator().HasTable(stage) {
+		if err := db.Migrator().DropTable(stage); err != nil {
+			return fmt.Errorf("V4 %s: drop stale stage table: %w", t.Table, err)
+		}
+	}
+	if err := db.Exec("CREATE TABLE " + stage + " AS SELECT * FROM " + t.Table).Error; err != nil {
+		return fmt.Errorf("V4 %s: stage rows: %w", t.Table, err)
+	}
+	if err := db.Migrator().DropTable(t.Table); err != nil {
+		return fmt.Errorf("V4 %s: drop legacy table: %w", t.Table, err)
+	}
+	if err := db.AutoMigrate(t.Model); err != nil {
+		return fmt.Errorf("V4 %s: create snapshot-scoped table: %w", t.Table, err)
+	}
+	selects := make([]string, len(t.Columns))
+	for i, c := range t.Columns {
+		if i == 0 {
+			selects[i] = t.SnapshotExpr
+			continue
+		}
+		selects[i] = "o." + c
+	}
+	insert := fmt.Sprintf("INSERT INTO %s (%s) SELECT %s FROM %s o",
+		t.Table, strings.Join(t.Columns, ", "), strings.Join(selects, ", "), stage)
+	if err := db.Exec(insert).Error; err != nil {
+		return fmt.Errorf("V4 %s: backfill snapshot_id: %w", t.Table, err)
+	}
+	if err := db.Migrator().DropTable(stage); err != nil {
+		return fmt.Errorf("V4 %s: drop stage table: %w", t.Table, err)
+	}
+	return nil
+}
+
+// migrateV4DropBailianSnapshotScopedPK restores the pre-V4 single-column
+// primary keys. It is intentionally lossy: the legacy key cannot hold more
+// than one row per ID, so each ID collapses to its newest published snapshot
+// (falling back to the highest snapshot id when nothing is published yet).
+func migrateV4DropBailianSnapshotScopedPK(db *gorm.DB) error {
+	if db == nil || !db.Migrator().HasTable(&BailianPriceEntry{}) {
+		return nil
+	}
+	if !bailianPrimaryKeyHasSnapshot(db, "bailian_price_entry") {
+		return nil // already single-key
+	}
+	var keep string
+	if db.Migrator().HasTable(&BailianSnapshot{}) {
+		_ = db.Raw("SELECT snapshot_id FROM bailian_snapshot WHERE published = ? ORDER BY fetched_at DESC LIMIT 1", true).Scan(&keep).Error
+	}
+	if keep == "" {
+		_ = db.Raw("SELECT COALESCE(MAX(snapshot_id), '') FROM bailian_price_entry").Scan(&keep).Error
+	}
+	for _, t := range bailianSnapshotScopedTables() {
+		if !db.Migrator().HasTable(t.Table) {
+			continue
+		}
+		if err := migrateBailianTableSinglePK(db, t, keep); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// migrateBailianTableSinglePK collapses one mirror table back to its pre-V4
+// shape, keeping only the rows of keepSnapshot.
+func migrateBailianTableSinglePK(db *gorm.DB, t bailianSnapshotScopedTable, keepSnapshot string) error {
+	stage := t.Table + "_v4_down_stage"
+	if db.Migrator().HasTable(stage) {
+		if err := db.Migrator().DropTable(stage); err != nil {
+			return fmt.Errorf("V4 down %s: drop stale stage table: %w", t.Table, err)
+		}
+	}
+	q := "CREATE TABLE " + stage + " AS SELECT * FROM " + t.Table
+	args := []interface{}{}
+	if keepSnapshot != "" {
+		q += " WHERE snapshot_id = ?"
+		args = append(args, keepSnapshot)
+	}
+	if err := db.Exec(q, args...).Error; err != nil {
+		return fmt.Errorf("V4 down %s: stage rows: %w", t.Table, err)
+	}
+	if err := db.Migrator().DropTable(t.Table); err != nil {
+		return fmt.Errorf("V4 down %s: drop scoped table: %w", t.Table, err)
+	}
+	if err := db.AutoMigrate(t.LegacyModel); err != nil {
+		return fmt.Errorf("V4 down %s: recreate legacy table: %w", t.Table, err)
+	}
+	cols := strings.Join(t.LegacyColumns, ", ")
+	insert := fmt.Sprintf("INSERT INTO %s (%s) SELECT %s FROM %s o", t.Table, cols, cols, stage)
+	if err := db.Exec(insert).Error; err != nil {
+		return fmt.Errorf("V4 down %s: copy rows: %w", t.Table, err)
+	}
+	if err := db.Migrator().DropTable(stage); err != nil {
+		return fmt.Errorf("V4 down %s: drop stage table: %w", t.Table, err)
+	}
+	return nil
+}
+
+// bailianPrimaryKeyHasSnapshot reports whether the table's primary key already
+// includes snapshot_id (i.e. V4 has been applied to it).
+func bailianPrimaryKeyHasSnapshot(db *gorm.DB, table string) bool {
+	for _, col := range bailianTablePrimaryKeyColumns(db, table) {
+		if col == "snapshot_id" {
+			return true
+		}
+	}
+	return false
+}
+
+// bailianTablePrimaryKeyColumns lists the primary key columns of table in key
+// order across all three supported dialects.
+func bailianTablePrimaryKeyColumns(db *gorm.DB, table string) []string {
+	type pkRow struct {
+		Name string
+	}
+	var rows []pkRow
+	switch n := dialectName(db); n {
+	case "sqlite":
+		if err := db.Raw("SELECT name FROM pragma_table_info('" + table + "') WHERE pk > 0 ORDER BY pk").Scan(&rows).Error; err != nil {
+			return nil
+		}
+	case "postgres":
+		if err := db.Raw(`SELECT a.attname AS name FROM pg_index i
+			JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+			WHERE i.indrelid = to_regclass(?) AND i.indisprimary
+			ORDER BY array_position(i.indkey, a.attnum)`, table).Scan(&rows).Error; err != nil {
+			return nil
+		}
+	case "mysql":
+		if err := db.Raw(`SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS
+			WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_KEY = 'PRI'
+			ORDER BY ORDINAL_POSITION`, table).Scan(&rows).Error; err != nil {
+			return nil
+		}
+	default:
+		return nil
+	}
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, r.Name)
+	}
+	return out
+}
+
 // LatestSchemaVersion is the highest version in the registry. Exported for
 // callers/tests that need to assert "everything is applied" without importing
 // the private registry.
 func LatestSchemaVersion() int {
 	return len(schemaRegistry)
+}
+
+// ---------------------------------------------------------------------------
+// Pre-V4 mirror table shapes. These exist ONLY so the V4 Down path can rebuild
+// the legacy single-column primary keys with GORM (dialect-portable DDL).
+// They are never registered in AutoMigrate and never used at runtime.
+// ---------------------------------------------------------------------------
+
+type legacyBailianPriceSpec struct {
+	SpecID          string `gorm:"primaryKey;size:64"`
+	SnapshotID      string `gorm:"size:64;index:idx_bailian_spec_snapshot"`
+	ModelID         string `gorm:"size:128;index:idx_bailian_spec_model;not null"`
+	AliasOf         string `gorm:"size:128"`
+	Region          string `gorm:"size:32;not null"`
+	DeploymentScope string `gorm:"size:64;not null"`
+	Category        string `gorm:"size:128"`
+	SourceURL       string `gorm:"size:512"`
+	FetchedAt       int64
+	Fingerprint     string `gorm:"size:64;index:idx_bailian_spec_fp"`
+	UnitSet         string `gorm:"size:512"`
+}
+
+func (legacyBailianPriceSpec) TableName() string { return "bailian_price_spec" }
+
+type legacyBailianPriceEntry struct {
+	EntryID         string `gorm:"primaryKey;size:64"`
+	SpecID          string `gorm:"size:64;index:idx_bailian_entry_spec;uniqueIndex:idx_bailian_entry_dim,priority:1;not null"`
+	DimensionKey    string `gorm:"size:160;uniqueIndex:idx_bailian_entry_dim,priority:2;not null"`
+	PathRegion      string `gorm:"size:32;not null"`
+	PathScope       string `gorm:"size:64;not null"`
+	PathMode        string `gorm:"size:32;not null"`
+	PathTier        string `gorm:"size:64;not null"`
+	PathModality    string `gorm:"size:64;not null"`
+	PathOutputMod   string `gorm:"size:32;not null"`
+	PathOutputSpec  string `gorm:"size:64;not null"`
+	PathTranslation string `gorm:"size:64;not null"`
+	PathChargeType  string `gorm:"size:32;not null"`
+	PathAssetType   string `gorm:"size:64;not null"`
+	PathWindow      string `gorm:"size:16;not null"`
+	PathCall        string `gorm:"size:16;not null"`
+	PathCache       string `gorm:"size:32;not null"`
+	PathPromptExt   string `gorm:"size:16;not null"`
+	BillingUnit     string `gorm:"size:32;not null"`
+	CreditRate      string `gorm:"size:40"`
+	Rounding        string `gorm:"size:16"`
+	DurationRule    string `gorm:"size:256"`
+	CellState       string `gorm:"size:24;not null"`
+	CellReference   string `gorm:"size:128"`
+	DisplayNote     string `gorm:"size:256"`
+	RawCellID       string `gorm:"size:64;index:idx_bailian_entry_raw"`
+}
+
+func (legacyBailianPriceEntry) TableName() string { return "bailian_price_entry" }
+
+type legacyBailianPriceComponent struct {
+	ComponentID   string `gorm:"primaryKey;size:64"`
+	EntryID       string `gorm:"size:64;index:idx_bailian_comp_entry;not null"`
+	ItemKey       string `gorm:"size:48;not null"`
+	Amount        string `gorm:"size:40;not null"`
+	Currency      string `gorm:"size:8;not null;default:CNY"`
+	Unit          string `gorm:"size:48;not null"`
+	CondKind      string `gorm:"size:16"`
+	CondField     string `gorm:"size:48"`
+	CondOp        string `gorm:"size:8"`
+	CondValue     string `gorm:"size:64"`
+	BillingTiming string `gorm:"size:64"`
+}
+
+func (legacyBailianPriceComponent) TableName() string { return "bailian_price_component" }
+
+type legacyBailianFreeQuota struct {
+	QuotaID       string `gorm:"primaryKey;size:64"`
+	SpecID        string `gorm:"size:64;index:idx_bailian_quota_spec;not null"`
+	Quantity      string `gorm:"size:40;not null"`
+	Unit          string `gorm:"size:32;not null"`
+	Scope         string `gorm:"size:64"`
+	ResetCycle    string `gorm:"size:32"`
+	ValidityDays  int
+	GrantSchedule string `gorm:"size:128"`
+	EffectiveFrom string `gorm:"size:128"`
+	SharedIO      bool
+}
+
+func (legacyBailianFreeQuota) TableName() string { return "bailian_free_quota" }
+
+type legacyBailianRuleSet struct {
+	RuleID     string `gorm:"primaryKey;size:64"`
+	SpecID     string `gorm:"size:64;index:idx_bailian_rule_spec;not null"`
+	RuleName   string `gorm:"size:64;not null"`
+	RuleParams string `gorm:"size:1024"`
+}
+
+func (legacyBailianRuleSet) TableName() string { return "bailian_rule_set" }
+
+type legacyBailianRawCell struct {
+	RawCellID       string `gorm:"primaryKey;size:64"`
+	SnapshotID      string `gorm:"size:64;index:idx_bailian_raw_snapshot"`
+	SectionHeading  string `gorm:"size:256"`
+	TableHeading    string `gorm:"size:512"`
+	LogicalCol      int
+	PhysicalTdIndex int
+	InheritedFrom   string `gorm:"size:64"`
+	RawText         string `gorm:"type:text"`
+}
+
+func (legacyBailianRawCell) TableName() string { return "bailian_raw_cell" }
+
+// channelSettingSharedTables lists the per-channel configuration tables that
+// both channel pages key by the bare channel id. Only configuration is
+// remapped: runtime rows (logs, tasks, abilities, quota data) belong to the
+// relay page alone and must never be rewritten by a settings rebase.
+var channelSettingSharedTables = []string{
+	"channel_model_pricing",
+	"channel_pricing_history",
+	"channel_pricing_review",
+	"channel_sync_states",
+	"price_update_runs",
+	"pricing_release",
+	"purchase_cost_audits",
+	"bailian_billing_source",
+	"upstream_billing_invoices",
+	"pricing_comparison_shadow_diffs",
+}
+
+// migrateV5ChannelSettingIDNamespace rebases every Channel Settings row that
+// still sits inside the relay id range into the isolated range and carries the
+// per-channel configuration rows with it. It is idempotent: rows already above
+// the base are left untouched, so a second run is a no-op.
+func migrateV5ChannelSettingIDNamespace(db *gorm.DB) error {
+	if db == nil {
+		return nil
+	}
+	if !db.Migrator().HasTable("channel_settings") {
+		return nil
+	}
+	var ids []int
+	if err := db.Table("channel_settings").
+		Where("id <= ?", legacyChannelSettingIDBaseV5).
+		Order("id asc").
+		Pluck("id", &ids).Error; err != nil {
+		return err
+	}
+	for _, oldID := range ids {
+		newID := oldID + legacyChannelSettingIDBaseV5
+		// Rebasing a primary key is not expressible through the ORM update
+		// builder, so issue the statement directly. The target id is unique by
+		// construction: no settings row can already own the rebased value.
+		if err := db.Exec("UPDATE channel_settings SET id = ? WHERE id = ?", newID, oldID).Error; err != nil {
+			return err
+		}
+		for _, table := range channelSettingSharedTables {
+			if !db.Migrator().HasTable(table) || !db.Migrator().HasColumn(table, "channel_id") {
+				continue
+			}
+			if err := db.Exec("UPDATE "+table+" SET channel_id = ? WHERE channel_id = ?", newID, oldID).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// migrateV5DropChannelSettingIDNamespace reverses V5: it moves the settings rows
+// back into the relay id range and carries their configuration rows with them.
+// It fails closed when the target id is already owned by another settings row,
+// because collapsing two channels onto one id would silently merge their prices.
+func migrateV5DropChannelSettingIDNamespace(db *gorm.DB) error {
+	if db == nil {
+		return nil
+	}
+	if !db.Migrator().HasTable("channel_settings") {
+		return nil
+	}
+	var ids []int
+	if err := db.Table("channel_settings").
+		Where("id > ?", legacyChannelSettingIDBaseV5).
+		Order("id asc").
+		Pluck("id", &ids).Error; err != nil {
+		return err
+	}
+	for _, oldID := range ids {
+		newID := oldID - legacyChannelSettingIDBaseV5
+		var occupied int64
+		if err := db.Table("channel_settings").Where("id = ?", newID).Count(&occupied).Error; err != nil {
+			return err
+		}
+		if occupied > 0 {
+			return fmt.Errorf("channel_settings id %d cannot roll back to %d: the target id is already in use", oldID, newID)
+		}
+		if err := db.Exec("UPDATE channel_settings SET id = ? WHERE id = ?", newID, oldID).Error; err != nil {
+			return err
+		}
+		for _, table := range channelSettingSharedTables {
+			if !db.Migrator().HasTable(table) || !db.Migrator().HasColumn(table, "channel_id") {
+				continue
+			}
+			if err := db.Exec("UPDATE "+table+" SET channel_id = ? WHERE channel_id = ?", newID, oldID).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// remapChannelSettingSharedTableIDs carries every per-channel configuration
+// row from oldID to newID. Only configuration tables are touched (the same
+// list V5 uses); runtime rows keyed by relay id must never be rewritten by a
+// settings renumbering. A missing table/column is skipped so older databases
+// without every optional table still migrate cleanly.
+func remapChannelSettingSharedTableIDs(db *gorm.DB, oldID, newID int) error {
+	for _, table := range channelSettingSharedTables {
+		if !db.Migrator().HasTable(table) || !db.Migrator().HasColumn(table, "channel_id") {
+			continue
+		}
+		if err := db.Exec("UPDATE "+table+" SET channel_id = ? WHERE channel_id = ?", newID, oldID).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// migrateV6ChannelSettingIDCompact renumbers settings rows from the legacy
+// 100000000-space into the compact range starting at ChannelSettingIDBase.
+// Rows are processed by ascending old id so the mapping is deterministic:
+// the current single row 100000002 becomes 2000 (shown as "UD2000"). Every
+// shared per-channel row follows its channel. It is idempotent: once no row
+// remains above the V5 base it is a no-op.
+//
+// Fail-closed: if a compact target id is already owned by a settings row that
+// is NOT being migrated (a mixed legacy/compact database), the migration
+// refuses instead of colliding two channels' prices.
+func migrateV6ChannelSettingIDCompact(db *gorm.DB) error {
+	if db == nil || !db.Migrator().HasTable("channel_settings") {
+		return nil
+	}
+	var legacyIDs []int
+	if err := db.Table("channel_settings").
+		Where("id > ?", legacyChannelSettingIDBaseV5).
+		Order("id asc").
+		Pluck("id", &legacyIDs).Error; err != nil {
+		return err
+	}
+	if len(legacyIDs) == 0 {
+		return nil // already compact, or no settings rows
+	}
+
+	// ids already present outside the legacy set are occupied targets.
+	var allIDs []int
+	if err := db.Table("channel_settings").Pluck("id", &allIDs).Error; err != nil {
+		return err
+	}
+	legacySet := make(map[int]bool, len(legacyIDs))
+	for _, id := range legacyIDs {
+		legacySet[id] = true
+	}
+	occupied := make(map[int]bool, len(allIDs))
+	for _, id := range allIDs {
+		if !legacySet[id] {
+			occupied[id] = true
+		}
+	}
+
+	for rank, oldID := range legacyIDs {
+		newID := ChannelSettingIDBase + rank
+		if occupied[newID] {
+			return fmt.Errorf("V6: channel_settings id %d cannot be renumbered to %d: the target id is already in use", oldID, newID)
+		}
+		if err := db.Exec("UPDATE channel_settings SET id = ? WHERE id = ?", newID, oldID).Error; err != nil {
+			return err
+		}
+		if err := remapChannelSettingSharedTableIDs(db, oldID, newID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// migrateV6DropChannelSettingIDCompact reverses V6 by moving compact settings
+// rows back into the legacy 100000000-space by rank. It is deliberately lossy
+// on the exact previous sparse ids (not recoverable once compacted) but never
+// collapses two channels: an occupied target fails closed before any write.
+func migrateV6DropChannelSettingIDCompact(db *gorm.DB) error {
+	if db == nil || !db.Migrator().HasTable("channel_settings") {
+		return nil
+	}
+	var compactIDs []int
+	if err := db.Table("channel_settings").
+		Where("id >= ? AND id < ?", ChannelSettingIDBase, legacyChannelSettingIDBaseV5).
+		Order("id asc").
+		Pluck("id", &compactIDs).Error; err != nil {
+		return err
+	}
+	if len(compactIDs) == 0 {
+		return nil
+	}
+	for rank, oldID := range compactIDs {
+		newID := legacyChannelSettingIDBaseV5 + 1 + rank
+		var occupied int64
+		if err := db.Table("channel_settings").Where("id = ?", newID).Count(&occupied).Error; err != nil {
+			return err
+		}
+		if occupied > 0 {
+			return fmt.Errorf("V6 down: channel_settings id %d cannot return to %d: the target id is already in use", oldID, newID)
+		}
+		if err := db.Exec("UPDATE channel_settings SET id = ? WHERE id = ?", newID, oldID).Error; err != nil {
+			return err
+		}
+		if err := remapChannelSettingSharedTableIDs(db, oldID, newID); err != nil {
+			return err
+		}
+	}
+	return nil
 }

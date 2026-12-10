@@ -419,9 +419,11 @@ func migrateDB() error {
 		&ChannelSyncState{},
 		&UpstreamBillingInvoice{},
 		&Model{},
+		&ModelDimensionFillAudit{},
 		&Vendor{},
 		&VendorMergeRule{},
 		&PrefillGroup{},
+		&ModelPrefillGroup{},
 		&Setup{},
 		&Organization{},
 		&RefundIntent{},
@@ -524,6 +526,11 @@ func migrateDB() error {
 	// 之后两页的增删改各自独立，不再互相覆盖。
 	if err := SeedModelSettingVendors(); err != nil {
 		return err
+	}
+	// Model prefill groups now live in their own table; carry over the rows the
+	// shared table used to hold for the Models / Model Settings pages.
+	if err := MigrateModelPrefillGroups(); err != nil {
+		return fmt.Errorf("migrate model prefill groups: %w", err)
 	}
 	if err := EnsureLegacyAccessTokenRetireAt(common.GetTimestamp()); err != nil {
 		return fmt.Errorf("initialize legacy access token deadline: %w", err)

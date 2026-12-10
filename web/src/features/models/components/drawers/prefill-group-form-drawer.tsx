@@ -276,7 +276,7 @@ export function PrefillGroupFormDrawer({
                 name='type'
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Group Type</FormLabel>
+                    <FormLabel>{t('Group Type')}</FormLabel>
                     <Select
                       items={PREFILL_GROUP_TYPES.map((type) => ({
                         value: type.value,
@@ -397,7 +397,7 @@ export function PrefillGroupFormDrawer({
             {t('Cancel')}
           </SheetClose>
           <Button type='submit' form='prefill-group-form' disabled={isSaving}>
-            {isSaving && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
+            {isSaving && <Loader2 className='h-4 w-4 animate-spin' />}
             {isSaving && t('Saving...')}
             {!isSaving && isEdit && t('Save changes')}
             {!isSaving && !isEdit && t('Create')}

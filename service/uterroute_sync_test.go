@@ -21,6 +21,8 @@ package service
 
 import (
 	"math"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,6 +36,46 @@ func TestUterRouteUpstreamSyncProcessLockExcludesConcurrentSync(t *testing.T) {
 
 	_, acquired = AcquireUterRouteUpstreamSyncProcessLock()
 	require.False(t, acquired, "manual sync must not race the scheduled task")
+}
+
+// TestUterRouteSyncFailureBackoffIsPersisted 是根因回归锁。失败退避如果只
+// 更新局部 state 而不写回 states.Channels，下一分钟 tick 仍会读到旧的
+// NextAttemptAt=0，导致坏渠道 forever 每 60 秒重试并刷 "upstream sync failed"
+// 日志。这里静态核对每个 advance(..., false, ...) 之后、continue 之前都有写回。
+func TestUterRouteSyncFailureBackoffIsPersisted(t *testing.T) {
+	src, err := os.ReadFile("uterroute_upstream_task.go")
+	if err != nil {
+		t.Fatalf("read task source: %v", err)
+	}
+	lines := strings.Split(string(src), "\n")
+	for i, line := range lines {
+		if !strings.Contains(line, "advanceUterRouteChannelSyncState(&state, false, now)") {
+			continue
+		}
+		// 向后看到最近的 continue/块结束，期间必须出现 state 写回。
+		windowEnd := i + 4
+		if windowEnd > len(lines) {
+			windowEnd = len(lines)
+		}
+		window := strings.Join(lines[i+1:windowEnd], "\n")
+		require.Contains(t, window, "states.Channels[",
+			"line %d: failure backoff must be persisted before continue, otherwise the channel retries every minute", i+1)
+	}
+}
+
+// TestPriceUpdateRunSnapshotGuardUsesIdSpaceAwareLookup 固定跨 id 空间的根因：
+// 价格版本发布门禁在 channel==nil 时按 run.ChannelID 回读渠道，若为
+// GetChannelById 只查 relay channels，则 channel_settings 渠道会 record not
+// found，整个发布被阻断并反复失败。必须走 id-space-aware helper。
+func TestPriceUpdateRunSnapshotGuardUsesIdSpaceAwareLookup(t *testing.T) {
+	src, err := os.ReadFile("price_update_run.go")
+	if err != nil {
+		t.Fatalf("read source: %v", err)
+	}
+	require.Contains(t, string(src), "model.GetChannelByIDForPricing(run.ChannelID, true)",
+		"snapshot guard must resolve both relay and settings id spaces")
+	require.NotContains(t, string(src), "model.GetChannelById(run.ChannelID, true)",
+		"relay-only lookup would break settings channels on every price publish")
 }
 
 func TestAdvanceUterRouteChannelSyncStateTracksBackoff(t *testing.T) {

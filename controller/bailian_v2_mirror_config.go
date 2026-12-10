@@ -212,3 +212,57 @@ func SetUterRouteMirrorMode(c *gin.Context) {
 		"mirror_mode": service.UterRouteMirrorModeEnabled(req.ChannelID),
 	})
 }
+
+// GetUterMirrorMode is the brand-neutral read entrance for the pure mirror
+// mode of any self-built upstream brand channel (Uter-Router / Uter-Claude /
+// Uter-GPT). It shares the Uter-Router option and default-on semantics so a
+// single channel can never hold two divergent flags.
+func GetUterMirrorMode(c *gin.Context) {
+	channelID, err := strconv.Atoi(strings.TrimSpace(c.Query("channel_id")))
+	if err != nil || channelID <= 0 {
+		c.JSON(http.StatusOK, gin.H{"success": false, "message": "valid channel_id is required"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success":     true,
+		"channel_id":  channelID,
+		"mirror_mode": service.UterMirrorModeEnabled(channelID),
+	})
+}
+
+// SetUterMirrorMode is the operator-only write entrance for the pure mirror
+// mode across the three self-built upstream brand channels. AI callers must
+// never enable it automatically; the UI requires an explicit operator action.
+func SetUterMirrorMode(c *gin.Context) {
+	var req struct {
+		ChannelID int  `json:"channel_id"`
+		Enabled   bool `json:"enabled"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusOK, gin.H{"success": false, "message": "invalid request"})
+		return
+	}
+	if req.ChannelID <= 0 {
+		c.JSON(http.StatusOK, gin.H{"success": false, "message": "valid channel_id is required"})
+		return
+	}
+	channel, err := model.GetChannelById(req.ChannelID, true)
+	if err != nil || channel == nil {
+		c.JSON(http.StatusOK, gin.H{"success": false, "message": "channel not found"})
+		return
+	}
+	if !service.IsUterMirrorBrandChannelType(channel.Type) {
+		c.JSON(http.StatusOK, gin.H{"success": false, "message": "channel is not an Uter upstream brand channel"})
+		return
+	}
+	if err := service.SetUterMirrorMode(req.ChannelID, req.Enabled); err != nil {
+		common.SysError("uter mirror mode save failed: " + err.Error())
+		c.JSON(http.StatusOK, gin.H{"success": false, "message": "save failed"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success":     true,
+		"channel_id":  req.ChannelID,
+		"mirror_mode": service.UterMirrorModeEnabled(req.ChannelID),
+	})
+}

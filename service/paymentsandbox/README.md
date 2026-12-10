@@ -31,7 +31,7 @@ closed on `ModeProviderSandbox` and returns `ErrProviderSandboxBlocked`.
 invariants (all PASS) and discloses the isolated sandbox store.
 
 `database_writes` counts writes to **production** databases (`model.DB`,
-`one-api.db`, `uter.db`) only. The gateway has no reference to any of them. The
+`uter.db`) only. The gateway has no reference to any of them. The
 in-process `MemoryStore` and the test-only `t.TempDir()` SQLite store are
 sandbox-local and are disclosed in `checks["sandbox_store_isolated"]`; they are
 never production writes. These tests do **not** use the global `model.DB` and do

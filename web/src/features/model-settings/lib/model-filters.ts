@@ -20,7 +20,11 @@ import type { ModelPricingEntry } from '@/features/model-pricing/api'
 import { modelPricingDisplay } from '@/features/model-pricing/pricing'
 import { getDynamicPricingSummary } from '@/features/pricing/lib/dynamic-price'
 
-import type { ModelMetadataFilter, ModelPricingFilter } from '../types'
+import type {
+  ModelMetadataFilter,
+  ModelOfficialPricingFilter,
+  ModelPricingFilter,
+} from '../types'
 
 /**
  * Classifiers behind the model list's metadata and pricing filters.
@@ -127,6 +131,28 @@ export function classifyModelPricing(
   if (isConfigured(effective.ModelRatio)) return 'unconfigured'
 
   return 'unset'
+}
+
+/**
+ * Whether the official reference price covers a model.
+ *
+ * The official preset is a `model -> field -> ratio` map served by
+ * `/api/ratio_sync/preset_prices`. A model is "available" when the preset
+ * carries at least one finite, positive dimension for its name; anything else
+ * — no entry, an empty entry, or only zero/NaN values — has no reference price
+ * and is reported as `missing`. Callers must not apply this filter while the
+ * preset is still loading, otherwise every row would look `missing`.
+ */
+export function classifyOfficialPricing(
+  prices: Record<string, Record<string, number>> | undefined,
+  modelName: string
+): ModelOfficialPricingFilter {
+  const entry = prices?.[modelName]
+  if (!entry) return 'missing'
+  const covered = Object.values(entry).some(
+    (value) => typeof value === 'number' && Number.isFinite(value) && value > 0
+  )
+  return covered ? 'available' : 'missing'
 }
 
 /**

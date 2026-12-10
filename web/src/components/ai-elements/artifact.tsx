@@ -18,11 +18,11 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { type LucideIcon, XIcon } from '@/components/ui/hugeicon-adapter'
 import type { ComponentProps, HTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { type LucideIcon, XIcon } from '@/components/ui/hugeicon-adapter'
 import {
   Tooltip,
   TooltipContent,

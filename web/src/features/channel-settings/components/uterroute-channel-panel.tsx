@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -122,7 +122,10 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
         })
       )
       void queryClient.invalidateQueries({
-        queryKey: ['channel-setting-uterroute-upstream-snapshot', props.channelId],
+        queryKey: [
+          'channel-setting-uterroute-upstream-snapshot',
+          props.channelId,
+        ],
       })
       void queryClient.invalidateQueries({
         queryKey: ['channel-setting-channel-model-pricing', props.channelId],
@@ -250,13 +253,13 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
 
         {snapshot?.synced && summary ? (
           <div className='text-muted-foreground grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3'>
-            <span>
+            <span className='min-w-0 break-all'>
               {t('Version')}: {summary.pricing_version || '—'}
             </span>
-            <span>
+            <span className='min-w-0'>
               {t('Synced at')}: {localizedFetchedAt}
             </span>
-            <span>
+            <span className='min-w-0'>
               {t('Price basis')}:{' '}
               {summary.price_basis ? t(summary.price_basis) : t('Unknown')}
             </span>
@@ -266,7 +269,6 @@ export function UterRouteChannelPanel(props: UterRouteChannelPanelProps) {
             {t('No Uter-Router catalog synced yet.')}
           </p>
         )}
-
       </div>
     </div>
   )

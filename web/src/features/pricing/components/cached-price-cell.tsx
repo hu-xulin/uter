@@ -168,7 +168,7 @@ export function CachedPriceCell(props: {
       <div className='text-muted-foreground text-sm'>/ {tokenUnitLabel}</div>
       {cacheDiscounted && (
         <div className='text-muted-foreground text-sm tabular-nums'>
-          {t('Original')}: <span className='line-through'>{officialCache}</span>{' '}
+          {t('Uter original price')}: <span className='line-through'>{officialCache}</span>{' '}
           / {tokenUnitLabel}
         </div>
       )}

@@ -19,57 +19,55 @@ For commercial licensing, please contact support@uter.ai
 import { CHANNEL_TYPE_UTER_ROUTE } from '../constants'
 
 /**
- * 六价基准的 i18n key（2026-12-09 优特-Router 重命名）。
+ * 六价基准的统一 i18n key（2026-12-10 三品牌全渠道统一命名）。
  *
- * 优特-Router（类型 1002）用新名字，且不再出现旧名字：
- *   ①官网官方价 ②Router官方价 ③Dreamrouter目录价
- *   ④Dreamrouter销售价 ⑤Router采购价 ⑥Router销售价
- * 其他渠道（含 Uter.api / Uter-Claude / Uter-GPT）保持原有 key 不变。
+ * 官网原价 / 渠道原价 / 优特原价 / 渠道售价 / 优特进价 / 优特售价
+ * 对应价格来源：
+ *   official         ① 官网原价（从大模型官网直接获取的官方价）
+ *   channel_original ② 渠道原价（billing_expr 首档系数原值，factor=1，不含分组倍率）
+ *   uter_official    ③ 优特原价（= ②，不计算充值成本率/汇率）
+ *   channel          ④ 渠道售价（② × group_ratio ÷ USD汇率）
+ *   purchase         ⑤ 优特进价（④ × 充值成本率）
+ *   current          ⑥ 优特售价（定价规则产物）
  *
- * 基准身份（basis）不因改名改变：official/uter_official/channel_original/
- * channel/current 仍是同一组价格来源，这里只换显示名，绝不参与计算或落库。
+ * 基准身份（basis）不因改名改变：这里只换显示名，绝不参与计算或落库。
  */
 export type PriceBasis =
   | 'official'
   | 'uter_official'
   | 'channel_original'
   | 'channel'
+  | 'purchase'
   | 'current'
 
-const OLD_KEYS: Record<PriceBasis, string> = {
+const SIX_PRICE_KEYS: Record<PriceBasis, string> = {
   official: 'Vendor official price',
-  uter_official: 'Uter official price',
   channel_original: 'Channel original price',
+  uter_official: 'Uter original price',
   channel: 'Channel sale price',
+  purchase: 'Uter purchase price',
   current: 'Uter sale price',
 }
 
-const ROUTER_KEYS: Record<PriceBasis, string> = {
-  official: 'Vendor official price',
-  uter_official: 'Router official price',
-  channel_original: 'Dreamrouter catalogue price',
-  channel: 'Dreamrouter sale price',
-  current: 'Router sale price',
-}
-
+/**
+ * 返回六价基准的展示 key。channelType 仅为兼容既有调用点保留：
+ * 优特-Claude / 优特-GPT / 优特-Router 现在共用同一套命名。
+ */
 export function priceBasisI18nKey(
   basis: PriceBasis,
-  channelType?: number | null
+  _channelType?: number | null
 ): string {
-  return channelType === CHANNEL_TYPE_UTER_ROUTE
-    ? ROUTER_KEYS[basis] ?? OLD_KEYS[basis]
-    : OLD_KEYS[basis]
+  return SIX_PRICE_KEYS[basis]
 }
 
-/** 六价预览表的列标签 i18n key，按渠道类型选择新旧命名。 */
+/** 六价预览表的列标签 i18n key。 */
 export function sixPriceColumnI18nKey(
-  column: 'official' | 'uter_official' | 'channel_original' | 'channel',
-  channelType?: number | null
+  column: 'official' | 'uter_official' | 'channel_original' | 'channel' | 'purchase'
 ): string {
-  return priceBasisI18nKey(column, channelType)
+  return SIX_PRICE_KEYS[column]
 }
 
-/** 优特-Router 是否使用新六价命名。 */
+/** 是否使用优特-Router 专属的五价预览布局（只影响列顺序，不影响命名）。 */
 export function usesRouterPriceNames(channelType?: number | null): boolean {
   return channelType === CHANNEL_TYPE_UTER_ROUTE
 }

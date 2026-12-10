@@ -402,7 +402,7 @@ export function ChannelProviderSettingsSection(
           <SettingsPageFormActions
             onSave={() => void form.handleSubmit(onSubmit)()}
             isSaving={updateOption.isPending}
-            isSaveDisabled={!form.formState.isDirty || updateOption.isPending}
+            isSaveDisabled={updateOption.isPending}
             saveLabel='Save channel provider settings'
           />
 

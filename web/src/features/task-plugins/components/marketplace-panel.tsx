@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { RefreshCw, Settings2, TriangleAlert } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -30,6 +29,11 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty'
+import {
+  RefreshCw,
+  Settings2,
+  TriangleAlert,
+} from '@/components/ui/hugeicon-adapter'
 import {
   Select,
   SelectContent,

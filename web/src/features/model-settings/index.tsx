@@ -17,12 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
-import { Plus } from '@/components/ui/hugeicon-adapter'
 import { useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
+import { Plus } from '@/components/ui/hugeicon-adapter'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import { ChannelsTable } from './components/channels-table'
@@ -38,7 +38,9 @@ import {
   MODELS_SECTION_IDS,
 } from './section-registry'
 
-const route = getRouteApi('/_authenticated/system-settings/model-settings/$section')
+const route = getRouteApi(
+  '/_authenticated/system-settings/model-settings/$section'
+)
 
 const SECTION_META: Record<
   ModelsSectionId,
@@ -57,7 +59,9 @@ const SECTION_META: Record<
 
 function ModelsContent() {
   const { t } = useTranslation()
-  const navigate = useNavigate({ from: '/system-settings/model-settings/$section' })
+  const navigate = useNavigate({
+    from: '/system-settings/model-settings/$section',
+  })
   const { tabCategory, setTabCategory, setOpen, setCurrentVendor } = useModels()
   const params = route.useParams()
   const activeSection = (params.section ??
@@ -101,7 +105,12 @@ function ModelsContent() {
     content = <VendorsTable />
   } else if (activeSection === 'channels') {
     actions = (
-      <Button size='sm' onClick={() => void navigate({ to: '/system-settings/channel-settings' })}>
+      <Button
+        size='sm'
+        onClick={() =>
+          void navigate({ to: '/system-settings/channel-settings' })
+        }
+      >
         <Plus className='size-4' />
         {t('Manage channels')}
       </Button>

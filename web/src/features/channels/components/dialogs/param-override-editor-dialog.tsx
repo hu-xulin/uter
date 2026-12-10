@@ -17,15 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  GripVertical,
-  Plus,
-  Search,
-  Trash2,
-} from '@/components/ui/hugeicon-adapter'
-import {
   type DragEvent,
   type KeyboardEvent,
   useCallback,
@@ -46,6 +37,33 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Combobox } from '@/components/ui/combobox'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  GripVertical,
+  Plus,
+  Search,
+  Trash2,
+} from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -1992,10 +2010,7 @@ export function ParamOverrideEditorDialog(
                                   <span className='text-xs font-semibold'>
                                     #{index + 1}
                                   </span>
-                                  <Badge
-                                    variant='outline'
-                                    className='text-xs'
-                                  >
+                                  <Badge variant='outline' className='text-xs'>
                                     {operation.conditions.length}
                                   </Badge>
                                 </div>
@@ -2187,7 +2202,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
               size='sm'
               onClick={() => ruleEditorProps.duplicateOperation(operation.id)}
             >
-              <Copy className='mr-1 size-4' />
+              <Copy className='size-4' />
               {t('Duplicate')}
             </Button>
             <Button
@@ -2197,7 +2212,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
               className='text-destructive hover:text-destructive'
               onClick={() => ruleEditorProps.removeOperation(operation.id)}
             >
-              <Trash2 className='mr-1 size-4' />
+              <Trash2 className='size-4' />
               {t('Delete')}
             </Button>
           </div>
@@ -2440,7 +2455,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                     className='h-(--ds-control-sm) text-sm'
                     onClick={ruleEditorProps.expandAllConditions}
                   >
-                    <ChevronDown className='mr-1 size-4' />
+                    <ChevronDown className='size-4' />
                     {t('Expand All')}
                   </Button>
                   <Button
@@ -2450,7 +2465,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                     className='h-(--ds-control-sm) text-sm'
                     onClick={ruleEditorProps.collapseAllConditions}
                   >
-                    <ChevronUp className='mr-1 size-4' />
+                    <ChevronUp className='size-4' />
                     {t('Collapse All')}
                   </Button>
                 </>
@@ -2462,7 +2477,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                 className='h-(--ds-control-sm) text-sm'
                 onClick={() => ruleEditorProps.addCondition(operation.id)}
               >
-                <Plus className='mr-1 size-4' />
+                <Plus className='size-4' />
                 {t('Add Condition')}
               </Button>
             </div>
@@ -2562,15 +2577,13 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
                   )
                 }
               >
-                <Trash2 className='mr-1 size-4' />
+                <Trash2 className='size-4' />
                 {t('Delete Condition')}
               </Button>
             </div>
             <div className='grid gap-2 sm:grid-cols-3'>
               <div className='space-y-1'>
-                <label className='text-xs font-medium'>
-                  {t('Field Path')}
-                </label>
+                <label className='text-xs font-medium'>{t('Field Path')}</label>
                 <Input
                   value={condition.path}
                   onChange={(e) =>
@@ -2585,9 +2598,7 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
                 />
               </div>
               <div className='space-y-1'>
-                <label className='text-xs font-medium'>
-                  {t('Match Mode')}
-                </label>
+                <label className='text-xs font-medium'>{t('Match Mode')}</label>
                 <Combobox
                   aria-label={t('Match Mode')}
                   options={CONDITION_MODE_OPTIONS.map((o) => ({
@@ -3037,7 +3048,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                   )
                 }
               >
-                <Plus className='mr-1 size-4' />
+                <Plus className='size-4' />
                 {t('Add Condition')}
               </Button>
             </div>
@@ -3070,7 +3081,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                           )
                         }
                       >
-                        <Trash2 className='mr-1 size-4' />
+                        <Trash2 className='size-4' />
                         {t('Delete')}
                       </Button>
                     </div>
@@ -3193,9 +3204,7 @@ function SyncFieldsEditor(syncFieldsEditorProps: SyncFieldsEditorProps) {
       <label className='text-xs font-medium'>{t('Sync Endpoints')}</label>
       <div className='grid gap-3 sm:grid-cols-2'>
         <div className='space-y-1.5'>
-          <label className='text-xs font-medium'>
-            {t('Source Endpoint')}
-          </label>
+          <label className='text-xs font-medium'>{t('Source Endpoint')}</label>
           <div className='flex gap-2'>
             <Select
               items={SYNC_TARGET_TYPE_OPTIONS.map((o) => ({
@@ -3248,9 +3257,7 @@ function SyncFieldsEditor(syncFieldsEditorProps: SyncFieldsEditorProps) {
           </div>
         </div>
         <div className='space-y-1.5'>
-          <label className='text-xs font-medium'>
-            {t('Target Endpoint')}
-          </label>
+          <label className='text-xs font-medium'>{t('Target Endpoint')}</label>
           <div className='flex gap-2'>
             <Select
               items={SYNC_TARGET_TYPE_OPTIONS.map((o) => ({

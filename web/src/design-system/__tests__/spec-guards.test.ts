@@ -412,11 +412,13 @@ const SMALL_GLYPH_ALLOW = [
     reason: '24px 步进按钮内的加减号',
   },
   {
-    match: /^features\/channel-settings\/components\/numeric-spinner-input\.tsx$/,
+    match:
+      /^features\/channel-settings\/components\/numeric-spinner-input\.tsx$/,
     reason: '渠道设置副本：24px 步进按钮内的加减号（与 channels 同源）',
   },
   {
-    match: /^features\/system-settings\/models\/bailian-v2-mirror-section\.tsx$/,
+    match:
+      /^features\/system-settings\/models\/bailian-v2-mirror-section\.tsx$/,
     reason: 'sm 按钮内 14px 刷新图标，容器约束档',
   },
   {
@@ -1036,5 +1038,24 @@ describe('focus indicator', () => {
     expect(body, '规范 §15.1：输入舱不得再出现半透明品牌焦点环').not.toContain(
       'focus-within:ring-primary/'
     )
+  })
+})
+
+/* ── 4. 新增页面/组件必须先复用同类实现 ───────────────────────────────── */
+describe('page and component reuse governance', () => {
+  const dsDir = join(process.cwd(), '..', 'docs', 'design-system')
+  const readDoc = (file: string) => readFileSync(join(dsDir, file), 'utf8')
+
+  it('requires reusing existing page and component skeletons before generating new UI', () => {
+    const page = readDoc('31-PAGE-TEMPLATES-STANDARD.md')
+    const governance = readDoc('35-DESIGN-GOVERNANCE-STANDARD.md')
+
+    expect(page).toContain(
+      '必须先按用途、行为与数据形态检索同路由/同层级已有页面'
+    )
+    expect(page).toContain('禁止自造等价控件或自由摆放控件')
+    expect(page).toContain('不得用手排 flex 表单或裸 `Text` 替代状态组件')
+    expect(governance).toContain('必须可追溯到同类已实现页面/组件与复用判定')
+    expect(governance).toContain('仅 Token 数值 PASS 不等于页面合规')
   })
 })

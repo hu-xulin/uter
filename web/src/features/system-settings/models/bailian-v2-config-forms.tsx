@@ -24,6 +24,14 @@ import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import {
   Form,
   FormControl,
   FormDescription,
@@ -41,9 +49,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { Text } from '@/design-system'
 import { handleServerError } from '@/lib/handle-server-error'
 
+import {
+  SettingsForm,
+  SettingsSwitchContent,
+  SettingsSwitchItem,
+} from '../components/settings-form-layout'
 import {
   setBailianV2BillingSource,
   setBailianV2Override,
@@ -60,7 +72,7 @@ type ConfigFormsProps = {
   onSaved: () => void
 }
 
-/** Operator write entrance for L0b billing source reference and L4 override. */
+/** Operator write entrance: two independent config cards in the settings skeleton. */
 export function BailianV2ConfigForms(props: ConfigFormsProps) {
   const { t } = useTranslation()
   const [savingSource, setSavingSource] = useState(false)
@@ -73,7 +85,12 @@ export function BailianV2ConfigForms(props: ConfigFormsProps) {
 
   const overrideForm = useForm<OverrideValues>({
     resolver: zodResolver(overrideSchema),
-    defaultValues: { entryId: '', mode: 'ABSOLUTE', value: '', currency: 'USD' },
+    defaultValues: {
+      entryId: '',
+      mode: 'ABSOLUTE',
+      value: '',
+      currency: 'USD',
+    },
   })
 
   const saveSource = async (values: BillingSourceValues) => {
@@ -85,7 +102,9 @@ export function BailianV2ConfigForms(props: ConfigFormsProps) {
         channelId: values.channelId ? Number(values.channelId) : 0,
       })
       if (!result.success) {
-        toast.error(t(result.message || 'Bailian V2: billing source save failed'))
+        toast.error(
+          t(result.message || 'Bailian V2: billing source save failed')
+        )
         return
       }
       toast.success(t('Bailian V2: billing source saved'))
@@ -120,160 +139,194 @@ export function BailianV2ConfigForms(props: ConfigFormsProps) {
   }
 
   return (
-    <div className='flex flex-col gap-5'>
-      <div className='flex flex-col gap-2'>
-        <Text className='text-sm font-medium'>
-          {t('Bailian V2: configure billing source')}
-        </Text>
-        <Text className='text-xs text-muted-foreground'>
-          {t('Bailian V2: billing source hint')}
-        </Text>
+    <div className='flex flex-col gap-4'>
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('Bailian V2: configure billing source')}</CardTitle>
+          <CardDescription>
+            {t('Bailian V2: billing source hint')}
+          </CardDescription>
+        </CardHeader>
         <Form {...sourceForm}>
-          <form
+          <SettingsForm
             onSubmit={sourceForm.handleSubmit(saveSource)}
-            className='flex flex-wrap items-start gap-3'
+            className='gap-4'
           >
-            <FormField
-              control={sourceForm.control}
-              name='credentialRef'
-              render={({ field }) => (
-                <FormItem className='min-w-56 flex-1'>
-                  <FormLabel>{t('Bailian V2: credential ref')}</FormLabel>
-                  <FormControl>
-                    <Input placeholder='BAILIAN_BILLING_REF' {...field} />
-                  </FormControl>
-                  <FormDescription>
-                    {t('Bailian V2: credential ref hint')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={sourceForm.control}
-              name='channelId'
-              render={({ field }) => (
-                <FormItem className='w-32'>
-                  <FormLabel>{t('Bailian V2: channel id')}</FormLabel>
-                  <FormControl>
-                    <Input inputMode='numeric' placeholder='0' {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={sourceForm.control}
-              name='enabled'
-              render={({ field }) => (
-                <FormItem className='flex items-center gap-2 pt-6'>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
-                  <FormLabel>{t('Bailian V2: billing source enabled')}</FormLabel>
-                </FormItem>
-              )}
-            />
-            <Button type='submit' size='sm' disabled={savingSource} className='mt-6'>
-              {t('Bailian V2: save billing source')}
-            </Button>
-          </form>
-        </Form>
-      </div>
+            <CardContent className='flex flex-col gap-4'>
+              <FormField
+                control={sourceForm.control}
+                name='credentialRef'
+                render={({ field }) => (
+                  <FormItem className='max-w-xl'>
+                    <FormLabel>{t('Bailian V2: credential ref')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        mono
+                        placeholder='BAILIAN_BILLING_REF'
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t('Bailian V2: credential ref hint')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
-      <div className='flex flex-col gap-2'>
-        <Text className='text-sm font-medium'>
-          {t('Bailian V2: configure override')}
-        </Text>
-        <Text className='text-xs text-muted-foreground'>
-          {t('Bailian V2: override hint')}
-        </Text>
-        <Form {...overrideForm}>
-          <form
-            onSubmit={overrideForm.handleSubmit(saveOverride)}
-            className='flex flex-wrap items-start gap-3'
-          >
-            <FormField
-              control={overrideForm.control}
-              name='entryId'
-              render={({ field }) => (
-                <FormItem className='min-w-56 flex-1'>
-                  <FormLabel>{t('Bailian V2: entry id')}</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
+              <FormField
+                control={sourceForm.control}
+                name='channelId'
+                render={({ field }) => (
+                  <FormItem className='max-w-xl'>
+                    <FormLabel>{t('Bailian V2: channel id')}</FormLabel>
                     <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder={t('Bailian V2: select entry')} />
-                      </SelectTrigger>
+                      <Input
+                        inputMode='numeric'
+                        placeholder='0'
+                        className='text-right font-mono tabular-nums'
+                        {...field}
+                      />
                     </FormControl>
-                    <SelectContent>
-                      {props.entryIds.map((entryId) => (
-                        <SelectItem key={entryId} value={entryId}>
-                          {entryId}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={overrideForm.control}
-              name='mode'
-              render={({ field }) => (
-                <FormItem className='w-36'>
-                  <FormLabel>{t('Bailian V2: override mode')}</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={sourceForm.control}
+                name='enabled'
+                render={({ field }) => (
+                  <SettingsSwitchItem>
+                    <SettingsSwitchContent>
+                      <FormLabel>
+                        {t('Bailian V2: billing source enabled')}
+                      </FormLabel>
+                    </SettingsSwitchContent>
                     <FormControl>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
                     </FormControl>
-                    <SelectContent>
-                      <SelectItem value='ABSOLUTE'>
-                        {t('Bailian V2: mode absolute')}
-                      </SelectItem>
-                      <SelectItem value='MULTIPLIER'>
-                        {t('Bailian V2: mode multiplier')}
-                      </SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={overrideForm.control}
-              name='value'
-              render={({ field }) => (
-                <FormItem className='w-28'>
-                  <FormLabel>{t('Bailian V2: override value')}</FormLabel>
-                  <FormControl>
-                    <Input inputMode='decimal' placeholder='1.0' {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={overrideForm.control}
-              name='currency'
-              render={({ field }) => (
-                <FormItem className='w-24'>
-                  <FormLabel>{t('Bailian V2: currency')}</FormLabel>
-                  <FormControl>
-                    <Input placeholder='USD' {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button type='submit' size='sm' disabled={savingOverride} className='mt-6'>
-              {t('Bailian V2: save override')}
-            </Button>
-          </form>
+                  </SettingsSwitchItem>
+                )}
+              />
+            </CardContent>
+            <CardFooter className='justify-end'>
+              <Button type='submit' size='sm' disabled={savingSource}>
+                {t('Bailian V2: save billing source')}
+              </Button>
+            </CardFooter>
+          </SettingsForm>
         </Form>
-      </div>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('Bailian V2: configure override')}</CardTitle>
+          <CardDescription>{t('Bailian V2: override hint')}</CardDescription>
+        </CardHeader>
+        <Form {...overrideForm}>
+          <SettingsForm
+            onSubmit={overrideForm.handleSubmit(saveOverride)}
+            className='gap-4'
+          >
+            <CardContent className='flex flex-col gap-4'>
+              <FormField
+                control={overrideForm.control}
+                name='entryId'
+                render={({ field }) => (
+                  <FormItem className='max-w-xl'>
+                    <FormLabel>{t('Bailian V2: entry id')}</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue
+                            placeholder={t('Bailian V2: select entry')}
+                          />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {props.entryIds.map((entryId) => (
+                          <SelectItem key={entryId} value={entryId}>
+                            {entryId}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={overrideForm.control}
+                name='mode'
+                render={({ field }) => (
+                  <FormItem className='max-w-xl'>
+                    <FormLabel>{t('Bailian V2: override mode')}</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value='ABSOLUTE'>
+                          {t('Bailian V2: mode absolute')}
+                        </SelectItem>
+                        <SelectItem value='MULTIPLIER'>
+                          {t('Bailian V2: mode multiplier')}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={overrideForm.control}
+                name='value'
+                render={({ field }) => (
+                  <FormItem className='max-w-xl'>
+                    <FormLabel>{t('Bailian V2: override value')}</FormLabel>
+                    <FormControl>
+                      <Input
+                        inputMode='decimal'
+                        placeholder='1.0'
+                        className='text-right font-mono tabular-nums'
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={overrideForm.control}
+                name='currency'
+                render={({ field }) => (
+                  <FormItem className='max-w-xl'>
+                    <FormLabel>{t('Bailian V2: currency')}</FormLabel>
+                    <FormControl>
+                      <Input mono placeholder='USD' {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+            <CardFooter className='justify-end'>
+              <Button type='submit' size='sm' disabled={savingOverride}>
+                {t('Bailian V2: save override')}
+              </Button>
+            </CardFooter>
+          </SettingsForm>
+        </Form>
+      </Card>
     </div>
   )
 }

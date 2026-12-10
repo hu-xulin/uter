@@ -81,7 +81,7 @@ export function AccessTokenItem(props: AccessTokenItemProps) {
       <div className='min-w-0 flex-1 space-y-1.5'>
         <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
           <p className='font-medium break-all'>{token.name}</p>
-          <code className='text-muted-foreground text-mono font-mono'>
+          <code className='text-muted-foreground text-mono-base font-mono'>
             nap_…{token.token_hint}
           </code>
         </div>

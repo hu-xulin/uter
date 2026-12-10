@@ -17,11 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, BookOpen } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { fullPageAnchorProps } from '@/components/layout/lib/url-utils'
 import { Button } from '@/components/ui/button'
+import { ArrowRight, BookOpen } from '@/components/ui/hugeicon-adapter'
 import { Heading, Text } from '@/design-system'
 import { useStatus } from '@/hooks/use-status'
 import { isBundledDocsHref, resolveDocsHref } from '@/lib/docs-link'
@@ -62,7 +62,7 @@ export function Hero(props: HeroProps) {
     return (
       <Button
         variant='outline'
-        className='group border-border/50 hover:border-border hover:bg-muted/50 inline-flex items-center gap-1.5 rounded-(--ds-radius-lg) px-5'
+        className='group border-border/50 hover:border-border hover:bg-muted/50 inline-flex items-center gap-2 rounded-(--ds-radius-lg) px-5'
         render={rendered}
       >
         <BookOpen className='text-muted-foreground group-hover:text-foreground ds-motion-marketing-fast size-4.5 transition-colors' />
@@ -193,7 +193,7 @@ export function Hero(props: HeroProps) {
                   render={<Link to='/dashboard' />}
                 >
                   {t('Go to Dashboard')}
-                  <ArrowRight className='ds-motion-marketing-fast ml-1.5 size-4.5 transition-transform group-hover:translate-x-0.5' />
+                  <ArrowRight className='ds-motion-marketing-fast size-4.5 transition-transform group-hover:translate-x-0.5' />
                 </Button>
                 {renderDocsButton()}
               </>
@@ -204,7 +204,7 @@ export function Hero(props: HeroProps) {
                   render={<Link to='/sign-up' />}
                 >
                   {t('Get Started')}
-                  <ArrowRight className='ds-motion-marketing-fast ml-1.5 size-4.5 transition-transform group-hover:translate-x-0.5' />
+                  <ArrowRight className='ds-motion-marketing-fast size-4.5 transition-transform group-hover:translate-x-0.5' />
                 </Button>
                 <Button
                   variant='outline'

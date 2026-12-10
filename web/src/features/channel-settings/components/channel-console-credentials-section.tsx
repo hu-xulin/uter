@@ -17,14 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation } from '@tanstack/react-query'
-import {
-  ChevronDown,
-  Eye,
-  Globe2,
-  RefreshCw,
-  Save,
-  Sparkles,
-} from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -43,6 +35,14 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import {
+  ChevronDown,
+  Eye,
+  Globe2,
+  RefreshCw,
+  Save,
+  Sparkles,
+} from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
 
@@ -173,7 +173,7 @@ export function ChannelConsoleCredentialsSection(props: Props) {
                   data-testid='console-autofill-button'
                   onClick={() => void props.onAutoFill?.()}
                 >
-                  <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
+                  <Sparkles className='h-4 w-4' aria-hidden='true' />
                   {props.autoFilling === true
                     ? t('Fetching...')
                     : t('Auto fill information')}
@@ -325,9 +325,9 @@ export function ChannelConsoleCredentialsSection(props: Props) {
                     )}
                   >
                     {props.savingCredentials === true ? (
-                      <RefreshCw className='mr-2 h-4.5 w-4.5 animate-spin' />
+                      <RefreshCw className='h-4.5 w-4.5 animate-spin' />
                     ) : (
-                      <Save className='mr-2 h-4.5 w-4.5' />
+                      <Save className='h-4.5 w-4.5' />
                     )}
                     {t('Save credentials')}
                   </Button>
@@ -345,9 +345,9 @@ export function ChannelConsoleCredentialsSection(props: Props) {
                   }
                 >
                   {crossCheck.isPending ? (
-                    <RefreshCw className='mr-2 h-4.5 w-4.5 animate-spin' />
+                    <RefreshCw className='h-4.5 w-4.5 animate-spin' />
                   ) : (
-                    <RefreshCw className='mr-2 h-4.5 w-4.5' />
+                    <RefreshCw className='h-4.5 w-4.5' />
                   )}
                   {t('Fetch & cross-check')}
                 </Button>

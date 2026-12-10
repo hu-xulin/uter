@@ -36,8 +36,11 @@ import {
 } from '@/features/model-pricing/api'
 import { modelPricingDisplay } from '@/features/model-pricing/pricing'
 import { ModelPriceCell } from '@/features/pricing/components/model-price-cell'
+import { usePriceUnitCaption } from '@/features/pricing/hooks/use-price-unit-caption'
+import { officialTierVariablePriceUSD } from '@/features/system-settings/models/model-pricing-core'
+import { useMediaQuery } from '@/hooks'
 import { formatTimestampToDate } from '@/lib/format'
-import { getLobeIcon, resolveModelIconKey } from '@/lib/lobe-icon'
+import { getLobeIcon, resolveModelIconKeyTransparent } from '@/lib/lobe-icon'
 
 import { getNameRuleConfig } from '../constants'
 import { parseModelTags, formatEndpointsDisplay } from '../lib'
@@ -48,10 +51,37 @@ import { DescriptionCell } from './description-cell'
 import { ModelSquareStatus } from './model-square-status'
 import { useModels } from './models-provider'
 
+const OFFICIAL_VARIABLE_KEYS = [
+  'p',
+  'c',
+  'cr',
+  'cc',
+  'cc1h',
+  'cc12h',
+  'img',
+  'img_cr',
+  'img_o',
+  'ai',
+  'ao',
+] as const
+
+function officialVariables(
+  entry: Record<string, number> | undefined
+): Record<string, number | null> | undefined {
+  if (!entry) return undefined
+  const result: Record<string, number | null> = {}
+  for (const key of OFFICIAL_VARIABLE_KEYS) {
+    result[key] = officialTierVariablePriceUSD(entry, key)
+  }
+  return result
+}
+
 export function useModelsColumns(
   vendors: Vendor[] = [],
   pricing?: ModelPricingConfig,
-  pricingState?: 'loading' | 'error'
+  pricingState?: 'loading' | 'error',
+  officialPrices?: Record<string, Record<string, number>>,
+  officialState?: 'loading' | 'error'
 ): ColumnDef<Model>[] {
   const { t } = useTranslation()
   const canPrice = useCanEditModelPricing()
@@ -66,6 +96,80 @@ export function useModelsColumns(
     [pricing]
   )
   const rules = getNameRuleConfig(t)
+  // The price unit is declared once in each pricing column header on the table.
+  // The mobile card list has no header row, so it keeps the unit inline.
+  const isMobile = useMediaQuery('(max-width: 640px)')
+  const unitInHeader = !isMobile
+  const { unitCaption } = usePriceUnitCaption('M')
+
+  const renderPricingCell = (model: Model, side: 'official' | 'uter') => {
+    if (!canPrice) {
+      return (
+        <span className='text-muted-foreground text-xs'>
+          {t('Super admin')}
+        </span>
+      )
+    }
+    if (model.name_rule !== 0) {
+      return (
+        <span className='text-muted-foreground text-xs'>
+          {t('Per matched model')}
+        </span>
+      )
+    }
+    const state = side === 'official' ? officialState : pricingState
+    if (state) {
+      return (
+        <span className='text-muted-foreground text-xs'>
+          {state === 'error'
+            ? t('Failed to load model pricing')
+            : t('Loading...')}
+        </span>
+      )
+    }
+    const official = officialPrices?.[model.model_name]
+    if (side === 'official' && !official) {
+      return <span className='text-muted-foreground text-xs'>—</span>
+    }
+    const entry = priceMap.get(model.model_name)
+    const display = modelPricingDisplay(
+      entry ?? { model_name: model.model_name, effective: {} }
+    )
+    return (
+      <Button
+        variant='ghost'
+        size='inline'
+        className='w-full max-w-full min-w-0 justify-start py-1 text-left font-normal hover:bg-transparent'
+        aria-label={
+          side === 'official'
+            ? t('View official pricing for {{model}}', {
+                model: model.model_name,
+              })
+            : t('View pricing for {{model}}', {
+                model: model.model_name,
+              })
+        }
+        onClick={() => {
+          setCurrentRow(model)
+          setOpen('price-model')
+        }}
+      >
+        <ModelPriceCell
+          model={display}
+          options={{
+            tokenUnit: 'M',
+            side,
+            unitInHeader,
+            officialPrices,
+            officialPricesByVariable:
+              side === 'official' ? officialVariables(official) : undefined,
+          }}
+          showExpression={false}
+        />
+      </Button>
+    )
+  }
+
   return [
     {
       id: 'select',
@@ -102,9 +206,7 @@ export function useModelsColumns(
       cell: ({ row, table }) => {
         const channels = row.original.bound_channels ?? []
         if (channels.length === 0) {
-          return (
-            <span className='text-muted-foreground text-xs'>—</span>
-          )
+          return <span className='text-muted-foreground text-xs'>—</span>
         }
         const uniqueChannels = channels.filter(
           (channel, index) =>
@@ -155,26 +257,27 @@ export function useModelsColumns(
       cell: ({ row }) => {
         const model = row.original
         const vendor = vendorMap.get(model.vendor_id ?? 0)
-        // 模型列只渲染模型自己的产品 logo（彩色）；供应商公司 logo 只在
-        // 供应商列/筛选处出现（monoIconName 渲染），不做模型图标回退。
-        const iconKey = resolveModelIconKey(model.icon, model.model_name)
+        // 与管理-模型页共用同一套图标契约：只渲染模型自己的产品 logo，
+        // 供应商公司 logo 只在供应商列/筛选处出现，不做模型图标回退。
+        // OpenAI 没有 Color 变体，透明化收敛到共享解析器，避免 Avatar 的
+        // 实心背景在表格里变成黑块。
+        // 没有产品 logo 时把首字母交给 getLobeIcon 渲染成统一的占位圆标，
+        // 避免这里出现与管理页样式不一致的裸文本字母。
+        const rawIcon = model.icon
+        const iconKey = rawIcon
+          ? resolveModelIconKeyTransparent(rawIcon, model.model_name)
+          : (model.model_name?.[0] ?? '')
         return (
           <div className='flex max-w-[320px] min-w-0 items-start gap-2.5 py-1'>
             <span className='mt-1 flex size-6 shrink-0 items-center justify-center'>
-              {iconKey ? (
-                getLobeIcon(iconKey, 24)
-              ) : (
-                <span className='text-muted-foreground text-xs'>
-                  {model.model_name[0]}
-                </span>
-              )}
+              {getLobeIcon(iconKey, 24)}
             </span>
             <div className='min-w-0 flex-1'>
               <div className='flex min-w-0 items-center gap-1'>
                 <Button
                   variant='link'
                   size='inline'
-                  className='text-foreground text-mono min-w-0 shrink justify-start font-mono'
+                  className='text-foreground text-mono-base min-w-0 shrink justify-start font-mono'
                   title={model.model_name}
                   onClick={() => {
                     setCurrentRow(model)
@@ -218,63 +321,54 @@ export function useModelsColumns(
       cell: () => null,
     },
     {
+      // Virtual column backing the toolbar's pricing facet. The visible price
+      // is split into the official and Uter columns below; this hidden column
+      // keeps the existing `pricing` filter contract intact.
       id: 'pricing',
       header: t('Pricing'),
-      meta: { label: t('Pricing') },
-      size: 225,
       enableSorting: false,
-      cell: ({ row }) => {
-        if (!canPrice) {
-          return (
-            <span className='text-muted-foreground text-xs'>
-              {t('Super admin')}
+      enableHiding: false,
+      cell: () => null,
+    },
+    {
+      id: 'official_pricing',
+      meta: {
+        label: t('Official pricing'),
+        headerNode: (
+          <span className='flex min-w-0 flex-col gap-0.5'>
+            <span>{t('Official pricing')}</span>
+            <span className='text-muted-foreground text-xs font-normal'>
+              {unitCaption}
             </span>
-          )
-        }
-        if (row.original.name_rule !== 0) {
-          return (
-            <span className='text-muted-foreground text-xs'>
-              {t('Per matched model')}
-            </span>
-          )
-        }
-        if (pricingState) {
-          return (
-            <span className='text-muted-foreground text-xs'>
-              {pricingState === 'error'
-                ? t('Failed to load model pricing')
-                : t('Loading...')}
-            </span>
-          )
-        }
-        const entry = priceMap.get(row.original.model_name)
-        return (
-          <Button
-            variant='ghost'
-            size='inline'
-            className='w-full max-w-full min-w-0 justify-start py-1 text-left font-normal hover:bg-transparent'
-            aria-label={t('View pricing for {{model}}', {
-              model: row.original.model_name,
-            })}
-            onClick={() => {
-              setCurrentRow(row.original)
-              setOpen('price-model')
-            }}
-          >
-            <ModelPriceCell
-              model={modelPricingDisplay(
-                entry ?? { model_name: row.original.model_name, effective: {} }
-              )}
-              options={{ tokenUnit: 'M' }}
-              showExpression={false}
-            />
-          </Button>
-        )
+          </span>
+        ),
       },
+      size: 215,
+      minSize: 180,
+      enableSorting: false,
+      cell: ({ row }) => renderPricingCell(row.original, 'official'),
+    },
+    {
+      id: 'uter_pricing',
+      meta: {
+        label: t('Uter pricing'),
+        headerNode: (
+          <span className='flex min-w-0 flex-col gap-0.5'>
+            <span>{t('Uter pricing')}</span>
+            <span className='text-muted-foreground text-xs font-normal'>
+              {unitCaption}
+            </span>
+          </span>
+        ),
+      },
+      size: 215,
+      minSize: 180,
+      enableSorting: false,
+      cell: ({ row }) => renderPricingCell(row.original, 'uter'),
     },
     {
       accessorKey: 'square_state',
-      header: t('Model square visibility'),
+      header: t('Display status'),
       size: 115,
       enableSorting: false,
       meta: { mobileBadge: true },

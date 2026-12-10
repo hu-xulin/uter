@@ -16,6 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, test, vi } from 'vitest'
@@ -109,5 +112,21 @@ describe('JsonCodeEditor component', () => {
     expect(onChange).toHaveBeenCalledWith(
       '{\n  "model": {\n    "ratio": 2\n  }\n}'
     )
+  })
+
+  // 回归锁（根因：Yace 的 styles 是内联 style，会压过外层 Tailwind 字号类）。
+  // 编辑器视口必须走 UDS 8.0.0 §1.5「mono-base」14/22（2026-12-10 用户裁定），
+  // 任何硬编码 rem/px 都会让所有 JSON 配置框（全局配置 / Gemini / Claude /
+  // 渠道高级编辑 / 插件配置）重新掉回小字号，且改 Tailwind 类无法修复。
+  test('reads its font size from the mono-base token, never a hardcoded value', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'src/components/json-code-editor.tsx'),
+      'utf8'
+    )
+
+    expect(source).toContain("fontSize: 'var(--text-mono-base)'")
+    expect(source).toContain("lineHeight: 'var(--text-mono-base--line-height)'")
+    expect(source).not.toMatch(/fontSize:\s*'\d/)
+    expect(source).not.toMatch(/lineHeight:\s*'\d/)
   })
 })

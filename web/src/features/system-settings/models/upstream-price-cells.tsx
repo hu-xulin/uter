@@ -77,7 +77,7 @@ export function SyncPriceCell(props: { values: PricingSyncValues }) {
             )}
           </div>
         ) : (
-          <code className='text-mono-code block font-mono break-all whitespace-pre-wrap'>
+          <code className='text-mono-base block font-mono break-all whitespace-pre-wrap'>
             {props.values.billing_expr}
           </code>
         )}

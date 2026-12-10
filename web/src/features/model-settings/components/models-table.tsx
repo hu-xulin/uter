@@ -23,8 +23,11 @@ import { useTranslation } from 'react-i18next'
 
 import { DataTablePage, useDataTable } from '@/components/data-table'
 import { ErrorState } from '@/components/error-state'
-import { getChannels } from '@/features/channel-settings/api'
-import { useModelPricing } from '@/features/model-pricing/api'
+import { getChannels } from '@/features/shared/channels-api'
+import {
+  useModelPricing,
+  useOfficialPricingReference,
+} from '@/features/model-pricing/api'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import {
@@ -37,11 +40,13 @@ import { DEFAULT_PAGE_SIZE, CLIENT_FILTER_PAGE_SIZE } from '../constants'
 import { modelsQueryKeys, vendorsQueryKeys } from '../lib'
 import {
   classifyModelMetadata,
+  classifyOfficialPricing,
   classifyPricingState,
   indexPricingByModel,
 } from '../lib/model-filters'
 import type {
   ModelMetadataFilter,
+  ModelOfficialPricingFilter,
   ModelPricingFilter,
   ModelSquareState,
 } from '../types'
@@ -49,7 +54,9 @@ import { DataTableBulkActions } from './data-table-bulk-actions'
 import { useModelsColumns } from './models-columns'
 import { useModels } from './models-provider'
 
-const route = getRouteApi('/_authenticated/system-settings/model-settings/$section')
+const route = getRouteApi(
+  '/_authenticated/system-settings/model-settings/$section'
+)
 
 // Stable empty array so the channel filter does not allocate a new reference
 // on every render (it is used as a useMemo dependency below).
@@ -85,6 +92,11 @@ export function ModelsTable() {
       { columnId: 'sync_official', searchKey: 'sync', type: 'array' },
       { columnId: 'metadata', searchKey: 'metadata', type: 'array' },
       { columnId: 'pricing', searchKey: 'pricing', type: 'array' },
+      {
+        columnId: 'official_pricing',
+        searchKey: 'official_pricing',
+        type: 'array',
+      },
     ],
   })
 
@@ -118,6 +130,13 @@ export function ModelsTable() {
   const pricingFilter = (
     columnFilters.find((f) => f.id === 'pricing')?.value as
       | ModelPricingFilter[]
+      | undefined
+  )?.[0]
+  // `official_pricing` is resolved from the official reference chain, which
+  // the list endpoint does not inline either, so it narrows rows client-side.
+  const officialPricingFilter = (
+    columnFilters.find((f) => f.id === 'official_pricing')?.value as
+      | ModelOfficialPricingFilter[]
       | undefined
   )?.[0]
 
@@ -241,7 +260,19 @@ export function ModelsTable() {
   let pricingState: 'loading' | 'error' | undefined
   if (pricingQuery.isError) pricingState = 'error'
   else if (pricingQuery.isLoading) pricingState = 'loading'
-  const columns = useModelsColumns(vendors, pricingQuery.data, pricingState)
+  // Official prices are read from the same official reference chain as the
+  // pricing card, not derived from the editable Uter configuration.
+  const officialReference = useOfficialPricingReference()
+  let officialState: 'loading' | 'error' | undefined
+  if (officialReference.isError) officialState = 'error'
+  else if (officialReference.isLoading) officialState = 'loading'
+  const columns = useModelsColumns(
+    vendors,
+    pricingQuery.data,
+    pricingState,
+    officialReference.data?.officialPrices,
+    officialState
+  )
 
   /*
    * The metadata and pricing filters narrow the row set in memory, the way
@@ -250,7 +281,12 @@ export function ModelsTable() {
    * per-model request, so it is only issued when a pricing filter is active —
    * otherwise the page renders straight from the list response.
    */
-  const needsClientFilter = Boolean(metadataFilter || pricingFilter || channelFilter.length > 0)
+  const needsClientFilter = Boolean(
+    metadataFilter ||
+    pricingFilter ||
+    officialPricingFilter ||
+    channelFilter.length > 0
+  )
   const candidateQuery = useQuery({
     queryKey: modelsQueryKeys.candidates({
       include_channel_models: true,
@@ -320,6 +356,19 @@ export function ModelsTable() {
       if (metadataFilter && classifyModelMetadata(item) !== metadataFilter) {
         return false
       }
+      if (officialPricingFilter) {
+        // The reference chain resolves asynchronously; narrowing against an
+        // unfinished preset would classify every row as "missing" and empty
+        // the table until it lands. Leave the rows untouched until it does.
+        const officialPrices = officialReference.data?.officialPrices
+        if (
+          officialPrices &&
+          classifyOfficialPricing(officialPrices, item.model_name) !==
+            officialPricingFilter
+        ) {
+          return false
+        }
+      }
       if (pricingFilter) {
         // Matched models (name_rule !== 0) are priced per matched model and
         // carry no row-level pricing entry, so they never match a pricing
@@ -346,6 +395,8 @@ export function ModelsTable() {
     channelFilter,
     metadataFilter,
     pricingFilter,
+    officialPricingFilter,
+    officialReference.data,
     candidateQuery.data,
     candidatePricingQuery.data,
     candidatePricingState,
@@ -369,9 +420,11 @@ export function ModelsTable() {
     initialColumnVisibility: {
       description: false,
       id: false,
-      // Virtual column backing the "Model" (metadata) faceted filter; keep it
-      // out of the rendered table while still resolvable via getColumn().
+      // Virtual columns backing the "Model" (metadata) and "Pricing" faceted
+      // filters; keep them out of the rendered table while still resolvable
+      // via getColumn().
       metadata: false,
+      pricing: false,
       vendor_id: false,
       name_rule: false,
       endpoints: false,
@@ -437,15 +490,6 @@ export function ModelsTable() {
         searchDebounceMs: 500,
         filters: [
           {
-            columnId: 'metadata',
-            title: t('Model'),
-            options: [
-              { label: t('With metadata'), value: 'has' },
-              { label: t('Missing metadata'), value: 'none' },
-            ],
-            singleSelect: true,
-          },
-          {
             columnId: 'channel',
             title: t('Channel'),
             options: [
@@ -455,8 +499,26 @@ export function ModelsTable() {
             singleSelect: true,
           },
           {
+            columnId: 'metadata',
+            title: t('Model'),
+            options: [
+              { label: t('With metadata'), value: 'has' },
+              { label: t('Missing metadata'), value: 'none' },
+            ],
+            singleSelect: true,
+          },
+          {
+            columnId: 'official_pricing',
+            title: t('Official pricing'),
+            options: [
+              { label: t('Has official price'), value: 'available' },
+              { label: t('No official price'), value: 'missing' },
+            ],
+            singleSelect: true,
+          },
+          {
             columnId: 'pricing',
-            title: t('Pricing'),
+            title: t('Uter pricing'),
             options: [
               { label: t('Standard pricing'), value: 'standard' },
               { label: t('Dynamic Pricing'), value: 'dynamic' },
@@ -486,7 +548,7 @@ export function ModelsTable() {
           },
           {
             columnId: 'square_state',
-            title: t('Model square visibility'),
+            title: t('Display status'),
             options: [
               { label: t('Displayed'), value: 'visible' },
               { label: t('Unavailable'), value: 'unavailable' },
@@ -496,18 +558,18 @@ export function ModelsTable() {
             singleSelect: true,
           },
           {
-            columnId: 'vendor_id',
-            title: t('Vendor'),
-            options: vendorFilterOptions,
-            singleSelect: true,
-          },
-          {
             columnId: 'sync_official',
             title: t('Sync policy'),
             options: [
               { label: t('Allow updates'), value: 'yes' },
               { label: t('Keep local'), value: 'no' },
             ],
+            singleSelect: true,
+          },
+          {
+            columnId: 'vendor_id',
+            title: t('Vendor'),
+            options: vendorFilterOptions,
             singleSelect: true,
           },
         ],

@@ -19,7 +19,6 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import type { UIMessage } from 'ai'
-import { ChevronLeftIcon, ChevronRightIcon } from '@/components/ui/hugeicon-adapter'
 import {
   type ComponentProps,
   createContext,
@@ -33,6 +32,10 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 type BranchContextType = {

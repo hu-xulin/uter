@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { Column } from '@tanstack/react-table'
-import { Check as CheckIcon, PlusCircle as PlusCircledIcon } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -32,6 +31,10 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
+import {
+  Check as CheckIcon,
+  PlusCircle as PlusCircledIcon,
+} from '@/components/ui/hugeicon-adapter'
 import {
   Popover,
   PopoverContent,

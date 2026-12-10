@@ -834,7 +834,7 @@ func updateOptionMap(key string, value string) (err error) {
 			operation_setting.SetUterAPICreditPurchaseCostRate(operation_setting.DefaultUterAPICreditPurchaseCostRate)
 		}
 	case "UterRouteCreditPurchaseCostRate":
-		// 优特精选充值成本率，非法值回退 6.886，避免把 Uter Route 渠道价算成 0/负数。
+		// 优特精选充值成本率，非法值回退 6.886，避免把 Uter Route 优特进价算成 0/负数。
 		if parsed, parseErr := strconv.ParseFloat(value, 64); parseErr == nil && parsed > 0 && !math.IsInf(parsed, 0) && !math.IsNaN(parsed) {
 			operation_setting.SetUterRouteCreditPurchaseCostRate(parsed)
 		} else {

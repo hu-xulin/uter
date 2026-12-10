@@ -420,13 +420,13 @@ export function WaffoPancakeSettingsSection({
           <ul className='list-inside list-disc space-y-1'>
             <li>
               {t('Webhook URL (Test):')}{' '}
-              <code className='text-mono bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
+              <code className='text-mono-base bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
                 {'<ServerAddress>/api/waffo-pancake/webhook/test'}
               </code>
             </li>
             <li>
               {t('Webhook URL (Production):')}{' '}
-              <code className='text-mono bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
+              <code className='text-mono-base bg-info-soft dark:bg-info-soft rounded px-1 py-0.5 font-mono'>
                 {'<ServerAddress>/api/waffo-pancake/webhook/prod'}
               </code>
             </li>

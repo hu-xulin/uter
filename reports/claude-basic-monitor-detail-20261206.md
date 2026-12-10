@@ -4,7 +4,7 @@
 
 ## 0. 数据源与计算口径
 
-- 数据库：`/Users/lincolnhu/uter/one-api.db`；任务：`55`；渠道：`1453`（Claude-Basic）。
+- 数据库：`/Users/lincolnhu/uter/uter.db`；任务：`55`；渠道：`1453`（Claude-Basic）。
 - 模型数：10；监测报告：24 份；计费链 `matched` 的 full_chain：4 次（均为 `claude-opus-5-5`），其中四级 `fully_verified`：2 次。
 - 渠道日志：56 条；日志 quota 合计：2966；按统一分母折算收入：$0.005932。
 - 成本行：渠道 1453 共 6 条，其中 4 条对应 4 次 matched full_chain，另 2 条为未闭合模型成本行（见第 2 节）；发票：4 张 / 4 行。
@@ -814,6 +814,6 @@
 - 报告 5500 的探针输出 token 为 6，Uter 结算/冻结快照输出 token 为 3；两者语义不同，按证据原样并列，不私自抹平。
 - `fully_verified` 仅代表同一请求的四级证据链闭合，不等于资金隔离、账户级账单授权或价格条件声明已通过。
 - 资金隔离 `NOT_PROVEN`、账户级成本授权 `BLOCKED/AUTHORIZATION_REQUIRED`、价格条件声明 `EVIDENCE_UNVERIFIED` 仍按原状态保留，未伪造 PASS。
-- 本报告未新增付费探针、未修改数据库、未重启服务；所有数字从 `one-api.db` 读取并按固定公式生成。
+- 本报告未新增付费探针、未修改数据库、未重启服务；所有数字从 `uter.db` 读取并按固定公式生成。
 
 关联报告：`reports/claude-basic-monitor-reconciliation-and-sse-fix-20261206.md`

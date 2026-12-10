@@ -198,7 +198,11 @@ function FormItem({ className, required, ...props }: FormItemProps) {
       <div
         data-slot='form-item'
         data-form-root={formContext?.id}
-        className={cn('grid gap-2', className)}
+        // content-start：同一 grid 行里，控件多的 FormItem 会把少的那个
+        // stretch 到等高；默认 align-content:stretch 会拉伸内部 auto 行，
+        // 把 Label/Input 往下推，造成同行输入框一高一低。贴顶后所有
+        // FormItem 的控件从同一基线起排，只有内容量差异不会影响对齐。
+        className={cn('grid content-start gap-2', className)}
         {...props}
       />
     </FormItemContext.Provider>

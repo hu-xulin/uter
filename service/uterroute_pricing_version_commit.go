@@ -252,12 +252,12 @@ func CommitUterRoutePricingVersionWithIdentity(
 		return errors.New("Uter Route pricing commit requires a pre-fetch channel identity")
 	}
 	candidate.IdentityCommit = func(tx *gorm.DB) (map[string]string, error) {
-		var live model.Channel
-		if err := tx.First(&live, "id = ?", channelID).Error; err != nil {
+		live, err := model.GetChannelByIDForPricingInTx(tx, channelID, true)
+		if err != nil {
 			return nil, err
 		}
 		if live.Type != constant.ChannelTypeUterRoute ||
-			model.ChannelConfigFingerprint(&live) != expectedIdentity {
+			model.ChannelConfigFingerprint(live) != expectedIdentity {
 			return nil, errors.New("Uter Route channel identity changed during pricing fetch")
 		}
 		return nil, nil

@@ -19,7 +19,8 @@ For commercial licensing, please contact support@uter.ai
 import * as z from 'zod'
 
 export const CREDENTIAL_REF_PATTERN = /^[A-Z][A-Z0-9_]*$/
-export const PLACEHOLDER_PATTERN = /(\*\*\*|xxxx|changeme|placeholder|your_|todo)/i
+export const PLACEHOLDER_PATTERN =
+  /(\*\*\*|xxxx|changeme|placeholder|your_|todo)/i
 
 /** L0b credential-ref schema; mirrors the Go gate's fail-closed rules. */
 export const billingSourceSchema = z.object({
@@ -28,12 +29,18 @@ export const billingSourceSchema = z.object({
     .trim()
     .min(1, 'Bailian V2: ref required')
     .regex(CREDENTIAL_REF_PATTERN, 'Bailian V2: ref format')
-    .refine((value) => !PLACEHOLDER_PATTERN.test(value), 'Bailian V2: ref placeholder'),
+    .refine(
+      (value) => !PLACEHOLDER_PATTERN.test(value),
+      'Bailian V2: ref placeholder'
+    ),
   enabled: z.boolean(),
-  channelId: z.string().trim().refine(
-    (value) => value === '' || /^\d+$/.test(value),
-    'Bailian V2: channel id format',
-  ),
+  channelId: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value === '' || /^\d+$/.test(value),
+      'Bailian V2: channel id format'
+    ),
 })
 export type BillingSourceValues = z.output<typeof billingSourceSchema>
 
@@ -45,7 +52,23 @@ export const overrideSchema = z.object({
     .string()
     .trim()
     .min(1, 'Bailian V2: value required')
-    .refine((value) => /^\d+(\.\d+)?$/.test(value) && Number(value) > 0, 'Bailian V2: value format'),
+    .refine(
+      (value) => /^\d+(\.\d+)?$/.test(value) && Number(value) > 0,
+      'Bailian V2: value format'
+    ),
   currency: z.string().trim(),
 })
 export type OverrideValues = z.output<typeof overrideSchema>
+
+/** Uter-Router 镜像模式：渠道 ID + 单一开关，走系统设置同一套表单契约。 */
+export const uterRouteMirrorSchema = z.object({
+  channelId: z
+    .string()
+    .trim()
+    .refine(
+      (value) => /^\d+$/.test(value) && Number(value) > 0,
+      'Uter-Router mirror: channel id required'
+    ),
+  enabled: z.boolean(),
+})
+export type UterRouteMirrorValues = z.output<typeof uterRouteMirrorSchema>

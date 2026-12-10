@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-07T15:21:11.281Z",
-  "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
-  "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
-  "worktree_fingerprint": "33788f1d77fb7c24b227ea2860ff5982f82974e38cc8325d99073b28069a330d",
+  "generated_at": "2026-12-10T07:47:48.492Z",
+  "execution_id": "UAP-EXEC-20261210074747-2753b0ac",
+  "git_head": "a2a45f1d888d78dbb17777b3cb9768bd6fc83033",
+  "worktree_fingerprint": "eb01c8d17fd9e2e374830577b116ccd08c94edba09965e214df9c9b5441d1519",
   "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
   "repository": "git@github-huxulin:hu-xulin/uter.git",
   "branch": "main",
-  "commit_sha": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
+  "commit_sha": "a2a45f1d888d78dbb17777b3cb9768bd6fc83033",
   "status_model": "UAP-TEST-STATUS-1.0",
   "command": "uap build (frontend build:check, go build, typecheck, go vet, design lint, artifact verification)",
   "environment": {
@@ -15,25 +15,15 @@
     "go": "go1.27.x",
     "cwd": "/Users/lincolnhu/uter"
   },
-  "uap_modules_checked": 161,
+  "uap_modules_checked": 164,
   "syntax_failures": [],
   "commands": [
-    {
-      "command": "bun run build:check",
-      "label": "bun run build:check (frontend production build)",
-      "exit_code": 0,
-      "status": "PASS",
-      "duration_ms": 21208,
-      "timed_out": false,
-      "stdout_tail": "        2104.5 kB    557.5 kB\ndist/static/js/async/sas.fa2ac09a08.js                                  2115.6 kB    482.3 kB\ndist/static/js/async/2v.8940f6f53f.js                                   3097.7 kB    364.4 kB\ndist/static/js/async/q2.613496c722.js                                   5053.8 kB    1960.9 kB\ndist/static/js/async/hdp.7b7e81e369.js                                  5269.9 kB    983.8 kB\ndist/static/js/async/i.a72d556705.js                                    6785.9 kB    2746.5 kB\n\n                                                               Total:   74386.0 kB   25762.2 kB\n\n",
-      "stderr_tail": "$ node scripts/generate-docs-search-index.mjs && node scripts/generate-docs-sitemap.mjs && tsgo -b && node scripts/clean-dist.mjs && UTER_SKIP_PUBLIC_COPY=1 rsbuild build && cp -R public/. dist/\n"
-    },
     {
       "command": "go build ./...",
       "label": "go build ./...",
       "exit_code": 0,
       "status": "PASS",
-      "duration_ms": 22147,
+      "duration_ms": 50909,
       "timed_out": false,
       "stdout_tail": "",
       "stderr_tail": ""
@@ -43,7 +33,7 @@
       "label": "bun run typecheck",
       "exit_code": 0,
       "status": "PASS",
-      "duration_ms": 6334,
+      "duration_ms": 15492,
       "timed_out": false,
       "stdout_tail": "",
       "stderr_tail": "$ tsgo -b\n"
@@ -53,7 +43,7 @@
       "label": "go vet ./...",
       "exit_code": 0,
       "status": "PASS",
-      "duration_ms": 5278,
+      "duration_ms": 34274,
       "timed_out": false,
       "stdout_tail": "",
       "stderr_tail": ""
@@ -63,9 +53,9 @@
       "label": "bun run lint:design:strict",
       "exit_code": 0,
       "status": "PASS",
-      "duration_ms": 1866,
+      "duration_ms": 6004,
       "timed_out": false,
-      "stdout_tail": "design-tokens: 通过。扫描 1415 个文件，字号 / 行高 / 圆角 / 投影 / 颜色均符合规范。\n\n浮层投影（规范 §8 允许，不计入违规）：20 处\nToken 定义处色值（颜色的落点，不计入违规）：638 处\n",
+      "stdout_tail": "design-tokens: 通过。扫描 1594 个文件，字号 / 行高 / 圆角 / 投影 / 颜色均符合规范。\n\n浮层投影（规范 §8 允许，不计入违规）：21 处\nToken 定义处色值（颜色的落点，不计入违规）：636 处\n",
       "stderr_tail": "$ node scripts/check-design-tokens.mjs --strict\n"
     },
     {
@@ -73,44 +63,50 @@
       "label": "artifact verification",
       "exit_code": 0,
       "status": "PASS",
-      "stdout_tail": "files=2965",
+      "stdout_tail": "files=2937",
       "duration_ms": 0
     }
   ],
-  "quality_gate": null,
+  "quality_gate": {
+    "executed": true,
+    "command": "bash scripts/verify-all.sh",
+    "exit_code": 1,
+    "duration_ms": 1079319,
+    "timed_out": false
+  },
   "counts": {
-    "total": 6,
-    "PASS": 6,
+    "total": 5,
+    "PASS": 5,
     "FAIL": 0,
     "BLOCKED": 0,
     "SKIPPED": 0,
     "NOT_RUN": 0,
     "NOT_APPLICABLE": 0
   },
-  "total": 6,
-  "pass": 6,
+  "total": 5,
+  "pass": 5,
   "fail": 0,
   "exit_code": 0,
   "status": "PASS",
   "artifact": {
     "web_dist_exists": true,
     "web_dist_index_exists": true,
-    "web_dist_file_count": 2965,
+    "web_dist_file_count": 2937,
     "artifact_real": true,
-    "frontend_built_this_run": true
+    "frontend_built_this_run": false
   },
   "moved_artifacts": [
     {
       "artifact": "web/dist",
-      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-web-dist-before-build-1796656814315"
+      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-web-dist-before-build-1796887680519"
     },
     {
       "artifact": "tsgo-cache/tsconfig.app.tsbuildinfo",
-      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-app-tsbuildinfo-before-build-1796656814315"
+      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-app-tsbuildinfo-before-build-1796887680520"
     },
     {
       "artifact": "tsgo-cache/tsconfig.node.tsbuildinfo",
-      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-node-tsbuildinfo-before-build-1796656814316"
+      "moved_to": "/var/folders/9x/__ct7ypd0zlfyg6z46v8_7800000gn/T/uter-tsgo-cache-tsconfig-node-tsbuildinfo-before-build-1796887680520"
     }
   ]
 }

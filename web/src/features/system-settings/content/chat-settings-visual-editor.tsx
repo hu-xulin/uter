@@ -141,7 +141,7 @@ export function ChatSettingsVisualEditor({
           />
         </div>
         <Button onClick={handleAdd}>
-          <Plus className='mr-2 h-4.5 w-4.5' />
+          <Plus className='h-4.5 w-4.5' />
           {t('Add chat preset')}
         </Button>
       </div>

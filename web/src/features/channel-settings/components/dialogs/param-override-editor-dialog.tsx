@@ -17,15 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  GripVertical,
-  Plus,
-  Search,
-  Trash2,
-} from '@/components/ui/hugeicon-adapter'
-import {
   type DragEvent,
   type KeyboardEvent,
   useCallback,
@@ -45,6 +36,33 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Combobox } from '@/components/ui/combobox'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  GripVertical,
+  Plus,
+  Search,
+  Trash2,
+} from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -2181,7 +2199,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
               size='sm'
               onClick={() => ruleEditorProps.duplicateOperation(operation.id)}
             >
-              <Copy className='mr-1 h-4.5 w-4.5' />
+              <Copy className='h-4.5 w-4.5' />
               {t('Duplicate')}
             </Button>
             <Button
@@ -2191,7 +2209,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
               className='text-destructive hover:text-destructive'
               onClick={() => ruleEditorProps.removeOperation(operation.id)}
             >
-              <Trash2 className='mr-1 h-4.5 w-4.5' />
+              <Trash2 className='h-4.5 w-4.5' />
               {t('Delete')}
             </Button>
           </div>
@@ -2429,7 +2447,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                     className='text-sm'
                     onClick={ruleEditorProps.expandAllConditions}
                   >
-                    <ChevronDown className='mr-1 size-4.5' />
+                    <ChevronDown className='size-4.5' />
                     {t('Expand All')}
                   </Button>
                   <Button
@@ -2439,7 +2457,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                     className='text-sm'
                     onClick={ruleEditorProps.collapseAllConditions}
                   >
-                    <ChevronUp className='mr-1 size-4.5' />
+                    <ChevronUp className='size-4.5' />
                     {t('Collapse All')}
                   </Button>
                 </>
@@ -2451,7 +2469,7 @@ function RuleEditor(ruleEditorProps: RuleEditorProps) {
                 className='text-sm'
                 onClick={() => ruleEditorProps.addCondition(operation.id)}
               >
-                <Plus className='mr-1 size-4.5' />
+                <Plus className='size-4.5' />
                 {t('Add Condition')}
               </Button>
             </div>
@@ -2551,7 +2569,7 @@ function ConditionEditor(conditionEditorProps: ConditionEditorProps) {
                   )
                 }
               >
-                <Trash2 className='mr-1 size-4.5' />
+                <Trash2 className='size-4.5' />
                 {t('Delete Condition')}
               </Button>
             </div>
@@ -3022,7 +3040,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                   )
                 }
               >
-                <Plus className='mr-1 size-4.5' />
+                <Plus className='size-4.5' />
                 {t('Add Condition')}
               </Button>
             </div>
@@ -3055,7 +3073,7 @@ function PruneObjectsEditor(pruneObjectsEditorProps: PruneObjectsEditorProps) {
                           )
                         }
                       >
-                        <Trash2 className='mr-1 size-4.5' />
+                        <Trash2 className='size-4.5' />
                         {t('Delete')}
                       </Button>
                     </div>

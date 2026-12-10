@@ -134,7 +134,7 @@ export function RateLimitVisualEditor({
           />
         </div>
         <Button onClick={handleAdd}>
-          <Plus className='mr-2 h-4.5 w-4.5' />
+          <Plus className='h-4.5 w-4.5' />
           {t('Add group')}
         </Button>
       </div>

@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useMemo } from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -41,6 +40,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { Loader2 } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
 import { isMaskedSecret } from '@/lib/secret'
@@ -215,7 +215,10 @@ export function UpdateConfigDialog({
         // 本弹窗读取的 key 是 deployment-details-for-update；失效不匹配的
         // deployment-details 不会刷新它，重开仍看到保存前的旧配置。
         queryClient.invalidateQueries({
-          queryKey: ['model-setting-deployment-details-for-update', deploymentId],
+          queryKey: [
+            'model-setting-deployment-details-for-update',
+            deploymentId,
+          ],
         })
         onOpenChange(false)
         return
@@ -251,7 +254,7 @@ export function UpdateConfigDialog({
               disabled={form.formState.isSubmitting}
             >
               {form.formState.isSubmitting ? (
-                <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                <Loader2 className='h-4.5 w-4.5 animate-spin' />
               ) : null}
               {t('Update')}
             </Button>

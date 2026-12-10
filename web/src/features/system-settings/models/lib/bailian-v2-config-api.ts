@@ -85,3 +85,27 @@ export async function setUterRouteMirrorMode(
   )
   return res.data
 }
+
+/**
+ * Brand-neutral mirror-mode read for Uter-Router / Uter-Claude / Uter-GPT.
+ * Shares the same option and default-on semantics as the Router endpoint.
+ */
+export async function getUterMirrorMode(channelId: number): Promise<MirrorConfigResult> {
+  const res = await api.get<MirrorConfigResult>(
+    '/api/ratio_sync/uter/mirror-mode',
+    { params: { channel_id: channelId } },
+  )
+  return res.data
+}
+
+/** Operator-only mirror-mode write across all three Uter upstream brands. */
+export async function setUterMirrorMode(
+  channelId: number,
+  enabled: boolean,
+): Promise<MirrorConfigResult> {
+  const res = await api.post<MirrorConfigResult>(
+    '/api/ratio_sync/uter/mirror-mode',
+    { channel_id: channelId, enabled },
+  )
+  return res.data
+}

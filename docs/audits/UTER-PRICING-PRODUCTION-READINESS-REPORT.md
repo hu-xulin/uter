@@ -47,7 +47,7 @@
 
 ## C. Uter Route 逐模型验证
 
-真实上游逐模型验证（用户第十五节要求的 10 类模型）**未执行：BLOCKED**。原因：唯一可用的 live 测试 `TestPullUterRouteUpstreamLive` 会调用 `SaveUterRouteUpstreamSnapshot()` **写生产快照**，且依赖 `.env` 中的上游地址与生产库 `one-api.db`，超出只读授权范围；权限策略 `production_write: deny`、`real_payment: deny`。未提供可只读拉取的授权测试 Key。
+真实上游逐模型验证（用户第十五节要求的 10 类模型）**未执行：BLOCKED**。原因：唯一可用的 live 测试 `TestPullUterRouteUpstreamLive` 会调用 `SaveUterRouteUpstreamSnapshot()` **写生产快照**，且依赖 `.env` 中的上游地址与生产库 `uter.db`，超出只读授权范围；权限策略 `production_write: deny`、`real_payment: deny`。未提供可只读拉取的授权测试 Key。
 
 改用受控 fixture 完成了可离线复现的计算级验证（均通过）：
 

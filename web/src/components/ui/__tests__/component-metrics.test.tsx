@@ -139,18 +139,40 @@ describe('规范 §2.1 组件度量', () => {
     expect(has(trigger, 'h-[calc(100%-1px)]')).toBe(false)
   })
 
-  test('Button：md 内边距 12px/图文 4px，sm 内边距 8px/图文 0', () => {
+  test('Button：md 内边距 16px、sm 内边距 12px（UDS8-S18 rule 9）', () => {
     const { container: md } = render(<Button>主操作</Button>)
     const mdBtn = md.querySelector('[data-slot="button"]')
-    expect(has(mdBtn, 'px-3')).toBe(true)
-    expect(has(mdBtn, 'gap-1')).toBe(true)
-    expect(has(mdBtn, 'px-2.5')).toBe(false)
+    expect(has(mdBtn, 'px-(--ds-button-padding-x-md)')).toBe(true)
+    expect(has(mdBtn, 'px-3')).toBe(false)
 
     const { container: sm } = render(<Button size='sm'>次操作</Button>)
     const smBtn = sm.querySelector('[data-slot="button"]')
-    expect(has(smBtn, 'px-2')).toBe(true)
-    expect(has(smBtn, 'gap-0')).toBe(true)
-    expect(has(smBtn, 'px-2.5')).toBe(false)
+    expect(has(smBtn, 'px-(--ds-button-padding-x-sm)')).toBe(true)
+    expect(has(smBtn, 'px-2')).toBe(false)
+  })
+
+  test.each([
+    ['default', { children: '主操作' }],
+    ['sm', { children: '次操作', size: 'sm' as const }],
+    ['lg', { children: '大操作', size: 'lg' as const }],
+    [
+      'inline',
+      {
+        children: '查看详情',
+        variant: 'link' as const,
+        size: 'inline' as const,
+      },
+    ],
+    ['wrap', { children: '可折行操作', size: 'wrap' as const }],
+  ])('Button $size 图文间距统一为 8px', (_, props) => {
+    const { container } = render(<Button {...props} />)
+    const btn = container.querySelector('[data-slot="button"]')
+
+    // UDS8-S10 / S18：图标与文字间距 8px，所有文本尺寸档同值。
+    expect(has(btn, 'gap-2')).toBe(true)
+    expect(has(btn, 'gap-1')).toBe(false)
+    expect(has(btn, 'gap-1.5')).toBe(false)
+    expect(has(btn, 'gap-0')).toBe(false)
   })
 
   test('Dialog：宽 420px、左右 24px、上 24px、下 32px，footer 负边距成对', () => {

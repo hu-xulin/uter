@@ -141,6 +141,10 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
+  setUterMirrorMode,
+  setUterRouteMirrorMode,
+} from '../../../system-settings/models/lib/bailian-v2-config-api'
+import {
   applyBailianCatalog,
   batchChannelModelPricing,
   createChannel,
@@ -181,6 +185,8 @@ import {
   CHANNEL_TYPES,
   CHANNEL_TYPE_UTER_API,
   CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_OPTIONS,
   CHANNEL_TYPE_TASK_PLUGIN,
@@ -242,7 +248,8 @@ import {
   getChannelConfigurationSection,
   getChannelConfigurationState,
   providerTargetFromChannelType,
-  toFourStepSection,
+  toWizardStep,
+  WIZARD_STEP_IDS,
   type ChannelConfigurationStatus,
   type ChannelConfigurationSection,
   type ChannelProviderTarget,
@@ -338,6 +345,8 @@ import { ResponsesWebSocketSetting } from '../responses-websocket-setting'
 import { UpstreamModelSelection } from '../upstream-model-selection'
 import { UterApiPricePreview } from '../uterapi-price-preview'
 import { UterRouteChannelPanel } from '../uterroute-channel-panel'
+import { UterMirrorModeToggle, type UterMirrorBrand } from '../uter-mirror-mode-toggle'
+import { UterRouteMirrorModeToggle } from '../uterroute-mirror-mode-toggle'
 import {
   ChannelConfiguration,
   ChannelConfigurationStatusIndicator,
@@ -403,7 +412,6 @@ const MODEL_MAPPING_PREVIEW_FALLBACK: Array<{
 }> = [{ source: 'client-model', target: 'upstream-model' }]
 
 const ADVANCED_CUSTOM_ROUTE_TYPE_PREVIEW_LIMIT = 3
-const UPSTREAM_DETECTED_MODEL_PREVIEW_LIMIT = 8
 
 // Fallback for create paths that submit before ChannelPricingPanel mounts.
 // Uter-owned channels still require a pricing_rule at create time; apply the
@@ -491,12 +499,6 @@ function parseSettingsRecord(
     return {}
   }
   return {}
-}
-
-function formatUnixTime(timestamp: unknown): string {
-  const seconds = Number(timestamp)
-  if (!Number.isFinite(seconds) || seconds <= 0) return '-'
-  return new Date(seconds * 1000).toLocaleString()
 }
 
 function channelConfigurationBlockClassName(
@@ -666,6 +668,9 @@ export function ChannelMutateDrawer({
   // progress and failure are surfaced there instead of being pre-created while
   // the operator fills the form.
   const effectiveChannelId = channelId ?? draftChannelId
+  // Uter-Router 纯镜像模式：默认开启，运营可手工关闭。创建态没有渠道 id，
+  // 开关只暂存意图，提交成功拿到新渠道 id 后再写入；编辑态由 Toggle 读写后端。
+  const [uterRouteMirrorMode, setUterRouteMirrorModeState] = useState(true)
   const sensitiveLocked = isEditing && !canEditSensitive
   // 自动发现「只触发一次」守卫用 state：effect 内读写 ref 会触发
   // react(immutability)，state 守卫语义等价且能被 Compiler 正确追踪。
@@ -679,6 +684,7 @@ export function ChannelMutateDrawer({
       draftPromiseRef.current = null
       draftIdempotencyKeyRef.current = randomUUID()
       setAutoDiscoveryDone(false)
+      setUterRouteMirrorModeState(true)
     }
   }, [open, isEditing])
   const [providerTarget, setProviderTarget] =
@@ -1121,8 +1127,7 @@ export function ChannelMutateDrawer({
     )
     const missing = allUterapiGroupSlots.filter(
       (slot) =>
-        selectedNames.has(slot.name) &&
-        !brandFilteredGroupSlots.includes(slot)
+        selectedNames.has(slot.name) && !brandFilteredGroupSlots.includes(slot)
     )
     return missing.length
       ? [...brandFilteredGroupSlots, ...missing]
@@ -1193,6 +1198,15 @@ export function ChannelMutateDrawer({
             currentBaseUrl,
             uterRouteEndpointQuery.data?.host
           )))
+  // 纯镜像模式适用的品牌：Uter-Claude / Uter-GPT 与 Uter-Router 共用开关语义
+  // 与同一份 option。三个品牌互斥显示，共用同一份暂存 state。
+  const mirrorBrand: UterMirrorBrand | null = (() => {
+    if (isUterRouteProvider) return 'router'
+    if (!isUterApiTarget) return null
+    if (activeUterAPIType === CHANNEL_TYPE_UTER_CLAUDE) return 'claude'
+    if (activeUterAPIType === CHANNEL_TYPE_UTER_GPT) return 'gpt'
+    return null
+  })()
   // Providers whose catalog and prices can be read automatically run the whole
   // pipeline during creation; only credentials still need the operator.
   const canAutoProvision =
@@ -1203,22 +1217,21 @@ export function ChannelMutateDrawer({
     !isUterRouteProvider
 
   // Validation still speaks the internal section names; map them onto the
-  // four wizard tabs so a focused field is never hidden in an unreachable tab.
-  // Every channel type now uses the four-step wizard; pricing fields resolve
-  // to `other`, where the channel-scoped price controls are rendered.
+  // six wizard tabs so a focused field is never hidden in an unreachable tab.
+  // Price fields resolve to the Prices & Pricing step and upstream model
+  // detection to Detection & Updates, each now a first-class tab.
   const resolveStepSection = useCallback(
     (
       section: ChannelConfigurationSection,
       field?: string
     ): ChannelConfigurationSection => {
-      if (field?.startsWith('upstream_model_update')) return 'other'
-      if (section === 'pricing') return 'other'
-      return toFourStepSection(section)
+      if (field?.startsWith('upstream_model_update')) return 'auto_update'
+      return toWizardStep(section)
     },
     []
   )
   // Routing & Mapping and Request & Response are first-class tabs in the
-  // four-step wizard; there is no collapse coordination required.
+  // six-step wizard; there is no collapse coordination required.
   const [expandedAdvancedBlocks, setExpandedAdvancedBlocks] = useState<
     Partial<Record<'routing' | 'request', boolean>>
   >({})
@@ -1244,8 +1257,6 @@ export function ChannelMutateDrawer({
   const currentModelMapping = formValues.model_mapping
   const awsKeyType = formValues.aws_key_type
   const vertexKeyType = formValues.vertex_key_type
-  const upstreamModelUpdateCheckEnabled =
-    formValues.upstream_model_update_check_enabled
   const currentSettings = formValues.settings
   const currentAdvancedCustom = formValues.advanced_custom
   const currentHeaderOverride = formValues.header_override
@@ -1844,19 +1855,16 @@ export function ChannelMutateDrawer({
           .filter(Boolean)
       : []
 
+    const rawLastCheckTime = settings.upstream_model_update_last_check_time
     return {
-      lastCheckTime: settings.upstream_model_update_last_check_time,
+      lastCheckTime:
+        typeof rawLastCheckTime === 'number' &&
+        Number.isFinite(rawLastCheckTime)
+          ? rawLastCheckTime
+          : 0,
       detectedModels: [...new Set(detectedModels)],
     }
   }, [currentSettings])
-
-  const upstreamDetectedModelsPreview = upstreamUpdateMeta.detectedModels.slice(
-    0,
-    UPSTREAM_DETECTED_MODEL_PREVIEW_LIMIT
-  )
-  const upstreamDetectedModelsOmittedCount =
-    upstreamUpdateMeta.detectedModels.length -
-    upstreamDetectedModelsPreview.length
 
   // Load channel data into form when editing
   useEffect(() => {
@@ -2754,9 +2762,9 @@ export function ChannelMutateDrawer({
   // with the new type so the list reflects the newly selected model.
   useEffect(() => {
     if (!isEditing || !editedProviderTypeChanged) return
-    // 所有渠道现在统一走四步向导，模型列表位于 Connection & Models 标签页。
+    // 所有渠道现在统一走六步向导，模型列表位于 Connection & Models 标签页。
     // 改选供应商后必须在当前可见的模型区域重新发现。
-    if (toFourStepSection(configurationSection) !== 'connection') return
+    if (toWizardStep(configurationSection) !== 'connection') return
     if (!canDiscoverWithCurrentRequest) return
     if (editedTypeDiscoveryRef.current === currentType) return
     editedTypeDiscoveryRef.current = currentType
@@ -2780,7 +2788,7 @@ export function ChannelMutateDrawer({
     if (process.env.NODE_ENV === 'test') return
     if (!isEditing || effectiveChannelId == null) return
     if (editedDiscoveryRef.current === effectiveChannelId) return
-    if (toFourStepSection(configurationSection) !== 'connection') return
+    if (toWizardStep(configurationSection) !== 'connection') return
     if (!canDiscoverWithCurrentRequest || discovery.status !== 'idle') return
     editedDiscoveryRef.current = effectiveChannelId
     void discoveryFetchModels()
@@ -2799,7 +2807,7 @@ export function ChannelMutateDrawer({
   const autoProvisionRuntime = process.env.NODE_ENV !== 'test'
   useEffect(() => {
     if (!autoProvisionRuntime || !canAutoProvision) return
-    if (toFourStepSection(configurationSection) !== 'connection') return
+    if (toWizardStep(configurationSection) !== 'connection') return
     if (!currentKey.trim()) return
     if (discovery.status !== 'idle') return
     if (autoDiscoveryDone) return
@@ -3399,6 +3407,22 @@ export function ChannelMutateDrawer({
 
   const isSubmitting = channelMutation.isPending || form.formState.isSubmitting
 
+  // 六步向导的上一步/下一步。步骤顺序与 ChannelConfiguration 的 Tabs 完全
+  // 一致，切换复用同一个 configurationSection 状态机，不新增第二套步骤状态，
+  // 避免发现/校验跳转与可见步骤错位。第一步禁用上一步，最后一步禁用下一步。
+  const wizardStepIndex = WIZARD_STEP_IDS.indexOf(
+    toWizardStep(configurationSection)
+  )
+  const isFirstWizardStep = wizardStepIndex <= 0
+  const isLastWizardStep = wizardStepIndex >= WIZARD_STEP_IDS.length - 1
+  const goToWizardStep = useCallback(
+    (offset: number) => {
+      const next = WIZARD_STEP_IDS[wizardStepIndex + offset]
+      if (next) setConfigurationSection(next)
+    },
+    [wizardStepIndex]
+  )
+
   // Submit handler
   const onSubmit = useCallback(
     async (data: ChannelFormValues) => {
@@ -3467,6 +3491,8 @@ export function ChannelMutateDrawer({
               dimensions: pricingConfig.dimensions,
               dimension_values: pricingConfig.dimension_values,
             },
+            batch_pricing_config: pricingConfig,
+            pricing_schedule: scheduleDraftRef.current ?? undefined,
             models: data.models,
             model_mapping: data.model_mapping,
             idempotency_key: draftIdempotencyKeyRef.current ?? undefined,
@@ -3477,6 +3503,34 @@ export function ChannelMutateDrawer({
           ) {
             toast.error(response.message || t('Failed to create channel'))
             return
+          }
+          // 创建态没有渠道 id，开关只暂存了意图；渠道建成后拿新 id 写入运营
+          // 选择的值。默认开启，所以运营手工关闭也必须显式落库 false，否则
+          // 缺省分支会把渠道重新视为开启。这是运营显式决定，禁止 AI 自动改写。
+          // 写入失败不能吞掉「渠道已创建」这个既成事实，也不能回滚已成功的
+          // 创建，故用 allSettled 并给可见 warning。
+          {
+            const createdIds = (response.data?.channels ?? [])
+              .map((channel) => channel.channel_id)
+              .filter((id): id is number => typeof id === 'number' && id > 0)
+            if (createdIds.length > 0) {
+              const results = await Promise.allSettled(
+                createdIds.map((id) =>
+                  setUterRouteMirrorMode(id, uterRouteMirrorMode)
+                )
+              )
+              const allApplied = results.every(
+                (result) =>
+                  result.status === 'fulfilled' && result.value.success
+              )
+              if (!allApplied) {
+                toast.warning(
+                  t(
+                    'Uter-Router channel created, but mirror mode setting could not be saved'
+                  )
+                )
+              }
+            }
           }
           await handleSuccess()
         } catch (error) {
@@ -3542,6 +3596,14 @@ export function ChannelMutateDrawer({
             : !light && !dark
           return untouched ? undefined : { logo: light, logo_dark: dark }
         })()
+        const batchPricingConfig =
+          pricingConfigSnapshotRef.current ?? DEFAULT_WIZARD_PRICING_CONFIG
+        const batchPricingValue = Number(batchPricingConfig.value)
+        if (!Number.isFinite(batchPricingValue)) {
+          toast.error(t('Failed to create the Uter-API channel'))
+          setConfigurationSection('pricing_config')
+          return
+        }
         try {
           const response = await createUterAPIChannels({
             type:
@@ -3549,6 +3611,16 @@ export function ChannelMutateDrawer({
               CHANNEL_TYPE_UTER_API,
             slots: built.slots,
             group: (data.group ?? []).join(',') || 'default',
+            pricing_rule: {
+              basis: batchPricingConfig.basis,
+              base_price_kind: batchPricingConfig.base_price_kind,
+              mode: batchPricingConfig.mode,
+              value: batchPricingValue,
+              dimensions: batchPricingConfig.dimensions,
+              dimension_values: batchPricingConfig.dimension_values,
+            },
+            batch_pricing_config: batchPricingConfig,
+            pricing_schedule: scheduleDraftRef.current ?? undefined,
             models: data.models ?? '',
             model_mapping: data.model_mapping ?? '',
             // Same stable key the draft flow uses: a retried submit must reuse
@@ -3580,6 +3652,27 @@ export function ChannelMutateDrawer({
               (channel) => channel.key_warning
             )?.key_warning
             if (keyWarning) toast.warning(keyWarning)
+          }
+          // Claude/GPT 创建态没有渠道 id，镜像开关只暂存了意图；建成后拿新 id
+          // 写入运营选择的值。默认开启，手工关闭也必须显式落库 false。写入失败
+          // 不吞掉「渠道已创建」的事实，用 allSettled 并给可见 warning。
+          if (created > 0 && mirrorBrand !== null) {
+            const createdIds = (response.data?.channels ?? [])
+              .map((channel) => channel.channel_id)
+              .filter((id): id is number => typeof id === 'number' && id > 0)
+            if (createdIds.length > 0) {
+              const results = await Promise.allSettled(
+                createdIds.map((id) => setUterMirrorMode(id, uterRouteMirrorMode))
+              )
+              const allApplied = results.every(
+                (result) => result.status === 'fulfilled' && result.value.success
+              )
+              if (!allApplied) {
+                toast.warning(
+                  t('Uter channel created, but mirror mode setting could not be saved')
+                )
+              }
+            }
           }
           if (created > 0) {
             // No promoted draft: the batch endpoint wrote new rows, so the
@@ -3875,6 +3968,8 @@ export function ChannelMutateDrawer({
       isBailianProvider,
       t,
       initialModels,
+      uterRouteMirrorMode,
+      mirrorBrand,
     ]
   )
 
@@ -4449,133 +4544,6 @@ export function ChannelMutateDrawer({
     </div>
   )
 
-  const upstreamModelDetectionFields = MODEL_FETCHABLE_TYPES.has(
-    currentType
-  ) && (
-    <div
-      role='group'
-      aria-label={t('Upstream Model Detection Settings')}
-      className={channelConfigurationBlockClassName(
-        configuration.blocks.upstreamModelDetection,
-        'flex flex-col gap-4'
-      )}
-    >
-      <CardHeading
-        title={t('Upstream Model Detection Settings')}
-        status={configuration.blocks.upstreamModelDetection}
-        icon={<RefreshCw className='h-4 w-4' />}
-        iconTone='info'
-      />
-      <fieldset
-        disabled={sensitiveLocked}
-        className='space-y-4 disabled:opacity-60'
-      >
-        <div className='divide-border space-y-0 divide-y border-y'>
-          <FormField
-            control={form.control}
-            name='upstream_model_update_check_enabled'
-            render={({ field }) => (
-              <FormItem className='flex items-center justify-between px-4 py-3'>
-                <div className='space-y-0.5'>
-                  <FormLabel>{t('Upstream Model Update Check')}</FormLabel>
-                  <FormDescription>
-                    {t('Periodically check for upstream model changes')}
-                  </FormDescription>
-                  <FormMessage />
-                </div>
-                <FormControl>
-                  <Switch
-                    disabled={sensitiveLocked}
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name='upstream_model_update_auto_sync_enabled'
-            render={({ field }) => (
-              <FormItem className='flex items-center justify-between px-4 py-3'>
-                <div className='space-y-0.5'>
-                  <FormLabel>{t('Auto Sync Upstream Models')}</FormLabel>
-                  <FormDescription>
-                    {t(
-                      'Automatically sync model list when upstream changes are detected'
-                    )}
-                  </FormDescription>
-                </div>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    disabled={
-                      sensitiveLocked || !upstreamModelUpdateCheckEnabled
-                    }
-                    onCheckedChange={field.onChange}
-                  />
-                </FormControl>
-              </FormItem>
-            )}
-          />
-        </div>
-        <FormField
-          control={form.control}
-          name='upstream_model_update_ignored_models'
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('Ignored upstream models')}</FormLabel>
-              <FormControl>
-                <Input
-                  placeholder={t(
-                    'e.g., gpt-4.1-nano,regex:^claude-.*$,regex:^sora-.*$'
-                  )}
-                  {...field}
-                />
-              </FormControl>
-              <FormDescription>
-                {t(
-                  'Comma-separated exact model names. Prefix with regex: to ignore by regular expression.'
-                )}
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <div className='text-muted-foreground space-y-2 border-t pt-3 text-xs'>
-          <div>
-            <span className='text-foreground font-medium'>
-              {t('Last check time')}:
-            </span>{' '}
-            {formatUnixTime(upstreamUpdateMeta.lastCheckTime)}
-          </div>
-          <div>
-            <span className='text-foreground font-medium'>
-              {t('Last detected addable models')}:
-            </span>{' '}
-            {upstreamUpdateMeta.detectedModels.length === 0 ? (
-              t('None')
-            ) : (
-              <>
-                <span className='break-all'>
-                  {upstreamDetectedModelsPreview.join(', ')}
-                </span>
-                {upstreamDetectedModelsOmittedCount > 0 && (
-                  <span className='ml-1'>
-                    {t('({{total}} total, {{omit}} omitted)', {
-                      total: upstreamUpdateMeta.detectedModels.length,
-                      omit: upstreamDetectedModelsOmittedCount,
-                    })}
-                  </span>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      </fieldset>
-    </div>
-  )
-
   const modelMappingFields = (
     <div
       role='group'
@@ -4671,7 +4639,7 @@ export function ChannelMutateDrawer({
               <Alert variant='destructive'>
                 <AlertDescription>
                   {t('Model Mapping must be a JSON object like')}{' '}
-                  <code className='text-mono font-mono'>
+                  <code className='text-mono-base font-mono'>
                     {'{"gpt-4":"Azure-GPT4"}'}
                   </code>
                   {t('. Please fix the JSON before saving.')}
@@ -4917,7 +4885,7 @@ export function ChannelMutateDrawer({
                     size='sm'
                     onClick={() => setParamOverrideEditorOpen(true)}
                   >
-                    <Wand2 className='mr-2 h-4.5 w-4.5' />
+                    <Wand2 className='h-4.5 w-4.5' />
                     {t('Visual edit')}
                   </Button>
                   <Button
@@ -4950,7 +4918,7 @@ export function ChannelMutateDrawer({
                       )
                     }}
                   >
-                    <Code className='mr-2 h-4.5 w-4.5' />
+                    <Code className='h-4.5 w-4.5' />
                     {t('New Format Template')}
                   </Button>
                   <Button
@@ -5545,7 +5513,7 @@ export function ChannelMutateDrawer({
                   onClick={handleFillRelatedModels}
                   disabled={!basicModels.length}
                 >
-                  <FileText className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
+                  <FileText className='h-4.5 w-4.5' aria-hidden='true' />
                   {t('Fill Related Models')}
                 </Button>
                 {MODEL_FETCHABLE_TYPES.has(currentType) && (
@@ -5559,10 +5527,7 @@ export function ChannelMutateDrawer({
                         !canDiscoverModels || discovery.status === 'loading'
                       }
                     >
-                      <Sparkles
-                        className='mr-2 h-4.5 w-4.5'
-                        aria-hidden='true'
-                      />
+                      <Sparkles className='h-4.5 w-4.5' aria-hidden='true' />
                       {t('Fetch from Upstream')}
                     </Button>
                     {!canDiscoverModels && (
@@ -5584,7 +5549,7 @@ export function ChannelMutateDrawer({
                       : undefined
                   }
                 >
-                  <Copy className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
+                  <Copy className='h-4.5 w-4.5' aria-hidden='true' />
                   {t('Copy All')}
                 </Button>
                 {isUterWizardChannel && (
@@ -5599,10 +5564,7 @@ export function ChannelMutateDrawer({
                     }
                     title={selectAllTitle}
                   >
-                    <CheckCheck
-                      className='mr-2 h-4.5 w-4.5'
-                      aria-hidden='true'
-                    />
+                    <CheckCheck className='h-4.5 w-4.5' aria-hidden='true' />
                     {t('Select All')}
                   </Button>
                 )}
@@ -5613,7 +5575,7 @@ export function ChannelMutateDrawer({
                   onClick={handleClearModels}
                   disabled={currentModelsArray.length === 0}
                 >
-                  <Eraser className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
+                  <Eraser className='h-4.5 w-4.5' aria-hidden='true' />
                   {t('Clear All')}
                 </Button>
               </div>
@@ -5667,10 +5629,7 @@ export function ChannelMutateDrawer({
                         )
                       }
                     >
-                      <Settings
-                        className='mr-2 h-4.5 w-4.5'
-                        aria-hidden='true'
-                      />
+                      <Settings className='h-4.5 w-4.5' aria-hidden='true' />
                       {t('Configure Models')}
                     </Button>
                   </div>
@@ -5935,6 +5894,25 @@ export function ChannelMutateDrawer({
               </div>
             )}
           </div>
+
+          {isUterRouteProvider && (
+            <UterRouteMirrorModeToggle
+              channelId={channelId}
+              checked={uterRouteMirrorMode}
+              onCheckedChange={setUterRouteMirrorModeState}
+              disabled={sensitiveLocked}
+            />
+          )}
+
+          {mirrorBrand === 'claude' || mirrorBrand === 'gpt' ? (
+            <UterMirrorModeToggle
+              brand={mirrorBrand}
+              channelId={channelId}
+              checked={uterRouteMirrorMode}
+              onCheckedChange={setUterRouteMirrorModeState}
+              disabled={sensitiveLocked}
+            />
+          ) : null}
 
           <div className='border-border/60 rounded-lg border p-4'>
             <FormField
@@ -6781,7 +6759,7 @@ export function ChannelMutateDrawer({
                         size='sm'
                         onClick={() => setAdvancedCustomEditorOpen(true)}
                       >
-                        <Route className='mr-2 h-4.5 w-4.5' />
+                        <Route className='h-4.5 w-4.5' />
                         {t('Configure routes')}
                       </Button>
                     </div>
@@ -6796,9 +6774,8 @@ export function ChannelMutateDrawer({
 
             <ChannelAuthSection>
               {providerGroup && (
-                // 按钮与说明同一行：纵向堆叠会多占一行高度，把 API Key
-                // 输入框挤出连接步骤首屏。
-                <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+                // 说明置于按钮下方；按 UDS 4px 网格取 8px 上下间距。
+                <div className='flex flex-col items-start gap-2'>
                   <Button
                     type='button'
                     variant='outline'
@@ -6809,7 +6786,7 @@ export function ChannelMutateDrawer({
                     data-testid='credentials-autofill-button'
                     onClick={() => void handleAutoFillCredentials()}
                   >
-                    <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
+                    <Sparkles className='h-4 w-4' aria-hidden='true' />
                     {autoFillingCredentials === true
                       ? t('Fetching...')
                       : t('Auto fill information')}
@@ -7179,9 +7156,9 @@ export function ChannelMutateDrawer({
                               >
                                 {isChannelKeyLoading ||
                                 verification.isActive ? (
-                                  <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                                  <Loader2 className='h-4.5 w-4.5 animate-spin' />
                                 ) : (
-                                  <Eye className='mr-2 h-4.5 w-4.5' />
+                                  <Eye className='h-4.5 w-4.5' />
                                 )}
                                 {t('Reveal key')}
                               </Button>
@@ -7349,7 +7326,7 @@ export function ChannelMutateDrawer({
                                 onClick={handleDeduplicateKeys}
                                 className='w-fit'
                               >
-                                <Trash2 className='mr-2 h-4.5 w-4.5' />
+                                <Trash2 className='h-4.5 w-4.5' />
                                 {t('Remove Duplicates')}
                               </Button>
                             )}
@@ -7384,9 +7361,9 @@ export function ChannelMutateDrawer({
                                 >
                                   {isChannelKeyLoading ||
                                   verification.isActive ? (
-                                    <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                                    <Loader2 className='h-4.5 w-4.5 animate-spin' />
                                   ) : (
-                                    <Eye className='mr-2 h-4.5 w-4.5' />
+                                    <Eye className='h-4.5 w-4.5' />
                                   )}
                                   {t('Reveal key')}
                                 </Button>
@@ -7429,9 +7406,9 @@ export function ChannelMutateDrawer({
                           }
                         >
                           {isCodexCredentialRefreshing ? (
-                            <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                            <Loader2 className='h-4.5 w-4.5 animate-spin' />
                           ) : (
-                            <RefreshCw className='mr-2 h-4.5 w-4.5' />
+                            <RefreshCw className='h-4.5 w-4.5' />
                           )}
                           {isCodexCredentialRefreshing
                             ? t('Refreshing...')
@@ -7761,26 +7738,18 @@ export function ChannelMutateDrawer({
   )
 
   const autoUpdateSection = (
-    <div className='space-y-6' data-channel-form-stack='auto-update'>
+    <div className='space-y-4' data-channel-form-stack='auto-update'>
       <ChannelPricingScheduleSection
         channelId={effectiveChannelId}
         baseUrl={formValues.base_url ?? ''}
         channelType={currentType}
         deferSave
         onScheduleSnapshot={handleScheduleSnapshot}
+        control={form.control}
+        sensitiveLocked={sensitiveLocked}
+        lastCheckTime={upstreamUpdateMeta.lastCheckTime}
+        detectedModels={upstreamUpdateMeta.detectedModels}
       />
-      {upstreamModelDetectionFields}
-      <div className='space-y-2 rounded-lg border p-4'>
-        <p className='font-medium'>{t('Model detection vs. price sync')}</p>
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose "Keep in sync with upstream" in Model sync to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.'
-          )}
-        </p>
-      </div>
-      {/* The cadence controls stay visible during creation so operators can
-          see and prepare the full update settings. The section disables itself
-          until a channel exists to save against. */}
       {!effectiveChannelId ? (
         <p className='text-muted-foreground text-sm'>
           {t(
@@ -8009,17 +7978,18 @@ export function ChannelMutateDrawer({
   } else if (isChannelDetailLoading) {
     formContent = <ChannelEditorLoadingState />
   } else {
-    // Every channel type now renders the same upstream-aligned four-step
-    // wizard. The internal section state machine is unchanged (discovery,
-    // validation jumps and submit still speak models / pricing_* / auto_update);
-    // only the visible tab is mapped onto the four steps.
-    const effectiveSection = toFourStepSection(configurationSection)
+    // Every channel type now renders the same six-step wizard. The internal
+    // section state machine is unchanged (discovery, validation jumps and
+    // submit still speak models / pricing_* / auto_update); only the visible
+    // tab is mapped onto the six steps.
+    const effectiveSection = toWizardStep(configurationSection)
     formContent = (
       <ChannelConfiguration
         variant='upstream'
         section={effectiveSection}
         onSectionChange={setConfigurationSection}
         statuses={configuration.sections}
+        missingFields={configuration.missing}
         expandedAdvancedSections={expandedAdvancedBlocks}
         onExpandedAdvancedSectionChange={onAdvancedBlockChange}
         mode={isEditing ? 'edit' : 'create'}
@@ -8095,12 +8065,11 @@ export function ChannelMutateDrawer({
             {fieldPassthroughFields}
           </>
         }
-        review={reviewSection}
-        other={
+        pricing={
           <>
             {/* Channel-scoped price orchestration lives with the channel:
-                fetch preview, sale-price rules and the refresh schedule all
-                write channel_model_pricing / batch config / schedule by id. */}
+                fetch preview and sale-price rules write
+                channel_model_pricing / batch config by id. */}
             <div
               role='group'
               aria-label={t('Channel pricing')}
@@ -8109,8 +8078,13 @@ export function ChannelMutateDrawer({
               <p className='font-medium'>{t('Channel pricing')}</p>
               {pricingFetchSection}
               {pricingSection}
-              {autoUpdateSection}
             </div>
+          </>
+        }
+        autoUpdate={autoUpdateSection}
+        review={reviewSection}
+        other={
+          <>
             {isUterWizardChannel && brandingEditor}
             <div
               role='group'
@@ -8175,7 +8149,6 @@ export function ChannelMutateDrawer({
                 {tlsInsecureSkipVerifyFields}
               </fieldset>
             </div>
-            {upstreamModelDetectionFields}
             {notesFields}
           </>
         }
@@ -8382,6 +8355,28 @@ export function ChannelMutateDrawer({
           </Form>
 
           <SheetFooter className={sideDrawerFooterClassName()}>
+            {!showProviderPicker ? (
+              <div className='col-span-2 flex items-center gap-2 sm:col-span-1 sm:mr-auto'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  disabled={isFirstWizardStep || isSubmitting}
+                  onClick={() => goToWizardStep(-1)}
+                >
+                  <ArrowLeft className='size-4' aria-hidden='true' />
+                  {t('Previous')}
+                </Button>
+                <Button
+                  type='button'
+                  variant='outline'
+                  disabled={isLastWizardStep || isSubmitting}
+                  onClick={() => goToWizardStep(1)}
+                >
+                  {t('Next')}
+                  <ArrowRight className='size-4' aria-hidden='true' />
+                </Button>
+              </div>
+            ) : null}
             {showProviderPicker && providerTarget ? (
               <Button
                 type='button'
@@ -8409,7 +8404,7 @@ export function ChannelMutateDrawer({
                 }
               >
                 {isSubmitting && (
-                  <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                  <Loader2 className='h-4.5 w-4.5 animate-spin' />
                 )}
                 {isEditing ? t('Update Channel') : t('Create Channel')}
               </Button>

@@ -221,6 +221,10 @@ func main() {
 	// 65 Uter Route 使用自己的专用快照/版本同步任务，不进入共享 Uter 定价引擎；
 	// 指向 Dreamrouter 的 legacy 渠道仍由共享引擎按 host 回退处理。
 	go service.BailianUpstreamSyncTask()
+	// V2 价格镜像调度器：设计 §14.3 要求 60 秒自动探测，此前只有手动 /sync
+	// 临时创建调度器，进程内从未启动，导致 bailian_snapshot 恒空、镜像页恒报
+	// "no published mirror snapshot"。这里启动常驻周期任务，首轮立即执行。
+	go service.BailianV2MirrorSyncTask()
 	go service.UterRouteUpstreamSyncTask()
 	go service.UterAPIUpstreamSyncTask()
 	go service.GenericUpstreamSyncTask()
@@ -395,7 +399,15 @@ func InjectUmamiAnalytics() {
 		if umamiScriptURL == "" {
 			umamiScriptURL = "https://analytics.umami.is/script.js"
 		}
-		analyticsInjectBuilder.WriteString("<script defer src=\"")
+		// Use async, not defer: a defer script in <head> blocks the
+		// DOMContentLoaded event until it is downloaded and executed. The
+		// analytics host can be slow or unreachable (measured ~900ms on this
+		// machine), which held back first paint of every page — including the
+		// pricing/mirror views that wait for DOMContentLoaded before mounting.
+		// Analytics never touches the DOM, so async is safe and keeps the
+		// script completely off the critical path. gtag.js above uses async
+		// for the same reason.
+		analyticsInjectBuilder.WriteString("<script async src=\"")
 		analyticsInjectBuilder.WriteString(umamiScriptURL)
 		analyticsInjectBuilder.WriteString("\" data-website-id=\"")
 		analyticsInjectBuilder.WriteString(umamiSiteID)

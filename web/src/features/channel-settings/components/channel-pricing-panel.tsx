@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, Calculator, RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -26,6 +25,11 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Activity,
+  Calculator,
+  RefreshCw,
+} from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -66,9 +70,9 @@ import {
 } from '../api'
 import { invalidateChannelDerivedQueries } from '../lib/channel-actions'
 import { filterPricingRowsToPublishedModels } from '../lib/model-mapping-validation'
-import { priceBasisI18nKey } from '../lib/router-price-labels'
 import { selectPreviewItemsForSelectedModels } from '../lib/pricing-readiness'
 import { PRICING_MODES } from '../lib/pricing-schedule'
+import { priceBasisI18nKey } from '../lib/router-price-labels'
 import { parseTierRules } from '../lib/tier-rules'
 import {
   isUterRouteBaseUrl,
@@ -587,7 +591,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
     meta: { errorToast: false },
   })
   const reconciliationQuery = useQuery({
-    queryKey: ['channel-setting-channel-upstream-reconciliation', props.channelId],
+    queryKey: [
+      'channel-setting-channel-upstream-reconciliation',
+      props.channelId,
+    ],
     queryFn: () => getChannelUpstreamReconciliation(props.channelId ?? 0),
     enabled: props.channelId != null,
     retry: false,
@@ -724,7 +731,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
       setInvoiceResult(result)
       toast.success(t('Upstream invoice imported'))
       void queryClient.invalidateQueries({
-        queryKey: ['channel-setting-channel-upstream-invoices', props.channelId],
+        queryKey: [
+          'channel-setting-channel-upstream-invoices',
+          props.channelId,
+        ],
       })
     },
     onError: (error) =>
@@ -746,7 +756,10 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
         config
       )
       void queryClient.invalidateQueries({
-        queryKey: ['channel-setting-channel-batch-pricing-config', props.channelId],
+        queryKey: [
+          'channel-setting-channel-batch-pricing-config',
+          props.channelId,
+        ],
       })
     },
     onError: (error, config) => {
@@ -1154,7 +1167,9 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
                 },
                 {
                   value: 'uter_official',
-                  label: t(priceBasisI18nKey('uter_official', props.channelType)),
+                  label: t(
+                    priceBasisI18nKey('uter_official', props.channelType)
+                  ),
                 },
                 {
                   value: 'channel',

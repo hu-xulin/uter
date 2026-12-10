@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { Copy, Loader2, RefreshCcw } from '@/components/ui/hugeicon-adapter'
 /*
 Copyright (C) 2023-2026 Uter.ai
 
@@ -47,6 +46,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { Copy, Loader2, RefreshCcw } from '@/components/ui/hugeicon-adapter'
 import { Separator } from '@/components/ui/separator'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -168,11 +168,11 @@ export function ViewDetailsDialog({
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='text-muted-foreground text-sm'>
             {t('Deployment ID')}:{' '}
-            <span className='text-mono font-mono'>{deploymentId}</span>
+            <span className='text-mono-base font-mono'>{deploymentId}</span>
           </div>
           <div className='grid grid-cols-2 gap-2 sm:flex sm:items-center'>
             <Button variant='outline' size='sm' onClick={handleCopyId}>
-              <Copy className='mr-2 h-4.5 w-4.5' />
+              <Copy className='h-4.5 w-4.5' />
               {t('Copy')}
             </Button>
             <Button
@@ -182,9 +182,9 @@ export function ViewDetailsDialog({
               disabled={isFetchingDetails || isFetchingContainers}
             >
               {isFetchingDetails || isFetchingContainers ? (
-                <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                <Loader2 className='h-4.5 w-4.5 animate-spin' />
               ) : (
-                <RefreshCcw className='mr-2 h-4.5 w-4.5' />
+                <RefreshCcw className='h-4.5 w-4.5' />
               )}
               {t('Refresh')}
             </Button>
@@ -289,7 +289,7 @@ export function ViewDetailsDialog({
                         className='flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2'
                       >
                         <div className='min-w-0'>
-                          <div className='text-mono truncate font-mono'>
+                          <div className='text-mono-base truncate font-mono'>
                             {id}
                           </div>
                           <div className='text-muted-foreground text-xs'>
@@ -317,7 +317,7 @@ export function ViewDetailsDialog({
                 {t('Raw JSON')}
               </CollapsibleTrigger>
               <CollapsibleContent>
-                <pre className='bg-muted text-foreground text-mono mt-3 max-h-[360px] overflow-auto rounded-md p-3'>
+                <pre className='bg-muted text-foreground text-mono-base mt-3 max-h-[360px] overflow-auto rounded-md p-3'>
                   {payloadJson || '-'}
                 </pre>
               </CollapsibleContent>

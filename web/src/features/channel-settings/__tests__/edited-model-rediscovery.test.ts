@@ -36,8 +36,8 @@ describe('editing rediscovers upstream models on first model-step visit', () => 
     if (!match) throw new Error('edited discovery effect not found')
     const effect = match[0]
     expect(effect).toContain('if (!isEditing')
-    // The four-step wizard maps the old `models` section to `connection`.
-    expect(effect).toContain("toFourStepSection(configurationSection) !== 'connection'")
+    // The six-step wizard maps the old `models` section to `connection`.
+    expect(effect).toContain("toWizardStep(configurationSection) !== 'connection'")
     expect(effect).toContain("discovery.status !== 'idle'")
   })
 

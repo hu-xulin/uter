@@ -17,18 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { Row } from '@tanstack/react-table'
-import {
-  Pencil,
-  Trash2,
-  Power,
-  PowerOff,
-  ArrowUp,
-  ArrowDown,
-  KeyRound,
-  ShieldAlert,
-  Link2,
-  CreditCard,
-} from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -41,6 +29,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
+import {
+  Pencil,
+  Trash2,
+  Power,
+  PowerOff,
+  ArrowUp,
+  ArrowDown,
+  KeyRound,
+  ShieldAlert,
+  Link2,
+  CreditCard,
+} from '@/components/ui/hugeicon-adapter'
 import {
   Tooltip,
   TooltipContent,

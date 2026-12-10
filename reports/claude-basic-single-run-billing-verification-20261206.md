@@ -34,7 +34,7 @@
 | 来源 | 用途 |
 |---|---|
 | Uter API：`POST /api/user/login`、`GET /api/upstream-monitor/55`、`POST /api/upstream-monitor/55/run`、`GET /api/pricing` | 登录、读取任务、单次运行、读取官方价参考 |
-| 只读 SQLite：`/Users/lincolnhu/uter/one-api.db` | 读取监测报告明细、渠道价格规则、配置元数据 |
+| 只读 SQLite：`/Users/lincolnhu/uter/uter.db` | 读取监测报告明细、渠道价格规则、配置元数据 |
 | xxapi.ai 后台浏览器页面 | 核对使用日志是否产生本次账单行 |
 | 运行日志 `/Users/lincolnhu/uter/logs/oneapi-20261206052837.log` | 辅助确认运行进程时间线；未作为计费真值 |
 

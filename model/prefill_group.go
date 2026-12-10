@@ -127,3 +127,96 @@ func GetAllPrefillGroups(groupType string) ([]*PrefillGroup, error) {
 	}
 	return groups, nil
 }
+
+// ModelPrefillGroup is the Models / Model Settings counterpart of
+// PrefillGroup. The two pages keep separate tables so a group created on one
+// page never appears in the other's dropdown; only the shape is shared.
+type ModelPrefillGroup struct {
+	Id          int            `json:"id"`
+	Name        string         `json:"name" gorm:"size:64;not null;uniqueIndex:uk_model_prefill_name,where:deleted_at IS NULL"`
+	Type        string         `json:"type" gorm:"size:32;index;not null"`
+	Items       JSONValue      `json:"items" gorm:"type:json"`
+	Description string         `json:"description,omitempty" gorm:"type:varchar(255)"`
+	CreatedTime int64          `json:"created_time" gorm:"bigint"`
+	UpdatedTime int64          `json:"updated_time" gorm:"bigint"`
+	DeletedAt   gorm.DeletedAt `json:"-" gorm:"index"`
+}
+
+// TableName pins the dedicated table name so GORM never reuses the shared
+// prefill_groups table.
+func (g *ModelPrefillGroup) TableName() string { return "model_prefill_groups" }
+
+func (g *ModelPrefillGroup) Insert() error {
+	now := common.GetTimestamp()
+	g.CreatedTime = now
+	g.UpdatedTime = now
+	return DB.Create(g).Error
+}
+
+func IsModelPrefillGroupNameDuplicated(id int, name string) (bool, error) {
+	if name == "" {
+		return false, nil
+	}
+	var cnt int64
+	err := DB.Model(&ModelPrefillGroup{}).Where("name = ? AND id <> ?", name, id).Count(&cnt).Error
+	return cnt > 0, err
+}
+
+func (g *ModelPrefillGroup) Update() error {
+	g.UpdatedTime = common.GetTimestamp()
+	return DB.Save(g).Error
+}
+
+func DeleteModelPrefillGroupByID(id int) error {
+	return DB.Delete(&ModelPrefillGroup{}, id).Error
+}
+
+func GetAllModelPrefillGroups(groupType string) ([]*ModelPrefillGroup, error) {
+	var groups []*ModelPrefillGroup
+	query := DB.Model(&ModelPrefillGroup{})
+	if groupType != "" {
+		query = query.Where("type = ?", groupType)
+	}
+	if err := query.Order("updated_time DESC").Find(&groups).Error; err != nil {
+		return nil, err
+	}
+	return groups, nil
+}
+
+// MigrateModelPrefillGroups copies the model-typed rows the shared table used
+// to hold into the dedicated table. It is idempotent: a name that already
+// exists in the new table is left untouched, and the legacy rows are kept so a
+// rollback loses nothing.
+func MigrateModelPrefillGroups() error {
+	if DB == nil {
+		return nil
+	}
+	if !DB.Migrator().HasTable(&ModelPrefillGroup{}) {
+		return nil
+	}
+	var legacy []*PrefillGroup
+	if err := DB.Where("type = ?", "model").Find(&legacy).Error; err != nil {
+		return err
+	}
+	for _, g := range legacy {
+		var count int64
+		if err := DB.Model(&ModelPrefillGroup{}).Where("name = ?", g.Name).Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			continue
+		}
+		row := &ModelPrefillGroup{
+			Name:        g.Name,
+			Type:        g.Type,
+			Items:       g.Items,
+			Description: g.Description,
+			CreatedTime: g.CreatedTime,
+			UpdatedTime: g.UpdatedTime,
+		}
+		if err := DB.Create(row).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}

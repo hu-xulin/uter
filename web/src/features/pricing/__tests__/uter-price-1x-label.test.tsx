@@ -51,10 +51,10 @@ function renderDetails(model: PricingModel) {
 
 /**
  * 详情弹窗「按分组定价」区的 1x 基准价来自本站 model_ratio（优特价），
- * 不是厂商官网价。文案必须叫 Uter price (1x)，避免与卡片上的 Official 混淆。
+ * 不是厂商官网价。文案必须叫 Uter sale price (1x)，避免与卡片上的 Uter original price 混淆。
  */
 describe('详情弹窗 1x 基准价文案', () => {
-  it('token 模型：1x 基准价标注为 Uter price (1x)，不出现 Official price (1x)', () => {
+  it('token 模型：1x 基准价标注为 Uter sale price (1x)，不出现 Official price (1x)', () => {
     renderDetails({
       id: 1,
       model_name: 'claude-opus-5-5',
@@ -64,11 +64,11 @@ describe('详情弹窗 1x 基准价文案', () => {
       enable_groups: ['default'],
       group_ratio: { default: 1 },
     })
-    expect(screen.getAllByText(/Uter price \(1x\)/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Uter sale price \(1x\)/i).length).toBeGreaterThan(0)
     expect(screen.queryByText(/Official price \(1x\)/i)).not.toBeInTheDocument()
   })
 
-  it('按次计费模型：1x 基准价同样标注为 Uter price (1x)', () => {
+  it('按次计费模型：1x 基准价同样标注为 Uter sale price (1x)', () => {
     renderDetails({
       id: 2,
       model_name: 'image-model',
@@ -79,11 +79,11 @@ describe('详情弹窗 1x 基准价文案', () => {
       group_ratio: { default: 1 },
       model_price: 2,
     })
-    expect(screen.getAllByText(/Uter price \(1x\)/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Uter sale price \(1x\)/i).length).toBeGreaterThan(0)
     expect(screen.queryByText(/Official price \(1x\)/i)).not.toBeInTheDocument()
   })
 
-  it('动态定价模型：1x 摘要同样标注为 Uter price (1x)', () => {
+  it('动态定价模型：1x 摘要同样标注为 Uter sale price (1x)', () => {
     renderDetails({
       id: 3,
       model_name: 'dynamic-model',
@@ -95,7 +95,7 @@ describe('详情弹窗 1x 基准价文案', () => {
       billing_mode: 'tiered_expr',
       billing_expr: 'tier("standard", p * 2 + c * 8)',
     })
-    expect(screen.getAllByText(/Uter price \(1x\)/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Uter sale price \(1x\)/i).length).toBeGreaterThan(0)
     expect(screen.queryByText(/Official price \(1x\)/i)).not.toBeInTheDocument()
   })
 })

@@ -131,12 +131,12 @@ export function createRunDir(runId, { cwd = process.cwd(), policy } = {}) {
 }
 
 /**
- * 生产库保护：任何测试 SQLITE_PATH 解析后等于主仓库 one-api.db 即拒绝。
+ * 生产库保护：任何测试 SQLITE_PATH 解析后等于主仓库 uter.db 即拒绝。
  * fail-closed，绝不"警告后继续"。
  */
 export function assertDisposableDb(sqlitePath, cwd = process.cwd()) {
   const root = mainRepoRoot(cwd);
-  const live = path.join(root, 'one-api.db');
+  const live = path.join(root, 'uter.db');
   const resolved = path.resolve(sqlitePath);
   if (resolved === path.resolve(live)) {
     throw new Error(`refusing to run tests against the operator database: ${resolved}`);

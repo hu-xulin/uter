@@ -158,8 +158,8 @@ grep -l 'new Set(["CHANNEL_CATALOG","CHANNEL_DISCOUNT"])' web/dist/static/js/ind
 ### 7.5 安全与证据
 
 - 备份：
-  - 17 行修正前：`one-api.db.pre-1247-auto-chain-20261125-082231`（52 MB，一致性 `.backup`）。
-  - 全量修正前：`one-api.db.pre-1247-all-auto-chain-20261125-082610`（52 MB，一致性 `.backup`）。
+  - 17 行修正前：`uter.db.pre-1247-auto-chain-20261125-082231`（52 MB，一致性 `.backup`）。
+  - 全量修正前：`uter.db.pre-1247-all-auto-chain-20261125-082610`（52 MB，一致性 `.backup`）。
 - 约束：
   - 只接受 `pricing_status=needs_review` 且无内部价的 17 行进入首轮修正。
   - 全量应用前逐行检查：非 AUTO 人工价不被覆盖；`PurchasePricing` 不在 upsert 更新字段内。

@@ -267,10 +267,10 @@ it('updates count unit labels across cards, table cells and breakdowns with loca
   // the unit is stated once in the badge, so the card is asserted through that
   // badge suffix instead of a duplicated dimension label.
   for (const [language, unit, badgeSuffix] of [
-    ['en', 'image', '（/ image）'],
+    ['en', 'image', '(/ image)'],
     ['zhTW', '張', '（/ 1张 图片）'],
     ['zhCN', '张', '（/ 1张 图片）'],
-    ['fr', 'image', '（/ image）'],
+    ['fr', 'image', '(/ image)'],
   ]) {
     await act(() => i18next.changeLanguage(language))
     expect(screen.getByTestId('card')).toHaveTextContent(badgeSuffix)
@@ -388,8 +388,8 @@ it('states the unit once on single-dimension cards and keeps headers only for mu
     },
   }
   const single = render(<ModelCard model={imageModel} onClick={() => {}} />)
-  // 单维度：徽标已写「（/ image）」，不再重复「Image generation unit price」。
-  expect(single.container.textContent ?? '').toContain('（/ image）')
+  // 单维度：徽标已写「(/ image)」，不再重复「Image generation unit price」。
+  expect(single.container.textContent ?? '').toContain('(/ image)')
   expect(
     screen.queryByText('Image generation unit price')
   ).not.toBeInTheDocument()

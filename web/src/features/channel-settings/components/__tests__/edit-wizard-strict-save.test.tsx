@@ -86,15 +86,17 @@ async function enterEditingWizard(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByDisplayValue('Existing channel')
 }
 
-test('编辑态四步向导逐步骤操作不建草稿、不调用只读价格预览、不删渠道', async () => {
+test('编辑态六步向导逐步骤操作不建草稿、不调用只读价格预览、不删渠道', async () => {
   const user = userEvent.setup()
   await enterEditingWizard(user)
 
   for (const tab of [
     'Connection & Models',
+    'Prices & Pricing',
+    'Detection & Updates',
     'Routing & Mapping',
     'Request & Response',
-    'Other Settings',
+    'Other & Confirm',
   ]) {
     await user.click(screen.getByRole('tab', { name: new RegExp(tab) }))
   }
@@ -104,15 +106,15 @@ test('编辑态四步向导逐步骤操作不建草稿、不调用只读价格�
   expect(mocks.putSpy).not.toHaveBeenCalled()
 })
 
-test('编辑态向导在 Other Settings 渲染价格控件而非跳转提示', async () => {
+test('编辑态向导在价格与定价步骤渲染价格控件而非跳转提示', async () => {
   const user = userEvent.setup()
   await enterEditingWizard(user)
 
-  expect(screen.getAllByRole('tab')).toHaveLength(4)
+  expect(screen.getAllByRole('tab')).toHaveLength(6)
   expect(screen.queryByRole('tab', { name: /Configure prices/ })).toBeNull()
   expect(screen.queryByRole('tab', { name: /Automatic updates/ })).toBeNull()
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Prices & Pricing/ }))
   expect(await screen.findByText('Batch pricing')).toBeVisible()
   expect(
     screen.queryByText(
@@ -140,7 +142,7 @@ test('编辑态打开价格面板后保存会把规则随渠道一起落库', as
   const user = userEvent.setup()
   await enterEditingWizard(user)
 
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Prices & Pricing/ }))
   await screen.findByText('Batch pricing')
 
   await user.click(screen.getByRole('button', { name: 'Update Channel' }))

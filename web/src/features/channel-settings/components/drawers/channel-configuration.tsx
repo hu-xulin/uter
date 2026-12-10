@@ -16,15 +16,33 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import { type ReactNode, useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { Badge } from '@/components/ui/badge'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
 import {
   Check,
   CircleAlert,
   CircleDashed,
 } from '@/components/ui/hugeicon-adapter'
-import { type ReactNode, useEffect, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-
-import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Tooltip,
@@ -33,28 +51,28 @@ import {
 } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
-import type {
-  ChannelConfigurationSection,
-  ChannelConfigurationStatus,
+import {
+  isWizardStep,
+  type ChannelConfigurationSection,
+  type ChannelConfigurationStatus,
+  type WizardStepId,
 } from '../../lib/channel-configuration'
 
 type ChannelConfigurationProps = {
-  /**
-   * Every channel renders the same upstream new-api four-step configuration.
-   * Channel-scoped price controls are composed into the `other` step by the
-   * drawer, so this component keeps the four-tab contract only.
-   */
+  /** Every channel renders the same six-step configuration wizard. */
   variant?: 'uter' | 'upstream'
   section: ChannelConfigurationSection
   onSectionChange: (section: ChannelConfigurationSection) => void
   statuses: Record<ChannelConfigurationSection, ChannelConfigurationStatus>
+  /** i18n source keys for required fields still missing, per wizard step. */
+  missingFields?: Partial<Record<WizardStepId, string[]>>
   /** Item counts shown on a tab; a count replaces the plain configured mark. */
   badges?: Partial<
     Record<ChannelConfigurationSection, { count: number; label: string }>
   >
   /**
    * Retained for call-site compatibility. Routing & Mapping and Request &
-   * Response are first-class tabs in the four-step wizard, so no collapse
+   * Response are first-class tabs in the six-step wizard, so no collapse
    * coordination is required here.
    */
   expandedAdvancedSections?: Partial<Record<'routing' | 'request', boolean>>
@@ -65,11 +83,9 @@ type ChannelConfigurationProps = {
   mode?: 'create' | 'edit'
   connection: ReactNode
   models: ReactNode
-  /** Legacy slot kept for the four-step contract test; the drawer composes pricing into `other`. */
+  /** Price fetch preview and channel-scoped sale-price rules. */
   pricing?: ReactNode
-  /** Legacy slot kept for the four-step contract test; price fetch is composed into `other`. */
-  pricingFetch?: ReactNode
-  /** Legacy slot kept for the four-step contract test; the schedule is composed into `other`. */
+  /** Upstream model detection and the pricing refresh schedule. */
   autoUpdate?: ReactNode
   quickOptions: ReactNode
   routing: ReactNode
@@ -87,6 +103,8 @@ type ConfigurationStep = {
 export function ChannelConfigurationStatusIndicator(props: {
   status: ChannelConfigurationStatus
   required?: boolean
+  /** i18n source keys for fields still missing in this step. */
+  missing?: string[]
 }) {
   const { t } = useTranslation()
   if (props.status === 'idle' && !props.required) return null
@@ -108,35 +126,43 @@ export function ChannelConfigurationStatusIndicator(props: {
     StatusIcon = Check
     iconColor = 'text-success'
   }
+  // Tell the operator exactly which required fields are still empty instead of
+  // a bare "Incomplete" that gives no hint where to click.
+  const missing = props.missing ?? []
+  const detail =
+    missing.length > 0
+      ? t('Missing: {{fields}}', {
+          fields: missing.map((field) => t(field)).join(', '),
+        })
+      : null
+  const tooltip = detail ? `${label} · ${detail}` : label
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <span
             role='img'
-            aria-label={label}
+            aria-label={tooltip}
             className={cn('inline-flex shrink-0 items-center', iconColor)}
           />
         }
       >
         <StatusIcon className='size-4' aria-hidden='true' />
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>{tooltip}</TooltipContent>
     </Tooltip>
   )
 }
 
 /**
- * Upstream new-api four-step configuration, now shared by every channel type.
- * The four tabs mirror upstream exactly (`Connection & Models`,
- * `Routing & Mapping`, `Request & Response`, `Other Settings`) so code and
- * styling stay aligned. Section ids reuse the Uter union's existing members,
- * so form state, validation and submit logic need no data-model change.
+ * Six-step channel configuration wizard shared by every channel type:
+ * `Connection & Models`, `Prices & Pricing`, `Detection & Updates`,
+ * `Routing & Mapping`, `Request & Response`, `Other & Confirm`.
  *
- * Each Uter-owned channel keeps its own content inside these four steps:
- * its dedicated model-sync panel lives in `Connection & Models`, while its
- * branding/identity fields and channel-scoped price orchestration live in
- * `Other Settings`.
+ * Section ids reuse the Uter union's existing members, so form state,
+ * validation and submit logic need no data-model change. Each Uter-owned
+ * channel keeps its dedicated model-sync panel in `Connection & Models` and
+ * its branding/identity fields in `Other & Confirm`.
  */
 export function ChannelConfiguration(props: ChannelConfigurationProps) {
   const { t } = useTranslation()
@@ -153,9 +179,11 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
   }, [props.section])
   const sections: ConfigurationStep[] = [
     { id: 'connection', label: t('Connection & Models') },
+    { id: 'pricing', label: t('Prices & Pricing') },
+    { id: 'auto_update', label: t('Detection & Updates') },
     { id: 'routing', label: t('Routing & Mapping') },
     { id: 'request', label: t('Request & Response') },
-    { id: 'other', label: t('Other Settings') },
+    { id: 'other', label: t('Other & Confirm') },
   ]
 
   return (
@@ -196,6 +224,11 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
                   <ChannelConfigurationStatusIndicator
                     status={status}
                     required={section.id === 'connection'}
+                    missing={
+                      isWizardStep(section.id)
+                        ? props.missingFields?.[section.id]
+                        : undefined
+                    }
                   />
                 )}
               </TabsTrigger>
@@ -215,6 +248,22 @@ export function ChannelConfiguration(props: ChannelConfigurationProps) {
             {props.quickOptions}
           </div>
         </div>
+      </TabsContent>
+      <TabsContent
+        value='pricing'
+        keepMounted
+        className='-m-1 min-h-0 space-y-6 overflow-y-auto overscroll-contain p-1'
+      >
+        {(props.section === 'pricing' || visited.has('pricing')) &&
+          props.pricing}
+      </TabsContent>
+      <TabsContent
+        value='auto_update'
+        keepMounted
+        className='-m-1 min-h-0 space-y-6 overflow-y-auto overscroll-contain p-1'
+      >
+        {(props.section === 'auto_update' || visited.has('auto_update')) &&
+          props.autoUpdate}
       </TabsContent>
       <TabsContent
         value='routing'

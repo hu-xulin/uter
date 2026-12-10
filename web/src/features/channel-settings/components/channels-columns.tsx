@@ -19,14 +19,6 @@ For commercial licensing, please contact support@uter.ai
 /* eslint-disable react-refresh/only-export-components */
 import { useQueryClient } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
-import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronRight,
-  ListOrdered,
-  Shuffle,
-  SlidersHorizontal,
-} from '@/components/ui/hugeicon-adapter'
 import { useState, useMemo, useContext, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -40,6 +32,14 @@ import { TableId } from '@/components/table-id'
 import { TruncatedText } from '@/components/truncated-text'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronRight,
+  ListOrdered,
+  Shuffle,
+  SlidersHorizontal,
+} from '@/components/ui/hugeicon-adapter'
 import {
   Tooltip,
   TooltipContent,
@@ -80,6 +80,7 @@ import {
   parseModelsList,
   parseGroupsList,
   parseChannelSettings,
+  formatChannelSettingId,
   channelsQueryKeys,
   handleUpdateChannelField,
   handleUpdateTagField,
@@ -684,7 +685,13 @@ export function useChannelsColumns(
         meta: { mobileHidden: true },
         cell: ({ row }) => {
           const id = row.getValue('id') as number
-          return <TableId value={sensitiveVisible ? id : SENSITIVE_MASK} />
+          return (
+            <TableId
+              value={
+                sensitiveVisible ? formatChannelSettingId(id) : SENSITIVE_MASK
+              }
+            />
+          )
         },
         size: 80,
       },

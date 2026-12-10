@@ -21,7 +21,10 @@ import (
 // 同步结果按渠道记录。
 func TestSyncGenericChannelPricingHandler(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
-	require.NoError(t, db.AutoMigrate(&model.ChannelModelPricing{}, &model.ChannelPricingHistory{}))
+	require.NoError(t, db.AutoMigrate(
+		&model.Channel{}, &model.ChannelSetting{},
+		&model.ChannelModelPricing{}, &model.ChannelPricingHistory{},
+	))
 
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.Header().Set("Content-Type", "application/json")
@@ -74,6 +77,7 @@ func TestSyncGenericChannelPricingHandler(t *testing.T) {
 func TestRunChannelPricingUpdateNowHandler(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
 	require.NoError(t, db.AutoMigrate(
+		&model.Channel{}, &model.ChannelSetting{},
 		&model.ChannelModelPricing{}, &model.ChannelPricingHistory{},
 		&model.ChannelPricingReview{}, &model.Option{},
 	))

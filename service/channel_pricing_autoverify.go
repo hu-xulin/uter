@@ -315,7 +315,7 @@ func autoVerifyChannelCatalogWithContext(ctx context.Context, channelID int) Cha
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	channel, err := model.GetChannelById(channelID, true)
+	channel, err := model.GetChannelByIDForPricing(channelID, true)
 	if err != nil || channel == nil {
 		return result
 	}

@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "description": "Reviewed false-positive fingerprints from clean HEAD checkout. SHA256 digests only, never secret text. Entries expire and must be re-reviewed.",
-  "generated_at": "2026-12-03T00:00:00Z",
+  "generated_at": "2026-12-10T16:59:46Z",
   "head": "c2bd0818ebdbf6eed31c213b093f33b7ca702dd5",
   "entries": [
     {
@@ -7085,6 +7085,51 @@
       "rule_id": "GITLEAKS:generic-api-key",
       "reason": "Reviewed historical false positive: Gitleaks reclassified the synthetic scanner fixture from commit 6bdb46747 as generic-api-key. No production credential; current test constructs the value at runtime.",
       "reviewer": "git-history-audit-2026-12-06",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "d47a9662eccf12797bfb4c2a",
+      "file": "controller/channel_setting_regression_test.go",
+      "line": 60,
+      "rule_id": "UTER-OPENAI-KEY",
+      "reason": "Reviewed false positive: synthetic test fixture in Go _test.go (sk-uterroute-*-key literals used to assert plaintext keys are never returned to API callers), not a live credential. Same category as existing synthetic-test-credential entries.",
+      "reviewer": "mirror-feature-commit-review-2026-12-11",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "c13cb7848f4366c4f68f512b",
+      "file": "controller/channel_setting_regression_test.go",
+      "line": 95,
+      "rule_id": "UTER-OPENAI-KEY",
+      "reason": "Reviewed false positive: synthetic test fixture in Go _test.go (sk-uterroute-*-key literals used to assert plaintext keys are never returned to API callers), not a live credential. Same category as existing synthetic-test-credential entries.",
+      "reviewer": "mirror-feature-commit-review-2026-12-11",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "bab6ab23d50b9626d113009d",
+      "file": "controller/channel_setting_regression_test.go",
+      "line": 96,
+      "rule_id": "UTER-OPENAI-KEY",
+      "reason": "Reviewed false positive: synthetic test fixture in Go _test.go (sk-uterroute-*-key literals used to assert plaintext keys are never returned to API callers), not a live credential. Same category as existing synthetic-test-credential entries.",
+      "reviewer": "mirror-feature-commit-review-2026-12-11",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "5f1cc3b9551636d0e7851974",
+      "file": "controller/channel_setting_regression_test.go",
+      "line": 137,
+      "rule_id": "UTER-OPENAI-KEY",
+      "reason": "Reviewed false positive: synthetic test fixture in Go _test.go (sk-uterroute-*-key literals used to assert plaintext keys are never returned to API callers), not a live credential. Same category as existing synthetic-test-credential entries.",
+      "reviewer": "mirror-feature-commit-review-2026-12-11",
+      "expires": "2027-06-30"
+    },
+    {
+      "fingerprint": "8e487983c359fbad836a1c83",
+      "file": "controller/channel_setting_regression_test.go",
+      "line": 313,
+      "rule_id": "UTER-OPENAI-KEY",
+      "reason": "Reviewed false positive: synthetic test fixture in Go _test.go (sk-uterroute-*-key literals used to assert plaintext keys are never returned to API callers), not a live credential. Same category as existing synthetic-test-credential entries.",
+      "reviewer": "mirror-feature-commit-review-2026-12-11",
       "expires": "2027-06-30"
     }
   ]

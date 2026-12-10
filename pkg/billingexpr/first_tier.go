@@ -48,6 +48,10 @@ var (
 	firstTierCallPattern = regexp.MustCompile(`tier\(\s*"([^"]+)"\s*,\s*((?:[^()]|\([^()]*\))*)\)`)
 	firstTierUnitPattern = regexp.MustCompile(`(?:u\(\s*["']([^"']+)["']\s*\)|\bduration\b|\b([a-z_]+))\s*\*\s*([0-9]+(?:\.[0-9]+)?)`)
 	firstTierCondPattern = regexp.MustCompile(`==\s*"([^"]+)"`)
+	// allTiersDurationPattern 覆盖视频档位常见的 "duration * X" 与
+	// "(duration > 0 ? duration : 5) * X" 两种写法。后者若交给通用 unit
+	// 正则会把内层 `duration > 0` / `duration : 5` 误判为零系数。
+	allTiersDurationPattern = regexp.MustCompile(`(?:\(([^()]*\bduration\b[^()]*)\)|\bduration\b)\s*\*\s*([0-9]+(?:\.[0-9]+)?)`)
 )
 
 // ParseFirstTier 提取表达式中第一个 tier 调用的标签、分支体与唯一单价。
@@ -112,4 +116,78 @@ func FirstTierConditions(expression string) []string {
 		}
 	}
 	return values
+}
+
+// TierPrice 是表达式中一个 tier(...) 调用的结构化单价。
+// 它是 ParseAllTiers 的输出，沿用 ParseFirstTier 的同一套正则与判定，
+// 保证多档比价与首档比价不会出现两套解析口径。
+type TierPrice struct {
+	Label      string
+	UnitAmount float64
+	UnitVar    string
+	OK         bool
+}
+
+// ParseAllTiers 按出现顺序提取表达式中每一个 tier(...) 调用的单价。
+// 供"优特原价多档"这类需要逐档真值的展示路径使用：每档金额都来自表达式
+// 原文，不做跨档推导。多计价单位的档位 UnitAmount 置 0（不可独立比价）。
+// 少于两档时返回已解析的档位，调用方自行决定是否回退单档路径。
+func ParseAllTiers(expression string) []TierPrice {
+	expression = strings.TrimSpace(expression)
+	if expression == "" {
+		return nil
+	}
+	matches := firstTierCallPattern.FindAllStringSubmatch(expression, -1)
+	if len(matches) == 0 {
+		return nil
+	}
+	out := make([]TierPrice, 0, len(matches))
+	for _, match := range matches {
+		if len(match) < 3 {
+			continue
+		}
+		label, body := match[1], match[2]
+		amount := 0.0
+		unitVar := ""
+		conflict := false
+		// Video/resolution tiers are priced per duration, often with a clamped
+		// `(duration > 0 ? duration : 5) * X` body. Try the dedicated duration
+		// pattern first; if it prices the whole tier, use it and skip the
+		// generic pattern so inner `duration > 0` tokens cannot zero it out.
+		if d := allTiersDurationPattern.FindStringSubmatch(body); len(d) >= 3 {
+			if value, err := strconv.ParseFloat(d[2], 64); err == nil && value > 0 {
+				amount = value
+				unitVar = "duration"
+			}
+		}
+		if amount == 0 {
+			for _, unit := range firstTierUnitPattern.FindAllStringSubmatch(body, -1) {
+				if len(unit) < 4 {
+					continue
+				}
+				value, err := strconv.ParseFloat(unit[3], 64)
+				if err != nil || value <= 0 {
+					continue
+				}
+				if amount > 0 {
+					conflict = true
+					break
+				}
+				amount = value
+				switch {
+				case unit[1] != "":
+					unitVar = unit[1]
+				case unit[2] != "":
+					unitVar = unit[2]
+				default:
+					unitVar = "duration"
+				}
+			}
+		}
+		if conflict {
+			amount = 0
+		}
+		out = append(out, TierPrice{Label: label, UnitAmount: amount, UnitVar: unitVar, OK: amount > 0})
+	}
+	return out
 }

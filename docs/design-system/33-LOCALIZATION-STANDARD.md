@@ -10,7 +10,7 @@
 
 ## 1. Overview
 
-简体中文 / 英语、日期 / 时间 / 数字 / 货币、长文本、多语言换行、中英混排、代码内容；不得因中文回退破坏英文等宽。
+七语言 UI 文案、新增组件/说明文字首次实现即多语言、日期 / 时间 / 数字 / 货币、长文本、多语言换行、中英混排、代码内容；不得因中文回退破坏英文等宽。
 
 本模块属于 UDS 8.0.0 五层架构 `Primitive → Semantic → Component → UI Component → Product Page`。UDS 8.0.0 是本仓库唯一现行设计系统与唯一执行依据；颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威；旧版本及其兼容层、决策记录与证据文件已彻底移除且不得重建；全部按 UDS 8.0.0 执行，不存在并行设计系统或第二套 Token。视觉基线见 `VISUAL-BASELINE.json`。
 
@@ -24,7 +24,7 @@
 
 ## 2. Rules
 
-1. 支持 locale：zh-CN / en；文案源为英文 key，使用 useTranslation() + t()；新增文案同步全部 locale 文件
+1. 所有新增组件、页面区块、表单、状态与 UI 可见 / 可访问文字（标题、说明、帮助、占位符、按钮、标签、提示、Toast、空 / 加载 / 错误 / 禁用 / 不可用状态、表头、枚举 / 状态文案、aria-label / title 等）必须在首次实现时完成多语言登记；前端同步 en / zh / zh-TW / fr / ru / ja / vi 七语言，后端用户可见消息走 i18n en + zh；文案源为英文 key，React 组件使用 useTranslation() + t()，非 React 使用 i18next t()；禁止硬编码单语文案，禁止「先上线后补翻译」；`.md` 文档仅中文单语，不属于 UI 文案范围
 2. 日期：zh-CN `YYYY年M月D日` / en `MMM D, YYYY`；时间统一 24 小时制；日志时间戳 `YYYY-MM-DD HH:mm:ss` 不翻译
 3. 数字：zh-CN 与 en 均用千分位 `1,284,930`；小数点为 `.`；金额 `¥ 12,345.67`
 4. 货币：统一 ¥；汇率换算不在设计层处理；金额格式遵循 27 号规范
@@ -69,11 +69,14 @@ Showcase 中 `#mod-33` 分区提供本模块的真实渲染：色块、字号、
 
 ## 7. Do
 
-- 新增文案同步全部 locale
+- 新增组件/文案首次实现即同步七语言
+- 可访问名称与隐藏说明同步登记
 - 代码 / ID 不翻译
 
 ## 8. Don't
 
+- 硬编码单语 UI 文案
+- 先上线后补翻译
 - 为中文单独换字体破坏等宽
 - 把未实现的 RTL 标为已交付
 
@@ -81,6 +84,7 @@ Showcase 中 `#mod-33` 分区提供本模块的真实渲染：色块、字号、
 
 - lang 属性正确
 - 数字读数对屏幕阅读器友好
+- aria-label / title / 错误文案均走 t()
 
 - 全系统阈值：普通文字 ≥4.5:1、大号文字 ≥3:1、非文本 ≥3:1（WCAG 2.2 AA）
 - 例外只允许 WCAG 明确豁免项，并登记在 [`EXCEPTION-REGISTRY.json`](./EXCEPTION-REGISTRY.json)
@@ -94,7 +98,7 @@ Showcase 中 `#mod-33` 分区提供本模块的真实渲染：色块、字号、
 
 ## 11. Acceptance
 
-1. zh-CN / en 模板齐全
+1. 新增 UI 文字七语言齐全且无硬编码单语文案
 2. 字体栈与 theme.css 逐字一致
 3. 本模块引用的每个 Token 必须能在 TOKEN-MANIFEST.json 中解析，且 CSS / TS / Showcase 三处数值一致
 4. check-design-system-8.0.0.mjs 对应检查项 EXIT=0

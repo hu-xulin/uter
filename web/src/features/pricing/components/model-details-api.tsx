@@ -538,7 +538,7 @@ function CodeSamplesSection(props: {
 
       <p className='text-muted-foreground mt-2 text-sm'>
         {t('Replace')}{' '}
-        <code className='bg-muted text-mono rounded px-1 py-0.5 font-mono'>
+        <code className='bg-muted text-mono-base rounded px-1 py-0.5 font-mono'>
           {'<YOUR_API_KEY>'}
         </code>{' '}
         {t('with the API key from your token settings.')}
@@ -577,7 +577,7 @@ function SupportedParametersSection(props: { model: PricingModel }) {
             cellClassName: tableStyles.topCell,
             cell: (p) => (
               <div className='flex items-center gap-1.5'>
-                <code className='text-mono font-mono font-medium'>
+                <code className='text-mono-base font-mono font-medium'>
                   {p.name}
                 </code>
                 {p.required && (
@@ -631,7 +631,7 @@ function ParamRangeCell(props: { param: SupportedParameter }) {
     return (
       <div className='flex flex-wrap items-center gap-1'>
         <span className='text-muted-foreground text-sm'>=</span>
-        <code className='bg-muted text-mono rounded px-1.5 py-0.5 font-mono'>
+        <code className='bg-muted text-mono-base rounded px-1.5 py-0.5 font-mono'>
           {String(defaultValue)}
         </code>
         {range && (
@@ -735,11 +735,11 @@ function AuthSection() {
         <div className='space-y-1.5 text-sm'>
           <p>
             {t('All requests must include')}{' '}
-            <code className='bg-muted text-mono rounded px-1 py-0.5 font-mono'>
+            <code className='bg-muted text-mono-base rounded px-1 py-0.5 font-mono'>
               Authorization: Bearer &lt;TOKEN&gt;
             </code>{' '}
             {t('header. Anthropic-formatted endpoints accept the')}{' '}
-            <code className='bg-muted text-mono rounded px-1 py-0.5 font-mono'>
+            <code className='bg-muted text-mono-base rounded px-1 py-0.5 font-mono'>
               x-api-key
             </code>{' '}
             {t('header instead.')}

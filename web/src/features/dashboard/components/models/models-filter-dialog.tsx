@@ -16,13 +16,36 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Filter, RotateCcw, Calendar, Search } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DateTimePicker } from '@/components/datetime-picker'
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  Calendar,
+  Eraser,
+  Filter,
+  Search,
+} from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -203,7 +226,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
           size='sm'
           className='h-(--ds-control-height-md)'
         >
-          <Filter className='mr-2 h-4.5 w-4.5' />
+          <Filter className='h-4.5 w-4.5' />
           {t('Filter')}
         </Button>
       }
@@ -218,11 +241,11 @@ export function ModelsFilter(props: ModelsFilterProps) {
       footer={
         <>
           <Button onClick={handleReset} variant='outline' type='button'>
-            <RotateCcw className='mr-2 h-4.5 w-4.5' />
+            <Eraser className='h-4.5 w-4.5' aria-hidden='true' />
             {t('Reset')}
           </Button>
           <Button onClick={handleApply} type='submit'>
-            <Search className='mr-2 h-4.5 w-4.5' />
+            <Search className='h-4.5 w-4.5' />
             {t('Apply Filters')}
           </Button>
         </>

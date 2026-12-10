@@ -359,6 +359,9 @@ func SetApiRouter(router *gin.Engine) {
 			// 优特-Router 纯镜像模式运营 opt-in（禁 AI 自动开启）
 			ratioSyncRoute.GET("/uterroute/mirror-mode", controller.GetUterRouteMirrorMode)
 			ratioSyncRoute.POST("/uterroute/mirror-mode", controller.SetUterRouteMirrorMode)
+			// 三品牌通用镜像模式（Uter-Router / Uter-Claude / Uter-GPT），与 Router 入口共用同一份 option
+			ratioSyncRoute.GET("/uter/mirror-mode", controller.GetUterMirrorMode)
+			ratioSyncRoute.POST("/uter/mirror-mode", controller.SetUterMirrorMode)
 		}
 		upstreamRoute := apiRouter.Group("/upstream")
 		upstreamRoute.Use(middleware.RootAuth())

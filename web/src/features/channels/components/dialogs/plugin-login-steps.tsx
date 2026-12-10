@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CircleCheck, ExternalLink } from '@/components/ui/hugeicon-adapter'
 import type { ReactElement } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -35,6 +34,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { CircleCheck, ExternalLink } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { isHttpUrl } from '@/lib/content-format'
@@ -80,7 +80,10 @@ export function PluginCredentialDetails(props: {
       : undefined
   return (
     <div className='flex items-start gap-3'>
-      <CircleCheck className='text-success mt-0.5 size-4.5' aria-hidden='true' />
+      <CircleCheck
+        className='text-success mt-0.5 size-4.5'
+        aria-hidden='true'
+      />
       <div className='flex min-w-0 flex-col gap-1'>
         <p className='font-medium'>{t('Logged in')}</p>
         {name && <p className='text-sm break-all'>{name}</p>}

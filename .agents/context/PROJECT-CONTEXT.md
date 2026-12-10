@@ -139,7 +139,7 @@
 - 采购合同确认粒度是**渠道级**（2026-12-06 用户明确：整个 uter.api 渠道采购合同一样，不需要单个大模型确认）：唯一入口 `model.ConfirmChannelPurchaseCostWithAudit` → `POST /api/channel/:id/purchase_cost/confirm`，一次事务覆盖整条渠道带镜像的价格行。金额仍逐行取各自镜像、绝不跨模型复制；每行独立过资格与授权校验，不合格行按原因码 `SKIPPED`；无任何一行可确认时整体回滚且不写成功审计；审计动作 `CHANNEL_MANUAL_CONFIRM` 与单模型 `MANUAL_CONFIRM` 区分。单模型入口仅作例外保留。
 
 ## 手动模型边界与自动定价
-- 手动选择的渠道模型列表是绝对边界：自动/定时/目录同步只能更新已选模型属性，不得增删；例外仅渠道尚无模型给初始值、用户界面主动增删、以及 `schedule.Enabled=true` 且 `ModelListMode=upstream` 的显式 opt-in（真值 `service/channel_batch_pricing.go`）。
+- 手动选择模型边界（2026-12-10 用户裁决修正，原「绝对边界、不得增删」表述作废）：自动/定时/目录同步不得把手动选择范围外的新上架模型自动加入；但手动选择范围内已在的上游下架模型必须自动删除（`controller/channel_upstream_update.go`，前提 `schedule.Enabled=true`，与 `ModelListMode` 无关）。`ModelListMode=upstream` 的显式 opt-in 才允许自动加入新模型，且增删条件必须对称。真值 `service/channel_batch_pricing.go`。检测间隔按渠道配置，存 `ChannelPricingSchedule.detection_interval_minutes`，全局 cron 仅作执行引擎。
 - 自动定价唯一规则是 `channels.settings.batch_pricing_config`；隐藏 `ChannelPricingSchedule` 的 basis/mode/value 不得参与；无有效规则或空模型 fail-closed。
 - Uter-API/Uter Route 走各自授权门禁，不得由 newapi 通用同步覆盖；`pruneHiddenUterRouteModels` 只标 `needs_review` 清自动售价，不改 `channel.Models`/删价格行。
 

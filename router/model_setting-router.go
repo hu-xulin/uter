@@ -39,6 +39,18 @@ func registerModelSettingRoutes(apiRouter *gin.RouterGroup) {
 	} {
 		handlePermissionRoute(vendorRoute, route.method, route.path, route.permission, route.handler)
 	}
+
+	// Model prefill groups live in model_prefill_groups, separate from the
+	// shared /api/prefill_group the Channels page uses.
+	prefillRoute := group.Group("/prefill_group")
+	for _, route := range []permissionRoute{
+		{http.MethodGet, "/", authz.ChannelRead, controller.GetModelPrefillGroups},
+		{http.MethodPost, "/", authz.ChannelWrite, controller.CreateModelPrefillGroup},
+		{http.MethodPut, "/", authz.ChannelWrite, controller.UpdateModelPrefillGroup},
+		{http.MethodDelete, "/:id", authz.ChannelWrite, controller.DeleteModelPrefillGroup},
+	} {
+		handlePermissionRoute(prefillRoute, route.method, route.path, route.permission, route.handler)
+	}
 }
 
 var modelSettingPermissionRoutes = []permissionRoute{

@@ -17,12 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { Table } from '@tanstack/react-table'
-import { X } from '@/components/ui/hugeicon-adapter'
 import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { X } from '@/components/ui/hugeicon-adapter'
 import { Separator } from '@/components/ui/separator'
 import {
   Tooltip,

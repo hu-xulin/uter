@@ -16,110 +16,221 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { useEffect, useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { Button } from '@/components/ui/button'
+import { ErrorState } from '@/components/error-state'
+import { LoadingState } from '@/components/loading-state'
+import { StatusBadge } from '@/components/status-badge'
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
-import { Text } from '@/design-system'
+import { Switch } from '@/components/ui/switch'
 import { handleServerError } from '@/lib/handle-server-error'
+import { createServerError } from '@/lib/server-error-message'
 
+import {
+  SettingsForm,
+  SettingsSwitchContent,
+  SettingsSwitchItem,
+} from '../components/settings-form-layout'
+import {
+  SettingsPageFormActions,
+  SettingsPageTitleStatusPortal,
+} from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import {
   getUterRouteMirrorMode,
   setUterRouteMirrorMode,
+  type MirrorConfigResult,
 } from './lib/bailian-v2-config-api'
+import {
+  type UterRouteMirrorValues,
+  uterRouteMirrorSchema,
+} from './lib/bailian-v2-config-schema'
 
-/** Operator-only opt-in for Uter-Router pure mirror mode (design §11.2 D1-D3). */
+type MirrorModeQuery = MirrorConfigResult & { channelId: number }
+
+/** Operator-only opt-in for Uter-Router pure mirror mode (design §11.2 D1-D3, §31). */
 export function UterRouteMirrorModeSection() {
   const { t } = useTranslation()
-  const [channelId, setChannelId] = useState('')
-  const [mirrorMode, setMirrorMode] = useState(false)
-  const [loading, setLoading] = useState(false)
+  const queryClient = useQueryClient()
+  const form = useForm<UterRouteMirrorValues>({
+    resolver: zodResolver(uterRouteMirrorSchema),
+    defaultValues: { channelId: '', enabled: true },
+  })
 
-  const validChannelId = /^\d+$/.test(channelId.trim()) && Number(channelId) > 0
+  const channelIdValue = useWatch({ control: form.control, name: 'channelId' })
+  const enabled = useWatch({ control: form.control, name: 'enabled' })
+  const parsedChannelId = /^\d+$/.test(channelIdValue.trim())
+    ? Number(channelIdValue)
+    : 0
+  const validChannelId = parsedChannelId > 0
+  const queryKey = ['uterroute-mirror-mode', parsedChannelId]
+
+  const mirrorMode = useQuery({
+    queryKey,
+    enabled: validChannelId,
+    refetchOnWindowFocus: false,
+    queryFn: async (): Promise<MirrorModeQuery> => {
+      const result = await getUterRouteMirrorMode(parsedChannelId)
+      if (!result.success) {
+        throw createServerError(result.message, t('Failed to load settings'))
+      }
+      return { ...result, channelId: parsedChannelId }
+    },
+  })
 
   useEffect(() => {
-    if (!validChannelId) return
-    let active = true
-    getUterRouteMirrorMode(Number(channelId))
-      .then((result) => {
-        if (active && result.success) setMirrorMode(result.mirror_mode === true)
-      })
-      .catch(() => {
-        if (active) setMirrorMode(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [channelId, validChannelId])
-
-  const apply = async (enabled: boolean) => {
-    const id = Number(channelId)
-    if (!Number.isInteger(id) || id <= 0) {
-      toast.error(t('Uter-Router mirror: channel id required'))
+    if (!mirrorMode.data || mirrorMode.data.channelId !== parsedChannelId) {
       return
     }
-    setLoading(true)
-    try {
-      const result = await setUterRouteMirrorMode(id, enabled)
+    form.setValue('enabled', mirrorMode.data.mirror_mode === true, {
+      shouldDirty: false,
+    })
+  }, [mirrorMode.data, parsedChannelId, form])
+
+  const save = useMutation({
+    mutationFn: (input: { channelId: number; enabled: boolean }) =>
+      setUterRouteMirrorMode(input.channelId, input.enabled),
+    onSuccess: (result, input) => {
       if (!result.success) {
+        form.setValue('enabled', mirrorMode.data?.mirror_mode === true, {
+          shouldDirty: false,
+        })
         toast.error(t(result.message || 'Uter-Router mirror: save failed'))
         return
       }
-      setMirrorMode(result.mirror_mode === true)
-      toast.success(t(enabled ? 'Uter-Router mirror: enabled' : 'Uter-Router mirror: disabled'))
-    } catch (error) {
+      form.setValue('enabled', result.mirror_mode === true, {
+        shouldDirty: false,
+      })
+      toast.success(
+        t(
+          result.mirror_mode === true
+            ? 'Uter-Router mirror: enabled'
+            : 'Uter-Router mirror: disabled'
+        )
+      )
+      void queryClient.invalidateQueries({
+        queryKey: ['uterroute-mirror-mode', input.channelId],
+      })
+    },
+    onError: (error) => {
+      form.setValue('enabled', mirrorMode.data?.mirror_mode === true, {
+        shouldDirty: false,
+      })
       handleServerError(error)
-    } finally {
-      setLoading(false)
+    },
+  })
+
+  const onSubmit = (values: UterRouteMirrorValues) => {
+    const channelId = Number(values.channelId)
+    if (!Number.isInteger(channelId) || channelId <= 0) {
+      toast.error(t('Uter-Router mirror: channel id required'))
+      return
     }
+    save.mutate({ channelId, enabled: values.enabled })
   }
 
   return (
-    <SettingsSection title={t('Uter-Router mirror mode')}>
-      <div className='flex flex-col gap-2'>
-        <Text className='text-xs text-muted-foreground'>
+    <>
+      <SettingsPageTitleStatusPortal>
+        {validChannelId ? (
+          <StatusBadge
+            label={t(
+              enabled ? 'Uter-Router mirror: on' : 'Uter-Router mirror: off'
+            )}
+            variant={enabled ? 'success' : 'neutral'}
+            copyable={false}
+          />
+        ) : null}
+      </SettingsPageTitleStatusPortal>
+
+      <SettingsSection title={t('Uter-Router mirror mode')}>
+        <p className='text-muted-foreground text-sm'>
           {t('Uter-Router mirror: hint')}
-        </Text>
-        <div className='flex flex-wrap items-end gap-3'>
-          <div className='flex flex-col gap-1'>
-            <Label htmlFor='uterroute-mirror-channel'>{t('Uter-Router mirror: channel id')}</Label>
-            <Input
-              id='uterroute-mirror-channel'
-              className='w-32'
-              inputMode='numeric'
-              placeholder='0'
-              value={channelId}
-              onChange={(event) => setChannelId(event.target.value)}
+        </p>
+
+        <Form {...form}>
+          <SettingsForm
+            onSubmit={form.handleSubmit(onSubmit)}
+            className='gap-4'
+          >
+            <FormField
+              control={form.control}
+              name='channelId'
+              render={({ field }) => (
+                <FormItem className='max-w-xl'>
+                  <FormLabel>{t('Uter-Router mirror: channel id')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      inputMode='numeric'
+                      placeholder='0'
+                      className='text-right font-mono tabular-nums'
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-          </div>
-          <Badge variant={validChannelId && mirrorMode ? 'secondary' : 'outline'}>
-            {validChannelId && mirrorMode
-              ? t('Uter-Router mirror: on')
-              : t('Uter-Router mirror: off')}
-          </Badge>
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={loading || !validChannelId || mirrorMode}
-            onClick={() => apply(true)}
-          >
-            {t('Uter-Router mirror: enable')}
-          </Button>
-          <Button
-            size='sm'
-            variant='outline'
-            disabled={loading || !validChannelId || !mirrorMode}
-            onClick={() => apply(false)}
-          >
-            {t('Uter-Router mirror: disable')}
-          </Button>
-        </div>
-      </div>
-    </SettingsSection>
+
+            {validChannelId && mirrorMode.isLoading && <LoadingState inline />}
+
+            {validChannelId && mirrorMode.isError && (
+              <ErrorState
+                title={t('Failed to load settings')}
+                onRetry={() => void mirrorMode.refetch()}
+              />
+            )}
+
+            <FormField
+              control={form.control}
+              name='enabled'
+              render={({ field }) => (
+                <SettingsSwitchItem>
+                  <SettingsSwitchContent>
+                    <FormLabel>{t('Uter-Router mirror: enable')}</FormLabel>
+                    <FormDescription>
+                      {t('Uter-Router mirror: hint')}
+                    </FormDescription>
+                  </SettingsSwitchContent>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                      disabled={
+                        !validChannelId ||
+                        mirrorMode.isLoading ||
+                        save.isPending
+                      }
+                    />
+                  </FormControl>
+                </SettingsSwitchItem>
+              )}
+            />
+
+            <SettingsPageFormActions
+              onSave={() => void form.handleSubmit(onSubmit)()}
+              isSaving={save.isPending}
+              isSaveDisabled={
+                !validChannelId || mirrorMode.isLoading || mirrorMode.isError
+              }
+            />
+          </SettingsForm>
+        </Form>
+      </SettingsSection>
+    </>
   )
 }

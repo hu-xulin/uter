@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertCircle, Braces, CheckCircle2, Code2, Copy } from '@/components/ui/hugeicon-adapter'
 import {
   useEffect,
   useMemo,
@@ -39,6 +38,31 @@ import {
   type CursorLocation,
 } from '@/components/json-code-editor/json-code-editor-utils'
 import { Button } from '@/components/ui/button'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  AlertCircle,
+  Braces,
+  CheckCircle2,
+  Code2,
+  Copy,
+} from '@/components/ui/hugeicon-adapter'
 import { copyToClipboard } from '@/lib/copy-to-clipboard'
 import { cn } from '@/lib/utils'
 
@@ -117,8 +141,13 @@ export function JsonCodeEditor({
       plugins: editorPlugins,
       styles: {
         color: 'inherit',
-        fontSize: '0.75rem',
-        lineHeight: '1.25rem',
+        // UDS 8.0.0 §1.5「mono-base」= 14/22（代码、技术信息）。此处原来是
+        // 硬编码 `0.75rem`（12px），比规范低两档；而且写在 Yace 的内联 style
+        // 上会压过外层 Tailwind 字号类，导致任何 `text-*` 调整对编辑器无效。
+        // 现在字号/行高直接取设计令牌，与正文 14px 同档（2026-12-10 用户裁定：
+        // JSON 配置框按 mono-base 执行，§24 的 13px 为首页代码卡片的默认值）。
+        fontSize: 'var(--text-mono-base)',
+        lineHeight: 'var(--text-mono-base--line-height)',
         minHeight: '100%',
         overflow: 'hidden',
         padding: '0.5rem 0.75rem 0.5rem 0.5rem',
@@ -302,22 +331,22 @@ export function JsonCodeEditor({
             type='button'
             variant='ghost'
             size='sm'
-            className='px-2 text-xs'
+            className='text-xs'
             onClick={handleCopy}
             disabled={disabled || !value}
           >
-            <Copy className='mr-1 h-3.5 w-3.5' aria-hidden='true' />
+            <Copy className='h-3.5 w-3.5' aria-hidden='true' />
             {t('Copy')}
           </Button>
           <Button
             type='button'
             variant='ghost'
             size='sm'
-            className='px-2 text-xs'
+            className='text-xs'
             onClick={formatJson}
             disabled={disabled || !jsonStatus.isValid || !value.trim()}
           >
-            <Code2 className='mr-1 h-3.5 w-3.5' aria-hidden='true' />
+            <Code2 className='h-3.5 w-3.5' aria-hidden='true' />
             {t('Format JSON')}
           </Button>
         </div>
@@ -331,7 +360,7 @@ export function JsonCodeEditor({
       >
         <div
           ref={mountRef}
-          className='json-code-editor-yace text-foreground text-mono h-full font-mono leading-[var(--ds-line-mono-dense)]'
+          className='json-code-editor-yace text-foreground text-mono-base h-full font-mono leading-[var(--text-mono-base--line-height)]'
         />
       </div>
     </div>

@@ -157,11 +157,12 @@ func TestMirrorUpstreamModelListModeAppliesDetectedChanges(t *testing.T) {
 	assert.ElementsMatch(t, []string{"manual-a", "upstream-x"}, reloaded.GetModels())
 }
 
-// TestAutoSyncOffKeepsMirrorUpstreamStaged locks the two independent opt-ins:
-// turning "Auto Sync Upstream Models" off keeps additions staged, while the
-// explicit schedule opt-in (Enabled + ModelListMode=upstream) still prunes a
-// stale selected model that the authoritative catalogue no longer serves.
-func TestAutoSyncOffKeepsMirrorUpstreamStaged(t *testing.T) {
+// TestPricingScheduleOwnedChannelIgnoresLegacyAutoSyncSwitch locks the panel
+// boundary. A channel carrying an explicit pricing-schedule entry is owned by
+// the system-settings channel panel, whose sync strategy is the single
+// authority there; the legacy "Auto Sync Upstream Models" switch that only the
+// /channels panel renders must not silently veto it.
+func TestPricingScheduleOwnedChannelIgnoresLegacyAutoSyncSwitch(t *testing.T) {
 	db := setupModelListControllerTestDB(t)
 	previousOptions := common.OptionMap
 	t.Cleanup(func() { common.OptionMap = previousOptions })
@@ -173,7 +174,7 @@ func TestAutoSyncOffKeepsMirrorUpstreamStaged(t *testing.T) {
 	defer server.Close()
 
 	channel := newAdvancedCustomModelListChannel(server.URL, "secret-key", "/v1/models", nil)
-	channel.Name = "auto sync off keeps staged"
+	channel.Name = "schedule owned ignores legacy switch"
 	channel.Models = "manual-a,stale-model"
 	settings := channel.GetOtherSettings()
 	settings.UpstreamModelUpdateCheckEnabled = true
@@ -196,15 +197,55 @@ func TestAutoSyncOffKeepsMirrorUpstreamStaged(t *testing.T) {
 
 	modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdates(channel, &settings, true, true)
 	require.NoError(t, err)
-	assert.True(t, modelsChanged, "explicit upstream opt-in may prune the stale selected model")
+	assert.True(t, modelsChanged, "the schedule-owned panel still applies its sync strategy")
+	assert.Equal(t, 1, autoAdded,
+		"the legacy switch must not veto a channel the pricing schedule owns")
+	assert.Empty(t, settings.UpstreamModelUpdateLastDetectedModels,
+		"applied models must not stay staged")
+
+	reloaded, err := model.GetChannelById(channel.Id, true)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"manual-a", "upstream-x"}, reloaded.GetModels())
+}
+
+// TestChannelsPanelAutoSyncOffKeepsAdditionsStaged locks the other side of the
+// boundary. Channels edited in the /channels panel never write a pricing
+// schedule entry, so their own opt-ins stay authoritative: with detection on
+// and "Auto Sync Upstream Models" off, a scheduled run records what it saw but
+// changes nothing, exactly as before the two panels were split.
+func TestChannelsPanelAutoSyncOffKeepsAdditionsStaged(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	previousOptions := common.OptionMap
+	t.Cleanup(func() { common.OptionMap = previousOptions })
+	common.OptionMap = map[string]string{}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[{"id":"manual-a"},{"id":"upstream-x"}]}`))
+	}))
+	defer server.Close()
+
+	channel := newAdvancedCustomModelListChannel(server.URL, "secret-key", "/v1/models", nil)
+	channel.Name = "channels panel auto sync off"
+	channel.Models = "manual-a,stale-model"
+	settings := channel.GetOtherSettings()
+	settings.UpstreamModelUpdateCheckEnabled = true
+	settings.UpstreamModelUpdateAutoSyncEnabled = false
+	channel.SetOtherSettings(settings)
+	require.NoError(t, db.Create(channel).Error)
+
+	modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdates(channel, &settings, true, true)
+	require.NoError(t, err)
+	assert.False(t, modelsChanged,
+		"without a schedule entry the panel only detects, it never rewrites the list")
 	assert.Zero(t, autoAdded, "auto-sync off must not add newly discovered models")
-	assert.ElementsMatch(t, []string{"upstream-x"}, settings.UpstreamModelUpdateLastDetectedModels,
+	assert.ElementsMatch(t, []string{"upstream-x"},
+		settings.UpstreamModelUpdateLastDetectedModels,
 		"detected additions stay staged for explicit approval")
 
 	reloaded, err := model.GetChannelById(channel.Id, true)
 	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{"manual-a"}, reloaded.GetModels(),
-		"only the stale selection may be removed; additions stay staged")
+	assert.Equal(t, "manual-a,stale-model", reloaded.Models,
+		"neither additions nor removals may be applied without an enabled schedule")
 }
 
 // TestUserInitiatedApplyStillExpandsSelection guards the allowed path: only an

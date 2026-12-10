@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -768,59 +769,112 @@ func UpdateChannelBalance(c *gin.Context) {
 	c.JSON(http.StatusOK, response)
 }
 
-func updateAllChannelsBalance() error {
+// channelBalanceSummary is the result of an update of all balances.
+type channelBalanceSummary struct {
+	Queried int `json:"queried"`
+}
+
+// updateAllChannelsBalance queries the balance of every enabled channel and
+// reports progress. Once ctx ends, as when the run loses its task lease, it
+// starts no more queries and returns ctx's error.
+func updateAllChannelsBalance(ctx context.Context, report func(processed, total int)) (channelBalanceSummary, error) {
 	channels, err := model.GetAllChannels(0, 0, true, false)
 	if err != nil {
-		return err
+		return channelBalanceSummary{}, err
 	}
+	enabled := make([]*model.Channel, 0, len(channels))
 	for _, channel := range channels {
-		if channel.Status != common.ChannelStatusEnabled {
-			continue
+		if channel.Status == common.ChannelStatusEnabled {
+			enabled = append(enabled, channel)
 		}
-		// A task plugin channel with balance hooks queries each key line and
-		// disables what has none left.
-		if channel.Type == constant.ChannelTypeTaskPlugin {
-			updateBalanceInRun(channel)
-			time.Sleep(common.RequestInterval)
-			continue
+	}
+	if report != nil {
+		report(0, len(enabled))
+	}
+
+	summary := channelBalanceSummary{}
+	for _, channel := range enabled {
+		select {
+		case <-ctx.Done():
+			return summary, ctx.Err()
+		default:
 		}
-		if channel.ChannelInfo.IsMultiKey {
-			continue // skip multi-key channels
-		}
-		// TODO: support Azure
-		result, err := updateChannelBalance(channel)
-		if err != nil {
-			continue
-		} else if result.RawResponse == "" {
-			// err is nil & balance <= 0 means quota is used up
-			if result.Balance <= 0 {
-				service.DisableChannel(*types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, "", channel.GetAutoBan()), "Insufficient balance")
-			}
+		updateChannelBalanceInRun(channel)
+		summary.Queried++
+		if report != nil {
+			report(summary.Queried, len(enabled))
 		}
 		time.Sleep(common.RequestInterval)
 	}
-	return nil
+	return summary, ctx.Err()
 }
 
+// updateChannelBalanceInRun is one channel's leg of a bulk balance refresh: a
+// task plugin channel with balance hooks queries each key line, multi-key
+// channels are skipped, everything else uses the standard balance probe.
+func updateChannelBalanceInRun(channel *model.Channel) {
+	if channel.Type == constant.ChannelTypeTaskPlugin {
+		updateBalanceInRun(channel)
+		return
+	}
+	if channel.ChannelInfo.IsMultiKey {
+		return // skip multi-key channels
+	}
+	// TODO: support Azure
+	result, err := updateChannelBalance(channel)
+	if err != nil {
+		return
+	}
+	// err is nil & balance <= 0 means quota is used up
+	if result.RawResponse == "" && result.Balance <= 0 {
+		service.DisableChannel(*types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, "", channel.GetAutoBan()), "Insufficient balance")
+	}
+}
+
+// UpdateAllChannelsBalance queues an update of all balances as a system task
+// and answers at once with its task id. The Channels page polls
+// /update_balance/task/:task_id for progress, so a synchronous handler that
+// returned no task id left that poll without a task to read.
 func UpdateAllChannelsBalance(c *gin.Context) {
-	// TODO: make it async
-	err := updateAllChannelsBalance()
+	task, created, err := service.EnqueueSystemTask(model.SystemTaskTypeChannelBalance, nil)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
+	data := gin.H{"started": created, "task_id": task.TaskID, "status": task.Status}
+	if !created {
+		common.ApiSuccessT(c, "A balance update is already running", data)
+		return
+	}
+	common.ApiSuccessT(c, "Balance update started in the background", data)
+}
+
+// GetChannelBalanceTask answers the progress of a bulk balance update from the
+// system task any node can read. It reads no other kind of system task.
+func GetChannelBalanceTask(c *gin.Context) {
+	task, err := model.GetSystemTaskByTaskID(c.Param("task_id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	if task == nil || task.Type != model.SystemTaskTypeChannelBalance {
+		common.ApiErrorT(c, "Balance update task not found")
+		return
+	}
+	response := task.ToResponse()
+	common.ApiSuccess(c, gin.H{
+		"task_id": response.TaskID,
+		"status":  response.Status,
+		"state":   response.State,
+		"error":   response.Error,
 	})
-	return
 }
 
 func AutomaticallyUpdateChannels(frequency int) {
 	for {
 		time.Sleep(time.Duration(frequency) * time.Minute)
 		common.SysLog(common.LogText("updating all channels"))
-		_ = updateAllChannelsBalance()
+		_, _ = updateAllChannelsBalance(context.Background(), nil)
 		common.SysLog(common.LogText("channels update done"))
 	}
 }

@@ -142,7 +142,7 @@ describe('model cards', () => {
     })
 
     const withoutBackend = renderCachedPriceCellWithComparison(model)
-    expect(screen.queryByText('Original')).toBeNull()
+    expect(screen.queryByText('Uter original price')).toBeNull()
     withoutBackend.unmount()
 
     const { container } = renderCachedPriceCellWithComparison(model, {
@@ -414,11 +414,11 @@ describe('model cards', () => {
     }
     const { rerender } = render(<ModelCard {...props} tokenUnit='M' />)
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Uter\s*\$3\s*\$9\s*\$0\s*Original/
+      /Uter sale price\s*\$3\s*\$9\s*\$0\s*Uter original price/
     )
     rerender(<ModelCard {...props} tokenUnit='K' />)
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Uter\s*\$0\.003\s*\$0\.009\s*\$0\s*Original/
+      /Uter sale price\s*\$0\.003\s*\$0\.009\s*\$0\s*Uter original price/
     )
   })
 
@@ -437,7 +437,7 @@ describe('model cards', () => {
     const pricing = screen.getByRole('group', { name: 'Pricing' })
     expect(within(pricing).getByText('$0.6')).toBeVisible()
     // 按次单位并入徽标行，价格区不再渲染独立的「Per-request」表头。
-    expect(pricing.textContent ?? '').toContain('（/ 1 request）')
+    expect(pricing.textContent ?? '').toContain('(/ 1 request)')
     expect(within(pricing).queryByText('Per-request')).not.toBeInTheDocument()
     expect(within(pricing).getByText('$0.2')).toBeVisible()
     // 方案 B：主标签与单位后缀同一文本节点，用 textContent 包含校验。
@@ -463,7 +463,7 @@ describe('model cards', () => {
       />
     )
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Uter\s*\$0\.0045\s*\$0\.0225\s*Original/
+      /Uter sale price\s*\$0\.0045\s*\$0\.0225\s*Uter original price/
     )
   })
 
@@ -481,7 +481,7 @@ describe('model cards', () => {
     )
     // 单位已移除（卡片标题「(/ 1M Tokens)」已注明），官方行只显示价格。
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Original\s*\$0\.15\s*\$0\.6\s*\$0\.003/
+      /Uter original price\s*\$0\.15\s*\$0\.6\s*\$0\.003/
     )
   })
 
@@ -520,7 +520,7 @@ describe('model cards', () => {
       />
     )
     expect(screen.getByText('Cache Read').parentElement).toHaveTextContent(
-      /Original\s*\$0\.5/
+      /Uter original price\s*\$0\.5/
     )
   })
 
@@ -540,13 +540,13 @@ describe('model cards', () => {
         tokenUnit='K'
       />
     )
-    // 多档价逐档展示，不再折叠成区间；Uter 与 Original 两行都列出全部档位。
+    // 多档价逐档展示，不再折叠成区间；优特售价与优特原价两行都列出全部档位。
     expect(screen.queryByText('$0.4 – $0.8')).not.toBeInTheDocument()
     expect(screen.getAllByText('$0.8（pro）')).toHaveLength(2)
     expect(screen.getAllByText('$0.4（std）')).toHaveLength(2)
     // 单维度任务计费：单位只写在计费徽标里，不再重复一列「seconds」表头。
     expect(screen.queryByText('seconds')).not.toBeInTheDocument()
-    expect(screen.getByText(/（\/s video）|（\/ 1秒 视频）/)).toBeVisible()
+    expect(screen.getByText(/\(\/s video\)|（\/ 1秒 视频）/)).toBeVisible()
     expect(screen.queryByText(/1K|1M/)).not.toBeInTheDocument()
   })
 

@@ -17,15 +17,24 @@ func setupUterRouteMirrorModeTest(t *testing.T) {
 	t.Cleanup(func() { common.OptionMap = previous })
 }
 
-func TestUterRouteMirrorModeDefaultsOff(t *testing.T) {
+// 默认开启：未配置即视为开启，只有运营显式 false 才关闭；按渠道隔离；
+// 非法 id 恒为关闭。覆盖缺省/显式开/显式关三态及其持久化往返。
+func TestUterRouteMirrorModeDefaultOnMatrix(t *testing.T) {
 	setupUterRouteMirrorModeTest(t)
-	require.False(t, UterRouteMirrorModeEnabled(42))
-	require.False(t, UterRouteMirrorModeEnabled(0))
+	require.True(t, UterRouteMirrorModeEnabled(42), "未配置渠道默认开启")
+	require.True(t, UterRouteMirrorModeEnabled(43), "未配置渠道默认开启")
+	require.False(t, UterRouteMirrorModeEnabled(0), "非法 id 恒为关闭")
+
+	// 显式关闭必须落库为 false，不能靠删键（删键会回到默认开启）。
+	require.NoError(t, SetUterRouteMirrorMode(42, false))
+	require.False(t, UterRouteMirrorModeEnabled(42), "显式关闭生效")
+	require.True(t, UterRouteMirrorModeEnabled(43), "按渠道隔离，关闭 42 不影响 43")
+
+	// 显式开启可覆盖关闭态，且与缺省态一致。
 	require.NoError(t, SetUterRouteMirrorMode(42, true))
 	require.True(t, UterRouteMirrorModeEnabled(42))
-	require.False(t, UterRouteMirrorModeEnabled(43), "镜像模式按渠道隔离")
 	require.NoError(t, SetUterRouteMirrorMode(42, false))
-	require.False(t, UterRouteMirrorModeEnabled(42))
+	require.False(t, UterRouteMirrorModeEnabled(42), "关闭可反复切换并保持")
 }
 
 // TestUterRouteMirrorDriftReviewsIsAlertOnly 验证 D1：镜像开启后漂移只告警，
@@ -39,10 +48,15 @@ func TestUterRouteMirrorDriftReviewsIsAlertOnly(t *testing.T) {
 	next := &UpstreamSnapshot{ProviderID: "uterroute", Models: []UpstreamModelRecord{{
 		ModelName: "m", OfficialPrice: &UpstreamPriceLine{Input: &newValue},
 	}}}
-	require.NoError(t, SetUterRouteMirrorMode(42, true))
+	// 默认开启（未写 option）时漂移就应只告警；显式关闭后恢复人工复核闸门。
 	reviews, err := UterRouteMirrorDriftReviews(prev, next, 42, []string{"m"}, "", 50)
 	require.NoError(t, err)
-	require.Equal(t, 0, reviews, "镜像模式下漂移不得转人工复核")
+	require.Equal(t, 0, reviews, "默认开启时漂移不得转人工复核")
+
+	require.NoError(t, SetUterRouteMirrorMode(42, false))
+	reviews, err = UterRouteMirrorDriftReviews(prev, next, 42, []string{"m"}, "", 50)
+	require.NoError(t, err)
+	require.Greater(t, reviews, 0, "手工关闭后漂移必须回到人工复核")
 }
 
 // TestUterRouteMirrorRepriceScheduleMatrix 验证 D3：只有镜像模式 + 无自有规则

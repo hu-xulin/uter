@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, ChevronRight, Pencil, Sparkles } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -25,6 +24,12 @@ import { toast } from 'sonner'
 import { Dialog } from '@/components/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  ChevronDown,
+  ChevronRight,
+  Pencil,
+  Sparkles,
+} from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -45,12 +50,12 @@ import {
   seedChannelModelPricing,
   setChannelModelPricing,
 } from '../api'
+import { usesSixPricePreview } from '../constants'
 import { canDisplayChannelPrice } from '../lib/channel-price-display'
 import {
   filterPricingRowsToPublishedAliases,
   filterPricingRowsToPublishedModels,
 } from '../lib/model-mapping-validation'
-import { priceBasisI18nKey } from '../lib/router-price-labels'
 import {
   officialUnavailableI18nKey,
   resolveBillingExpressionDisplay,
@@ -58,6 +63,8 @@ import {
   resolveInternalExpressionDisplay,
   resolveOfficialDisplayTier,
 } from '../lib/official-price-display'
+import { formatPurchaseCost } from '../lib/purchase-cost-display'
+import { priceBasisI18nKey } from '../lib/router-price-labels'
 import type {
   ChannelInternalPricingView,
   ChannelModelPricingRecord,
@@ -550,6 +557,21 @@ export function ChannelModelPricingSection(
     return formatTierPrice(tier)
   }
 
+  /**
+   * ② 优特原价（billing_expr 首档系数原值）与 ③ 渠道原价（= ②，不乘成本率
+   * 汇率）都是上游目录价，只读后端下发的分层 tier，缺失就按「不可用」展示。
+   * 两者绝不互相回退：把 ③ 缺失补成 ② 会让运营以为上游给了目录价。
+   */
+  const cardOriginalLabel = (item: ChannelModelPricingRecord) => {
+    const tier = item.official?.card_original_price
+    return tier ? formatTierPrice(tier) : t('Not available')
+  }
+
+  const channelOriginalLabel = (item: ChannelModelPricingRecord) => {
+    const tier = item.official?.channel_original_price
+    return tier ? formatTierPrice(tier) : t('Not available')
+  }
+
   const expressionDisplayLabel = (item: ChannelModelPricingRecord) => {
     const parsed = resolveBillingExpressionDisplay(item.official)
     if (parsed.status === 'missing') return ''
@@ -642,9 +664,37 @@ export function ChannelModelPricingSection(
               {isExpanded ? (
                 <>
                   <div className='text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1'>
-                    <span>
-                      {t('Upstream official price')}: {officialPriceLabel(item)}
-                    </span>
+                    {usesSixPricePreview(props.channelType) ? (
+                      <>
+                        <span>
+                          {t(priceBasisI18nKey('official', props.channelType))}:{' '}
+                          {officialPriceLabel(item)}
+                        </span>
+                        <span>
+                          {t(
+                            priceBasisI18nKey(
+                              'channel_original',
+                              props.channelType
+                            )
+                          )}
+                          : {channelOriginalLabel(item)}
+                        </span>
+                        <span>
+                          {t(
+                            priceBasisI18nKey(
+                              'uter_official',
+                              props.channelType
+                            )
+                          )}
+                          : {cardOriginalLabel(item)}
+                        </span>
+                      </>
+                    ) : (
+                      <span>
+                        {t('Upstream official price')}:{' '}
+                        {officialPriceLabel(item)}
+                      </span>
+                    )}
                     {expressionDisplayLabel(item) ? (
                       <span className='w-full'>
                         {t('Billing expression')}:{' '}
@@ -736,7 +786,10 @@ export function ChannelModelPricingSection(
                       </span>
                     ) : null}
                     <span>
-                      {t('Upstream channel price')}: {upstreamQuoteLabel(item)}
+                      {usesSixPricePreview(props.channelType)
+                        ? t(priceBasisI18nKey('channel', props.channelType))
+                        : t('Upstream channel price')}
+                      : {upstreamQuoteLabel(item)}
                       {canDisplayChannelPrice(item) && item.upstream_quote ? (
                         <Badge variant='outline' className='ml-1 font-normal'>
                           {t(item.upstream_quote.price_basis)}
@@ -795,15 +848,34 @@ export function ChannelModelPricingSection(
                       ) : null}
                     </span>
                     <span className='text-muted-foreground'>
-                      {t('Contract cost')}:{' '}
-                      {item.purchase
-                        ? `${formatUsd(
-                            item.purchase.pricing.input_per_million_usd ??
-                              item.purchase.pricing.per_call_usd ??
-                              item.purchase.pricing.per_second_usd ??
-                              item.purchase.pricing.per_minute_usd
-                          )} ${item.purchase.verified ? t('Verified') : t('Not verified')}`
-                        : t('Not configured')}
+                      {usesSixPricePreview(props.channelType) ? (
+                        <>
+                          {t(priceBasisI18nKey('purchase', props.channelType))}:{' '}
+                          {formatPurchaseCost(item.purchase, t)}
+                          {item.purchase ? (
+                            <Badge
+                              variant='outline'
+                              className='ml-1 font-normal'
+                            >
+                              {item.purchase.verified
+                                ? t('Verified')
+                                : t('Not verified')}
+                            </Badge>
+                          ) : null}
+                        </>
+                      ) : (
+                        <>
+                          {t('Contract cost')}:{' '}
+                          {item.purchase
+                            ? `${formatUsd(
+                                item.purchase.pricing.input_per_million_usd ??
+                                  item.purchase.pricing.per_call_usd ??
+                                  item.purchase.pricing.per_second_usd ??
+                                  item.purchase.pricing.per_minute_usd
+                              )} ${item.purchase.verified ? t('Verified') : t('Not verified')}`
+                            : t('Not configured')}
+                        </>
+                      )}
                     </span>
                     <span className='text-muted-foreground'>
                       {t('Pricing rule')}:{' '}

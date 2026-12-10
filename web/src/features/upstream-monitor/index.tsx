@@ -17,12 +17,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useIsMutating } from '@tanstack/react-query'
-import { Plus } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
+import { Plus } from '@/components/ui/hugeicon-adapter'
 
 import { BillingProbeSettingsCard } from './components/billing-probe-settings-card'
 import { UpstreamMonitorMutateDrawer } from './components/upstream-monitor-mutate-drawer'

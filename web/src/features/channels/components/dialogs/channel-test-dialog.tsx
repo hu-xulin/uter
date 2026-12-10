@@ -23,16 +23,6 @@ import type {
   Table as TanStackTable,
 } from '@tanstack/react-table'
 import {
-  Check,
-  CheckCircle2,
-  Copy,
-  Gauge,
-  Info,
-  Loader2,
-  Settings,
-  Trash2,
-} from '@/components/ui/hugeicon-adapter'
-import {
   type ChangeEvent,
   useCallback,
   useEffect,
@@ -61,6 +51,16 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Combobox } from '@/components/ui/combobox'
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  Gauge,
+  Info,
+  Loader2,
+  Settings,
+  Trash2,
+} from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -1206,9 +1206,7 @@ function TestStatusCell({ result }: { result?: TestResult }) {
     return (
       <StatusBadge variant='info' copyable={false}>
         <Loader2 className='size-4 shrink-0 animate-spin' />
-        <span className='min-w-0 truncate'>
-          {t('Testing...')}
-        </span>
+        <span className='min-w-0 truncate'>{t('Testing...')}</span>
       </StatusBadge>
     )
   }
@@ -1297,12 +1295,12 @@ function FailureResultContent({
           <Button
             variant='outline'
             size='sm'
-            className='h-(--ds-control-sm) w-fit px-2 text-sm'
+            className='h-(--ds-control-sm) w-fit text-sm'
             onClick={() =>
               window.open('/system-settings/billing/model-pricing', '_blank')
             }
           >
-            <Settings className='mr-1 size-4 shrink-0' />
+            <Settings className='size-4 shrink-0' />
             {t('Go to Settings')}
           </Button>
         )}
@@ -1310,11 +1308,11 @@ function FailureResultContent({
           <Button
             variant='ghost'
             size='sm'
-            className='h-(--ds-control-sm) w-fit px-2 text-sm'
+            className='h-(--ds-control-sm) w-fit text-sm'
             aria-haspopup='dialog'
             onClick={() => onOpenDetails({ model, summary, details })}
           >
-            <Info className='mr-1 size-4 shrink-0' />
+            <Info className='size-4 shrink-0' />
             {t('Details')}
           </Button>
         )}
@@ -1383,9 +1381,9 @@ function FailureDetailsSheet({
                 onClick={() => copyToClipboard(details.details)}
               >
                 {copiedText === details.details ? (
-                  <Check className='mr-2 h-4 w-4 text-success' />
+                  <Check className='text-success h-4 w-4' />
                 ) : (
-                  <Copy className='mr-2 h-4 w-4' />
+                  <Copy className='h-4 w-4' />
                 )}
                 {t('Copy')}
               </Button>

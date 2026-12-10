@@ -987,6 +987,35 @@ func checkAndPersistChannelUpstreamModelUpdates(
 	return checkAndPersistChannelUpstreamModelUpdatesWithContext(context.Background(), channel, settings, force, allowAutoApply)
 }
 
+// resolveChannelUpstreamSyncPolicy resolves the single wizard contract. Legacy
+// channels that never saved a pricing schedule fall back to detect-only
+// behaviour when their old check switch is still on, so an upgrade never
+// silently stops their model detection.
+func resolveChannelUpstreamSyncPolicy(
+	channelID int,
+	settings *dto.ChannelOtherSettings,
+) service.UpstreamSyncPolicy {
+	policy := service.ResolveUpstreamSyncPolicy(channelID)
+	if !policy.Enabled && settings != nil && settings.UpstreamModelUpdateCheckEnabled {
+		return service.UpstreamSyncPolicy{
+			Enabled: true,
+			Mode:    service.ChannelModelListModeManual,
+		}
+	}
+	return policy
+}
+
+// channelManagedByPricingSchedule reports whether the channel carries an
+// explicit entry in the pricing schedule. Only the system-settings channel
+// panel writes that entry, so its presence is the boundary between the two
+// independent channel panels: channels owned by the schedule follow the single
+// sync-strategy policy, while channels edited in the /channels panel keep their
+// own "Auto Sync Upstream Models" switch.
+func channelManagedByPricingSchedule(channelID int) bool {
+	_, explicit := service.GetChannelPricingSchedule(channelID)
+	return explicit
+}
+
 func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 	ctx context.Context,
 	channel *model.Channel,
@@ -996,8 +1025,17 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 ) (modelsChanged bool, autoAdded int, err error) {
 	ctx, _ = service.WithUterAPIUpstreamCache(ctx)
 	now := common.GetTimestamp()
+	policy := resolveChannelUpstreamSyncPolicy(channel.Id, settings)
 	if !force {
+		// The global task interval remains a floor; a channel may only slow its
+		// own detection down, never bypass the configured minimum.
 		minInterval := getUpstreamModelUpdateMinCheckIntervalSeconds()
+		if policy.DetectionIntervalMinutes > 0 {
+			configured := int64(policy.DetectionIntervalMinutes) * 60
+			if configured > minInterval {
+				minInterval = configured
+			}
+		}
 		if settings.UpstreamModelUpdateLastCheckTime > 0 &&
 			now-settings.UpstreamModelUpdateLastCheckTime < minInterval {
 			return false, 0, nil
@@ -1011,8 +1049,12 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 	}
 	// Re-read after network I/O. The channel may have been edited while the
 	// upstream request was in flight; never persist its stale model list or
-	// stale settings over the operator's newer save.
-	currentChannel, reloadErr := model.GetChannelById(channel.Id, true)
+	// stale settings over the operator's newer save. This helper is shared by
+	// the relay and Channel Settings entry points, so the reload must resolve
+	// the id space exactly like the caller did; a bare GetChannelById would
+	// look up a settings id in the relay channels table and fail with
+	// "record not found".
+	currentChannel, reloadErr := model.GetChannelByIDForPricing(channel.Id, true)
 	if reloadErr != nil {
 		return false, 0, reloadErr
 	}
@@ -1022,40 +1064,55 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 	channel = currentChannel
 	*settings = channel.GetOtherSettings()
 	settings.UpstreamModelUpdateLastCheckTime = now
+	// The detection half is shared, but persistence is not: settings channels
+	// must write channel_settings even when an upstream id happens to match a
+	// relay channel. Selecting the twin once here keeps every later write in
+	// the caller's id space, including auto-apply and staged review state.
+	persistUpstreamModelSettings := updateChannelUpstreamModelSettings
+	applyUpstreamModelUpdates := applyChannelUpstreamModelUpdates
+	if model.IsChannelSettingID(channel.Id) {
+		persistUpstreamModelSettings = updateChannelSettingUpstreamModelSettings
+		applyUpstreamModelUpdates = applyChannelSettingUpstreamModelUpdates
+	}
 	if fetchErr != nil {
-		if err = updateChannelUpstreamModelSettings(channel, *settings, false); err != nil {
+		if err = persistUpstreamModelSettings(channel, *settings, false); err != nil {
 			return false, 0, err
 		}
 		return false, 0, fetchErr
 	}
 
-	// MANUAL keeps the operator's selected set as the upper bound: newly
-	// discovered upstream models remain staged for review and are never added
-	// automatically. A selected model that is absent from a successfully fetched
-	// authoritative catalogue is different: when the channel's update schedule
-	// is enabled, remove that stale selection so it cannot remain routable as a
-	// dead model. FOLLOW_ALL additions require both the explicit "mirror upstream
-	// model list" setting and the separate upstream auto-sync opt-in.
+	// The wizard's single policy owns both directions now. Manual mode never
+	// adds models outside the operator's selection but does remove selections
+	// the upstream catalogue no longer offers; upstream mode mirrors both ways;
+	// review mode stages everything and applies nothing.
 	settings.UpstreamModelUpdateLastDetectedModels = pendingAddModels
 	settings.UpstreamModelUpdateLastRemovedModels = pendingRemoveModels
 
-	if err = updateChannelUpstreamModelSettings(channel, *settings, false); err != nil {
+	if err = persistUpstreamModelSettings(channel, *settings, false); err != nil {
 		return false, autoAdded, err
 	}
 
-	schedule, scheduleExplicit := service.GetChannelPricingSchedule(channel.Id)
-	autoRemoveMissing := scheduleExplicit && schedule.Enabled
-	autoMirrorUpstream := service.ChannelAutoModelListSyncEnabled(channel.Id)
-	shouldApplyRemovals := autoRemoveMissing && len(pendingRemoveModels) > 0
-	shouldApplyAdditions := autoMirrorUpstream && len(pendingAddModels) > 0
-	if allowAutoApply &&
-		(shouldApplyRemovals || (settings.UpstreamModelUpdateAutoSyncEnabled && shouldApplyAdditions)) {
-		additions := pendingAddModels
-		if !settings.UpstreamModelUpdateAutoSyncEnabled || !autoMirrorUpstream {
-			additions = nil
-		}
-		added, _, _, _, changed, applyErr := applyChannelUpstreamModelUpdates(
-			channel, additions, nil, pendingRemoveModels,
+	// The wizard's single policy owns both directions for channels that the
+	// pricing schedule owns. Channels edited in the /channels panel never write
+	// a schedule entry, so they keep their own opt-ins instead: additions need
+	// the "Auto Sync Upstream Models" switch and removals need an explicit
+	// enabled schedule, exactly as before the two panels were split.
+	scheduleOwned := channelManagedByPricingSchedule(channel.Id)
+
+	additions := pendingAddModels
+	if !policy.AddNewUpstreamModels() {
+		additions = nil
+	}
+	if len(additions) > 0 && !scheduleOwned && !settings.UpstreamModelUpdateAutoSyncEnabled {
+		additions = nil
+	}
+	removals := pendingRemoveModels
+	if !policy.RemoveStaleSelectedModels() || !scheduleOwned {
+		removals = nil
+	}
+	if allowAutoApply && (len(additions) > 0 || len(removals) > 0) {
+		added, _, _, _, changed, applyErr := applyUpstreamModelUpdates(
+			channel, additions, nil, removals,
 		)
 		if applyErr != nil {
 			return false, autoAdded, applyErr
@@ -1303,16 +1360,16 @@ scanLoop:
 			}
 
 			settings := channel.GetOtherSettings()
-			// Mirroring the upstream model list is an explicit opt-in saved in
-			// the Automatic updates panel. It must work even when the separate
-			// "detect upstream model changes" switch was never enabled.
-			mirrorUpstream := service.ChannelAutoModelListSyncEnabled(channel.Id)
-			if !settings.UpstreamModelUpdateCheckEnabled && !mirrorUpstream {
+			// The wizard's enable switch is now the single gate for detection.
+			// Legacy channels without a saved schedule still run when their old
+			// check switch is on; resolveChannelUpstreamSyncPolicy owns that bridge.
+			policy := resolveChannelUpstreamSyncPolicy(channel.Id, &settings)
+			if !policy.Enabled {
 				continue
 			}
 
 			checkedChannels++
-			modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdatesWithContext(ctx, channel, &settings, force, allowAutoApply || mirrorUpstream)
+			modelsChanged, autoAdded, err := checkAndPersistChannelUpstreamModelUpdatesWithContext(ctx, channel, &settings, force, allowAutoApply)
 			if err != nil {
 				failedChannels++
 				failedChannelIDs = append(failedChannelIDs, channel.Id)

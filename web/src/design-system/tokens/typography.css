@@ -57,13 +57,16 @@ For commercial licensing, please contact support@uter.ai
  * mono 档另有两个**等宽专用派生档**，只在等宽场景出现，不占十档位置
  * （详见 00-UTER-DESIGN-SYSTEM-OVERVIEW.md §1.5「mono 档位」）：
  *
- *   mono-code  13 / 400 / 20  固定高度的等宽代码容器（首页代码卡片、编辑器视口）
+ *   mono-code  14 / 400 / 22  等宽代码块 / 编辑器视口（2026-12-10 用户裁定：
+ *                             全站代码 14px，仅首页 hero 演示区用 mono 13/20）
  *   mono-page-title    20 / 600 / 26  用等宽字形的页面标题（定价页模型详情标题）
  *   mono-section-title 16 / 600 / 22  用等宽字形的区块标题（定价页卡片模型名）
  *
  * 正文等宽定为 13px（规范 v1.2）：与密集数据档 dense 同高，等宽字形比
- * Inter 宽，13px 等宽与 14px 正文并排视觉等重；整块等宽的代码展示区
- * （mono-code）同值，固定高度卡片里的行数与不溢出。
+ * Inter 宽，13px 等宽与 14px 正文并排视觉等重。整块等宽的代码展示区
+ * （mono-code）自 2026-12-10 起统一到 14/22，与正文同档 —— 12px 的旧硬
+ * 编码已废止；只有首页 hero 终端演示区仍用 13/20（`text-mono`），因为它是
+ * 装饰性的产品截图，不是需要逐行阅读的配置。
  *
  * ⚠️ 必须声明在 `@theme` 里，不能写在 `:root`。
  * Tailwind v4 只从 `@theme` 读取主题值：写在 `:root` 的 `--text-*`
@@ -99,8 +102,10 @@ For commercial licensing, please contact support@uter.ai
   --text-mono-base: 0.875rem; /* 14px — UDS 8.0.0 §1.5 mono-base：代码、技术信息 */
   --text-mono-base--line-height: 1.375rem; /* 22px */
 
-  --text-mono-code: 0.8125rem; /* 13px — 固定高度的等宽代码容器（首页代码卡片、编辑器视口） */
-  --text-mono-code--line-height: 1.25rem; /* 20px */
+  /* 代码块 / 编辑器视口：14/22，与 mono-base 同值。两者语义不同（一个是
+   * 容器场景，一个是通用代码文本），取值相同避免同一屏出现两种代码字号。 */
+  --text-mono-code: 0.875rem; /* 14px — 等宽代码块 / 编辑器视口 */
+  --text-mono-code--line-height: 1.375rem; /* 22px */
 
   /* 等宽标题派生档：两档同族不同层级，正文主档 20px/16px 的等宽对应。
    * mono-page-title 给详情页模型名（页面级），mono-section-title 给卡片
@@ -193,7 +198,7 @@ For commercial licensing, please contact support@uter.ai
   --text-mono-base--line-height: 1.625rem; /* 26px */
   --text-dense: 1.0625rem; /* 17px — dense 大字档同步放大 */
   --text-dense--line-height: 1.625rem; /* 26px */
-  --text-mono-code: 1.0625rem; /* 17px */
+  --text-mono-code: 1.125rem; /* 18px — 与 mono-base 同值（基准态两档同值，放大后保持） */
   --text-mono-code--line-height: 1.625rem; /* 26px */
   --text-mono-page-title: 1.625rem; /* 26px — 基准 20px 按 ~1.3× 放大 */
   --text-mono-page-title--line-height: 2.125rem; /* 34px */

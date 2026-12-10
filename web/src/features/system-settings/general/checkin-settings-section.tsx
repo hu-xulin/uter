@@ -103,7 +103,7 @@ export function CheckinSettingsSection({
     },
   })
 
-  const { isDirty, isSubmitting } = form.formState
+  const { isSubmitting } = form.formState
   const enabled = useWatch({ control: form.control, name: 'enabled' })
 
   // Watched live so the USD-equivalent hint recomputes on every keystroke,
@@ -156,7 +156,6 @@ export function CheckinSettingsSection({
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending || isSubmitting}
-            isSaveDisabled={!isDirty}
             saveLabel='Save check-in settings'
           />
           <FormField

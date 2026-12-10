@@ -70,7 +70,7 @@
 
 ## 3. 数据迁移报告（本地库只读扫描）
 
-对本地 `one-api.db`（544 行 `channel_model_pricing`）执行只读统计：
+对本地 `uter.db`（544 行 `channel_model_pricing`）执行只读统计：
 
 | 指标 | 数量 |
 |---|---|

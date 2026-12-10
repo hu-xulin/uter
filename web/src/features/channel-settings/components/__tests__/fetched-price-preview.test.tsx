@@ -18,6 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import i18next from 'i18next'
 import type { ComponentProps } from 'react'
 import { beforeEach, expect, test, vi } from 'vitest'
 
@@ -31,7 +32,10 @@ import {
   CHANNEL_TYPE_UTER_ROUTE,
   usesSixPricePreview,
 } from '../../constants'
-import type { ChannelOfficialPricingTier } from '../../types'
+import type {
+  ChannelModelPricingRecord,
+  ChannelOfficialPricingTier,
+} from '../../types'
 import {
   FetchedPricePreview,
   PricePreviewTable,
@@ -534,7 +538,7 @@ const sixPriceTier = (
 
 test.each<SixPriceCase>([
   {
-    name: '六价齐全时按官网官方价/优特官方价/渠道原始价/渠道销售价/折扣比例逐列展示',
+    name: '六价齐全时按官网原价/优特原价/渠道原价/渠道销售价/折扣比例逐列展示',
     officialTiers: [sixPriceTier(5, 25)],
     cardTier: sixPriceTier(4, 20),
     originalTier: sixPriceTier(0.617, 3.085),
@@ -545,27 +549,27 @@ test.each<SixPriceCase>([
       '$4.0000 / $20.0000',
       '$0.6170 / $3.0850',
       '$0.5553 / $2.7765',
-      '1.39折 / 1.39折',
+      '13.9% / 13.9%',
     ],
   },
   {
-    name: '优特官方价缺失时该列与折扣列都不可用，官网价与渠道价照常显示',
+    name: '优特原价缺失时该列与折扣列都不可用，官网价与渠道价照常显示',
     officialTiers: [sixPriceTier(5, 25)],
     quoteInput: 0.5553,
     quoteOutput: 2.7765,
     expected: ['$5.0000 / $25.0000', '$0.5553 / $2.7765', '—'],
   },
   {
-    name: '官网官方价缺失时只显示不可用，不影响优特官方价与渠道原始价',
+    name: '官网原价缺失时只显示不可用，不影响优特原价与渠道原价',
     officialTiers: [],
     cardTier: sixPriceTier(4, 20),
     originalTier: sixPriceTier(0.617, 3.085),
     quoteInput: 0.5553,
     quoteOutput: 2.7765,
-    expected: ['$4.0000 / $20.0000', '$0.6170 / $3.0850', '1.39折 / 1.39折'],
+    expected: ['$4.0000 / $20.0000', '$0.6170 / $3.0850', '13.9% / 13.9%'],
   },
   {
-    name: '优特官方价为零或负数时不渲染 Infinity 折扣',
+    name: '优特原价为零或负数时不渲染 Infinity 折扣',
     officialTiers: [sixPriceTier(5, 25)],
     cardTier: sixPriceTier(0, 0),
     quoteInput: 0.5553,
@@ -595,7 +599,7 @@ test.each<SixPriceCase>([
   render(<SixPricePreviewTable items={[row]} />)
 
   expect(screen.getByText('Vendor official price')).toBeVisible()
-  expect(screen.getByText('Uter official price')).toBeVisible()
+  expect(screen.getByText('Uter original price')).toBeVisible()
   expect(screen.getByText('Channel original price')).toBeVisible()
   expect(screen.getByText('Channel sale price')).toBeVisible()
   expect(screen.getByText('Discount rate')).toBeVisible()
@@ -605,7 +609,7 @@ test.each<SixPriceCase>([
   }
 })
 
-test('六价表逐维展示优特官方价与渠道销售价的 1h/12h 缓存写和图片输出/缓存', () => {
+test('六价表逐维展示优特原价与渠道销售价的 1h/12h 缓存写和图片输出/缓存', () => {
   const row = {
     ...pricingItem(),
     model_name: 'qwen3.8-max',
@@ -664,7 +668,35 @@ test('六价表在 per-unit 模型上按首档归一化金额计算单一折扣�
     },
   }
   render(<SixPricePreviewTable items={[row]} />)
-  expect(screen.getByText('1.39折')).toBeVisible()
+  expect(screen.getByText('13.9%')).toBeVisible()
+})
+
+test('中文界面折扣比例仍按折展示', async () => {
+  const row = {
+    ...pricingItem(),
+    official: {
+      ...pricingItem().official,
+      tiers: [{ range_name: 'base', unit: 'per_second', per_unit_usd: 5 }],
+      card_original_price: {
+        range_name: 'base',
+        unit: 'per_second',
+        per_unit_usd: 2,
+      },
+    },
+    upstream_quote: {
+      ...pricingItem().upstream_quote,
+      unit: 'per_second',
+      per_unit_usd: 0.278,
+    },
+  }
+  const previousLanguage = i18next.language
+  await i18next.changeLanguage('zhCN')
+  try {
+    render(<SixPricePreviewTable items={[row]} />)
+    expect(screen.getByText('1.39折')).toBeVisible()
+  } finally {
+    await i18next.changeLanguage(previousLanguage)
+  }
 })
 
 // 回归守卫：优特-Router(1002) 的获取价格页必须与优特-Claude(1003) 一样展示
@@ -680,60 +712,81 @@ test('usesSixPricePreview covers Router 1002 / Claude 1003 / GPT 1004 / Bailian 
   expect(usesSixPricePreview(undefined)).toBe(false)
 })
 
-test.each([
-  ['Uter-Router 1002', CHANNEL_TYPE_UTER_ROUTE],
-  ['Uter-Claude 1003', CHANNEL_TYPE_UTER_CLAUDE],
-])(
-  'FetchedPricePreview renders six-price grid for %s',
-  async (_label, channelType) => {
-    vi.spyOn(api, 'get').mockResolvedValue({
-      data: { success: true, data: { channel_id: 7, items: [pricingItem()] } },
-    })
-    renderPreview({ channelType })
-    expect(await screen.findByText('qwen-plus')).toBeVisible()
-    // 六价表专有表头，四列表没有这些列。
-    const usesRouterNames = channelType === CHANNEL_TYPE_UTER_ROUTE
-    const officialLabel = usesRouterNames
-      ? 'Router official price'
-      : 'Uter official price'
-    const channelOriginalLabel = usesRouterNames
-      ? 'Dreamrouter catalogue price'
-      : 'Channel original price'
-    const channelSaleLabel = usesRouterNames
-      ? 'Dreamrouter sale price'
-      : 'Channel sale price'
-    expect(screen.getByText('Vendor official price')).toBeVisible()
-    expect(screen.getByText(officialLabel)).toBeVisible()
-    expect(screen.getByText(channelOriginalLabel)).toBeVisible()
-    expect(screen.getByText(channelSaleLabel)).toBeVisible()
-    expect(screen.getByText('Discount rate')).toBeVisible()
-    expect(screen.queryByText('Channel discount')).toBeNull()
+test('FetchedPricePreview renders Uter-Router five-price grid without discount or expression', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { channel_id: 7, items: [pricingItem()] } },
+  })
+  renderPreview({ channelType: CHANNEL_TYPE_UTER_ROUTE })
+  expect(await screen.findByText('qwen-plus')).toBeVisible()
+  expect(screen.getByText('Vendor official price')).toBeVisible()
+  expect(screen.getByText('Channel original price')).toBeVisible()
+  expect(screen.getByText('Uter original price')).toBeVisible()
+  expect(screen.getByText('Channel sale price')).toBeVisible()
+  expect(screen.getByText('Uter purchase price')).toBeVisible()
+  expect(screen.queryByText('Discount rate')).toBeNull()
+  expect(screen.queryByText('Billing expression')).toBeNull()
+  expect(screen.queryByText('Uter sale price')).toBeNull()
+  // 三品牌统一命名后 Router 专属旧名字必须彻底消失，避免两套叫法。
+  expect(screen.queryByText('Router vendor original price')).toBeNull()
+  expect(screen.queryByText('Router channel original price')).toBeNull()
+  expect(screen.queryByText('Router official base price')).toBeNull()
+  expect(screen.queryByText('Router channel sale price')).toBeNull()
+  expect(screen.queryByText('Router purchase cost')).toBeNull()
+  expect(screen.queryByText('Dreamrouter catalogue price')).toBeNull()
+  expect(screen.queryByText('Dreamrouter sale price')).toBeNull()
+  expect(screen.queryByText('Router official price')).toBeNull()
+})
 
-    // 优特-Router 必须使用新名字；其他渠道保持旧名字，不能互相串用。
-    if (usesRouterNames) {
-      expect(screen.queryByText('Uter official price')).toBeNull()
-      expect(screen.queryByText('Channel original price')).toBeNull()
-      expect(screen.queryByText('Channel sale price')).toBeNull()
-    } else {
-      expect(screen.queryByText('Router official price')).toBeNull()
-      expect(screen.queryByText('Dreamrouter catalogue price')).toBeNull()
-      expect(screen.queryByText('Dreamrouter sale price')).toBeNull()
-    }
-  }
-)
+test('FetchedPricePreview keeps Uter-Claude six-price grid unchanged', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { channel_id: 7, items: [pricingItem()] } },
+  })
+  renderPreview({ channelType: CHANNEL_TYPE_UTER_CLAUDE })
+  expect(await screen.findByText('qwen-plus')).toBeVisible()
+  expect(screen.getByText('Vendor official price')).toBeVisible()
+  expect(screen.getByText('Uter original price')).toBeVisible()
+  expect(screen.getByText('Channel original price')).toBeVisible()
+  expect(screen.getByText('Channel sale price')).toBeVisible()
+  expect(screen.getByText('Discount rate')).toBeVisible()
+  expect(screen.queryByText('Router vendor original price')).toBeNull()
+  expect(screen.queryByText('Router channel original price')).toBeNull()
+  expect(screen.queryByText('Router official base price')).toBeNull()
+  expect(screen.queryByText('Router channel sale price')).toBeNull()
+  expect(screen.queryByText('Router purchase cost')).toBeNull()
+  expect(screen.queryByText('Router official price')).toBeNull()
+  expect(screen.queryByText('Dreamrouter catalogue price')).toBeNull()
+  expect(screen.queryByText('Dreamrouter sale price')).toBeNull()
+})
 
-test('SixPricePreviewTable uses Router names only for Uter-Router 1002', () => {
+function headerLabels(): string[] {
+  const header = screen.getByText('Model').parentElement
+  return [...(header?.children ?? [])].map((node) => node.textContent ?? '')
+}
+
+test('SixPricePreviewTable uses unified price names and Router five-price order only for Uter-Router 1002', () => {
   const row = pricingItem()
-  const { unmount } = render(
+  const router = render(
     <SixPricePreviewTable items={[row]} channelType={CHANNEL_TYPE_UTER_ROUTE} />
   )
-  expect(screen.getByText('Router official price')).toBeVisible()
-  expect(screen.getByText('Dreamrouter catalogue price')).toBeVisible()
-  expect(screen.getByText('Dreamrouter sale price')).toBeVisible()
-  expect(screen.queryByText('Uter official price')).toBeNull()
-  expect(screen.queryByText('Channel original price')).toBeNull()
-  expect(screen.queryByText('Channel sale price')).toBeNull()
-  unmount()
+  expect(headerLabels()).toEqual([
+    'Model',
+    'Vendor official price',
+    'Channel original price',
+    'Uter original price',
+    'Channel sale price',
+    'Uter purchase price',
+  ])
+  expect(screen.queryByText('Discount rate')).toBeNull()
+  expect(screen.queryByText('Billing expression')).toBeNull()
+  expect(screen.queryByText('Uter sale price')).toBeNull()
+  expect(screen.queryByText('Router vendor original price')).toBeNull()
+  expect(screen.queryByText('Router channel original price')).toBeNull()
+  expect(screen.queryByText('Router official base price')).toBeNull()
+  expect(screen.queryByText('Router channel sale price')).toBeNull()
+  expect(screen.queryByText('Router purchase cost')).toBeNull()
+  expect(screen.queryByText('Dreamrouter catalogue price')).toBeNull()
+  expect(screen.queryByText('Dreamrouter sale price')).toBeNull()
+  router.unmount()
 
   render(
     <SixPricePreviewTable
@@ -741,12 +794,216 @@ test('SixPricePreviewTable uses Router names only for Uter-Router 1002', () => {
       channelType={CHANNEL_TYPE_UTER_CLAUDE}
     />
   )
-  expect(screen.getByText('Uter official price')).toBeVisible()
-  expect(screen.getByText('Channel original price')).toBeVisible()
-  expect(screen.getByText('Channel sale price')).toBeVisible()
+  expect(headerLabels()).toEqual([
+    'Model',
+    'Vendor official price',
+    'Uter original price',
+    'Channel original price',
+    'Channel sale price',
+    'Discount rate',
+    'Billing expression',
+  ])
+  expect(screen.queryByText('Uter purchase price')).toBeNull()
   expect(screen.queryByText('Router official price')).toBeNull()
   expect(screen.queryByText('Dreamrouter catalogue price')).toBeNull()
   expect(screen.queryByText('Dreamrouter sale price')).toBeNull()
+  expect(screen.queryByText('Router purchase cost')).toBeNull()
+})
+
+type RouterFourPriceCase = {
+  name: string
+  officialTiers: ChannelOfficialPricingTier[]
+  cardTier?: ChannelOfficialPricingTier
+  originalTier?: ChannelOfficialPricingTier
+  quoteInput?: number
+  quoteOutput?: number
+  quoteUnit?: string
+  quotePerUnit?: number
+  quoteBasis?: string
+  expected: Array<[string, number]>
+}
+
+test.each<RouterFourPriceCase>([
+  {
+    name: '四类价格齐全时按官网价/渠道原价/优特原价/渠道售价顺序展示精确值',
+    officialTiers: [sixPriceTier(5, 25)],
+    originalTier: sixPriceTier(0.617, 3.085),
+    cardTier: sixPriceTier(4, 20),
+    quoteInput: 0.5553,
+    quoteOutput: 2.7765,
+    expected: [
+      ['$5.0000 / $25.0000', 1],
+      ['$0.6170 / $3.0850', 1],
+      ['$4.0000 / $20.0000', 1],
+      ['$0.5553 / $2.7765', 1],
+    ],
+  },
+  {
+    name: '官网原价缺失时只影响第一列',
+    officialTiers: [],
+    originalTier: sixPriceTier(0.617, 3.085),
+    cardTier: sixPriceTier(4, 20),
+    quoteInput: 0.5553,
+    quoteOutput: 2.7765,
+    expected: [
+      ['Not available', 1],
+      ['$0.6170 / $3.0850', 1],
+      ['$4.0000 / $20.0000', 1],
+      ['$0.5553 / $2.7765', 1],
+    ],
+  },
+  {
+    name: '渠道原价与优特原价缺失时各自显示不可用且不互相回填',
+    officialTiers: [sixPriceTier(5, 25)],
+    quoteInput: 0.5553,
+    quoteOutput: 2.7765,
+    expected: [
+      ['$5.0000 / $25.0000', 1],
+      ['Not available', 2],
+      ['$0.5553 / $2.7765', 1],
+    ],
+  },
+  {
+    name: '官方参考价冒充渠道报价时渠道售价显示不可用',
+    officialTiers: [sixPriceTier(5, 25)],
+    originalTier: sixPriceTier(0.617, 3.085),
+    cardTier: sixPriceTier(4, 20),
+    quoteInput: 99,
+    quoteOutput: 99,
+    quoteBasis: 'OFFICIAL_REFERENCE',
+    expected: [
+      ['$5.0000 / $25.0000', 1],
+      ['$0.6170 / $3.0850', 1],
+      ['$4.0000 / $20.0000', 1],
+      ['Not available', 1],
+    ],
+  },
+  {
+    name: '按秒模型四列均显示单一金额和单位',
+    officialTiers: [{ range_name: 'base', unit: 'per_second', per_unit_usd: 5 }],
+    originalTier: { range_name: 'base', unit: 'per_second', per_unit_usd: 0.617 },
+    cardTier: { range_name: 'base', unit: 'per_second', per_unit_usd: 0.4 },
+    quoteUnit: 'per_second',
+    quotePerUnit: 0.278,
+    expected: [
+      ['$5.0000 · Per second', 1],
+      ['$0.6170 · Per second', 1],
+      ['$0.4000 · Per second', 1],
+      ['$0.2780 · Per second', 1],
+    ],
+  },
+])('Uter-Router 四价表 $name', (caseItem) => {
+  const base = pricingItem()
+  const row = {
+    ...base,
+    model_name: 'router-model',
+    provider: 'uterroute',
+    pricing_status: 'configured',
+    official: {
+      ...base.official,
+      tiers: caseItem.officialTiers,
+      card_original_price: caseItem.cardTier,
+      channel_original_price: caseItem.originalTier,
+    },
+    upstream_quote: {
+      ...base.upstream_quote,
+      price_basis: caseItem.quoteBasis ?? 'CHANNEL_DISCOUNT',
+      source: 'uterroute-expression',
+      unit: caseItem.quoteUnit ?? base.upstream_quote.unit,
+      input_per_million_usd: caseItem.quoteInput,
+      output_per_million_usd: caseItem.quoteOutput,
+      per_unit_usd: caseItem.quotePerUnit,
+    },
+  }
+  render(
+    <SixPricePreviewTable items={[row]} channelType={CHANNEL_TYPE_UTER_ROUTE} />
+  )
+
+  for (const [text, count] of caseItem.expected) {
+    expect(screen.getAllByText(text)).toHaveLength(count)
+  }
+  if (caseItem.quoteBasis === 'OFFICIAL_REFERENCE') {
+    expect(screen.queryByText('$99.0000 / $99.0000')).toBeNull()
+  }
+})
+
+type RouterPurchaseCostCase = {
+  name: string
+  purchase?: ChannelModelPricingRecord['purchase']
+  expected: string
+}
+
+/**
+ * ⑤ 优特进价的展示矩阵：未配置、表达式首档、按秒、按次四种形态。
+ * 采购价只能显示后端下发的真实金额，缺金额时必须落到「未配置」，
+ * 绝不能拿 ③ 渠道原价或 ④ 渠道售价顶上。
+ */
+test.each<RouterPurchaseCostCase>([
+  {
+    name: '无采购价契约时显示未配置',
+    purchase: undefined,
+    expected: 'Not configured',
+  },
+  {
+    name: '表达式采购价带首档金额时显示 input / output',
+    purchase: {
+      verified: false,
+      pricing: {
+        mode: 'tiered_expr',
+        billing_expr: 'tier("channel", p * 0.5 + c * 2)',
+        tiers: [
+          {
+            range_name: 'channel',
+            unit: 'per_1m_token',
+            input_per_million_usd: 0.5,
+            output_per_million_usd: 2,
+          },
+        ],
+        updated_at: 1,
+      },
+    },
+    expected: '$0.5000 / $2.0000',
+  },
+  {
+    name: '按秒采购价显示单一金额与单位',
+    purchase: {
+      verified: false,
+      pricing: { mode: 'per_second', per_second_usd: 0.0172, updated_at: 1 },
+    },
+    expected: '$0.0172 · Per second',
+  },
+  {
+    name: '按次采购价显示单一金额与单位',
+    purchase: {
+      verified: true,
+      pricing: { mode: 'per_call', per_call_usd: 0.01, updated_at: 1 },
+    },
+    expected: '$0.0100 · Per call',
+  },
+])('Uter-Router 优特进价列 $name', (caseItem) => {
+  const base = pricingItem()
+  const row = {
+    ...base,
+    model_name: 'router-model',
+    provider: 'uterroute',
+    official: {
+      ...base.official,
+      tiers: [sixPriceTier(5, 25)],
+      card_original_price: sixPriceTier(4, 20),
+      channel_original_price: sixPriceTier(4, 20),
+    },
+    upstream_quote: {
+      ...base.upstream_quote,
+      price_basis: 'CHANNEL_DISCOUNT',
+      input_per_million_usd: 0.5553,
+      output_per_million_usd: 2.7765,
+    },
+    purchase: caseItem.purchase,
+  }
+  render(
+    <SixPricePreviewTable items={[row]} channelType={CHANNEL_TYPE_UTER_ROUTE} />
+  )
+  expect(screen.getByText(caseItem.expected)).toBeVisible()
 })
 
 test('FetchedPricePreview keeps legacy four-column table for Uter-API 1001', async () => {
@@ -757,5 +1014,5 @@ test('FetchedPricePreview keeps legacy four-column table for Uter-API 1001', asy
   expect(await screen.findByText('qwen-plus')).toBeVisible()
   expect(screen.getByText('Official price')).toBeVisible()
   expect(screen.getByText('Channel discount')).toBeVisible()
-  expect(screen.queryByText('Uter official price')).toBeNull()
+  expect(screen.queryByText('Uter original price')).toBeNull()
 })

@@ -14,8 +14,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/shopspring/decimal"
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
 // UterRouteUpstreamSnapshotKey stores UterRoute's official catalog and
@@ -866,6 +868,107 @@ func uterRouteChannelExpressionPricing(
 	return string(encoded), true
 }
 
+// uterRoutePurchasePricing 是优特-Router ⑤优特进价的唯一构造点。
+//
+// 输入是 ④渠道售价的 internalPricing（已含上游分组折扣），输出是同一份契约
+// 再乘「充值成本率 ÷ USD 汇率」的采购成本。这样 ⑤ 与 ④ 天然逐维同构：同一
+// 档位、同一维度集合，只是金额整体放大成本率汇率倍。绝不另取 group_ratio
+// 重算，否则同一模型的进价会与售价脱钩。
+//
+// 任一维度缩放失败、表达式不可执行或契约校验不通过时返回 false，让该模型
+// 保持「未配置」，绝不用 ③渠道原价或 ④渠道售价冒充进价。
+func uterRoutePurchasePricing(
+	channelPricing string,
+	channelPriceTier *model.ChannelPricingTier,
+	factor decimal.Decimal,
+) (string, bool) {
+	raw := strings.TrimSpace(channelPricing)
+	if raw == "" || !factor.IsPositive() {
+		return "", false
+	}
+	var pricing model.ChannelInternalPricing
+	if err := common.UnmarshalJsonStr(raw, &pricing); err != nil {
+		return "", false
+	}
+	if pricing.Mode == model.ChannelPricingModeTieredExpr {
+		// 表达式必须逐系数缩放：整体包一层 "(expr) * factor" 会让 fixed()
+		// 分支漏乘，计费引擎会直接判为不可执行。
+		converted, ok := scaleBillingExprByDecimal(pricing.BillingExpr, factor)
+		if !ok {
+			return "", false
+		}
+		pricing.BillingExpr = converted
+	}
+	scaleChannelInternalPricing(&pricing, factor)
+	// tiered_expr 契约只带规则不带金额，运营在「优特进价」列需要看到钱。
+	// 用 ④渠道售价的首档（已含上游分组折扣）乘同一因子得到 ⑤ 首档，保证
+	// 两列金额同源；完整维度仍由 BillingExpr 承载，缺失维度保持 nil，
+	// 绝不用文本价补齐。必须在 scaleChannelInternalPricing 之后写入，
+	// 否则会被二次缩放。
+	if pricing.Mode == model.ChannelPricingModeTieredExpr && channelPriceTier != nil {
+		tier := channelPricingTierAsInternalTier(channelPriceTier)
+		scaleChannelInternalTier(&tier, factor)
+		pricing.Tiers = []model.ChannelInternalPricingTier{tier}
+	}
+	// 采购价不是「上游折扣价」：折扣身份只属于 ④，保留原值会让人误读成
+	// 进价里还带一层折扣。来源改写为采购专用标识，供写入守卫与审计识别。
+	pricing.DiscountGroup = ""
+	pricing.DiscountModelGroup = ""
+	pricing.DiscountRatio = 0
+	pricing.Source = genericPricingRecordSource("uterroute") + "#purchase"
+	pricing.UpdatedAt = time.Now().Unix()
+
+	cost := model.ChannelPurchaseCost{
+		Pricing:   pricing,
+		Verified:  false,
+		Source:    pricing.Source,
+		UpdatedAt: pricing.UpdatedAt,
+	}
+	if err := model.GuardPriceWriteBySource("purchase_pricing", cost.Source, model.ChannelPricingOwnerOperator); err != nil {
+		return "", false
+	}
+	if err := model.ValidateChannelPurchaseCost(&cost); err != nil {
+		return "", false
+	}
+	encoded, err := common.Marshal(cost)
+	if err != nil {
+		return "", false
+	}
+	return string(encoded), true
+}
+
+// channelPricingTierAsInternalTier 把 ④渠道售价的首档 tier 转成采购价的档位
+// 形状。两者是同一组维度的两种命名（ChannelPricingTier 用 PerMillionUSD 后缀，
+// ChannelInternalPricingTier 用 USDPerMillion 中缀），逐字段搬运即可。任何缺失
+// 维度保持 nil，绝不用文本价补齐，否则采购价会凭空多出上游没报的维度。
+func channelPricingTierAsInternalTier(tier *model.ChannelPricingTier) model.ChannelInternalPricingTier {
+	if tier == nil {
+		return model.ChannelInternalPricingTier{}
+	}
+	return model.ChannelInternalPricingTier{
+		RangeName:                             tier.RangeName,
+		TimeBand:                              tier.TimeBand,
+		MinInputTokens:                        tier.MinInputTokens,
+		MaxInputTokens:                        tier.MaxInputTokens,
+		InputUSDPerMillion:                    tier.InputPerMillionUSD,
+		OutputUSDPerMillion:                   tier.OutputPerMillionUSD,
+		CacheUSDPerMillion:                    tier.CachePerMillionUSD,
+		CreateCacheUSDPerMillion:              tier.CreateCachePerMillionUSD,
+		AudioInputUSDPerMillion:               tier.AudioInputPerMillionUSD,
+		AudioOutputUSDPerMillion:              tier.AudioOutputPerMillionUSD,
+		ImageInputUSDPerMillion:               tier.ImageInputPerMillionUSD,
+		ThinkingInputUSDPerMillion:            tier.ThinkingInputPerMillionUSD,
+		ThinkingOutputUSDPerMillion:           tier.ThinkingOutputPerMillionUSD,
+		ThinkingCacheUSDPerMillion:            tier.ThinkingCachePerMillionUSD,
+		ThinkingCreateCacheUSDPerMillion:      tier.ThinkingCreateCachePerMillionUSD,
+		ThinkingImageInputUSDPerMillion:       tier.ThinkingImageInputPerMillionUSD,
+		MultiInputOutputUSDPerMillion:         tier.MultiInputOutputPerMillionUSD,
+		ThinkingMultiInputOutputUSDPerMillion: tier.ThinkingMultiInputOutputPerMillionUSD,
+		PerUnitUSD:                            tier.PerUnitUSD,
+		Unit:                                  tier.Unit,
+	}
+}
+
 // UpstreamModelRecord is one normalized model in the isolated catalog.
 type UpstreamModelRecord struct {
 	ProviderID         string   `json:"provider_id"`
@@ -1712,6 +1815,23 @@ func UterRouteChannelPricingRecordsWithMapping(
 	}
 
 	records := make([]model.ChannelOfficialPricingRecord, 0, len(snapshot.Models))
+	// 充值成本率 ÷ USD 汇率因子只解析一次：③渠道原价与⑤优特进价必须来自
+	// 同一份冻结口径，且没有任何模型命中时不得因为设置非法而让预览报错，
+	// 所以这里做成惰性解析——第一次真正需要时才读设置并 fail-closed。
+	var channelFactor decimal.Decimal
+	factorResolved := false
+	resolveChannelFactor := func() (decimal.Decimal, error) {
+		if factorResolved {
+			return channelFactor, nil
+		}
+		factor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
+		if err != nil {
+			return decimal.Zero, err
+		}
+		channelFactor = factor
+		factorResolved = true
+		return channelFactor, nil
+	}
 	// 保真镜像 L1 规范只解析一次：每个价格行携带自己模型的 ModelSpec，
 	// 供展示与审计按维度回溯；文档级折扣表与择组规则另行落库。
 	mirrorL1, err := BuildUterRouteMirrorL1(snapshot)
@@ -1727,7 +1847,7 @@ func UterRouteChannelPricingRecordsWithMapping(
 			servedNames = []string{item.ModelName}
 		}
 		for _, servedName := range servedNames {
-			officialView, internalPricing := uterRouteChannelOfficialPricing(
+			officialView, internalPricing, channelSalePricing := uterRouteChannelOfficialPricingWithSaleContract(
 				snapshot, item, snapshot.FetchedAt.Unix(), billingGroup,
 			)
 			// L1 规范按上游模型名落库：同一上游模型被映射成多个请求名时，
@@ -1761,6 +1881,10 @@ func UterRouteChannelPricingRecordsWithMapping(
 			// 完全镜像上游：原始整行随 normalized_pricing 一起落库，供审计与
 			// 未来新增上游字段时消费；它不参与任何金额生成或覆盖。
 			officialView.RawUpstream = item.RawUpstream
+			// 定价函数同时返回门控后的 ⑥计费契约与未门控的 ④售价契约。
+			// needs_review 只清空 internalPricing，不能一起删掉 ④：⑤优特进价
+			// 的唯一来源是 ④ × 充值成本率，RATIO_ONLY / DERIVED_FROM_RATIOS
+			// 模型即使待核，也必须有与④逐维同构的采购价字段。
 			if officialView.NeedsReview {
 				internalPricing = ""
 			}
@@ -1772,7 +1896,7 @@ func UterRouteChannelPricingRecordsWithMapping(
 			if err != nil {
 				return nil, err
 			}
-			records = append(records, model.ChannelOfficialPricingRecord{
+			record := model.ChannelOfficialPricingRecord{
 				ChannelId:         channelID,
 				Provider:          "uterroute",
 				ModelName:         servedName,
@@ -1782,20 +1906,62 @@ func UterRouteChannelPricingRecordsWithMapping(
 				InternalPricing:   internalPricing,
 				Source:            "uterroute-official",
 				FetchedAt:         snapshot.FetchedAt.Unix(),
-			})
+			}
+			// 2026-12-10 三品牌统一六价口径：
+			//   ②渠道原价 = 系数原值；③优特原价 = ②（不乘成本率/汇率）
+			//   ④渠道售价 = ② × 上游分组折扣 ÷ USD汇率（本函数原样产出的是
+			//     credit dollars 面值，下面单独应用纯汇率因子转成真实美元）
+			//   ⑤优特进价 = ④ × 充值成本率
+			//   ⑥优特售价 = 定价规则产物（internalPricing 计费表达式，保持
+			//     credit dollars 语义，不在此处改，避免影响现有扣款）
+			// ④的 internalPricing 已经含上游分组折扣（discount），⑤对同一份
+			// 契约乘「成本率÷汇率」即可保证与展示的④逐维同构；这个因子在
+			// 数值上等于「新④（已除汇率）× 成本率」，不再另取 group_ratio 重算。
+			// ④ 契约为空（无上游分组折扣 / 无价）时不写采购价，前端按
+			// 「未配置」展示，绝不用 ③ 优特原价冒充进价。needs_review 只清空
+			// ⑥计费字段，不清空这里的 ④契约，待核模型也必须字段齐全。
+			if strings.TrimSpace(channelSalePricing) != "" {
+				factor, factorErr := resolveChannelFactor()
+				if factorErr != nil {
+					return nil, fmt.Errorf("Uter Route purchase cost factor: %w", factorErr)
+				}
+				if purchasePricing, ok := uterRoutePurchasePricing(
+					channelSalePricing, officialView.ChannelPrice, factor,
+				); ok {
+					record.PurchasePricing = purchasePricing
+				}
+			}
+			// ④渠道售价展示档位除以纯汇率：上游 credit dollars 面值 → 真实 USD。
+			// 只缩放 ChannelPrice / ChannelPriceTiers，②卡片与③优特原价保持系数
+			// 原值，⑥计费表达式保持原样（relay 继续按现有 modelRatio×groupRatio
+			// 路径扣款，口径不变）。汇率非法时 fail-closed。
+			if officialView.ChannelPrice != nil || len(officialView.ChannelPriceTiers) > 0 {
+				rate := operation_setting.USDExchangeRate
+				if math.IsNaN(rate) || math.IsInf(rate, 0) || rate <= 0 {
+					return nil, fmt.Errorf("Uter Route channel sale FX: invalid USD exchange rate %v", rate)
+				}
+				fxFactor := decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))
+				scaleChannelPricingTier(officialView.ChannelPrice, fxFactor)
+				for i := range officialView.ChannelPriceTiers {
+					scaleChannelPricingTier(&officialView.ChannelPriceTiers[i], fxFactor)
+				}
+				if encoded, err := common.Marshal(officialView); err == nil {
+					record.NormalizedPricing = string(encoded)
+				}
+			}
+			records = append(records, record)
 		}
 	}
-	// ③渠道原价必须从唯一写入器产出，且与保存/定时同步共用同一入口：本函数
-	// 同时服务创建前预览（channelID=0）和上游同步落库，若只在一侧补写会出现
-	// 同一模型在「获取价格」页与定价页显示不同价格。按 2026-12-07 六价权威
-	// 定义，③ = ②优特官方价 × 1/USDExchangeRate × 充值成本率；汇率或成本率
-	// 非法时 fail-closed，绝不猜测或用渠道售价冒充渠道原价。
+	// ③优特原价 = ②渠道原价，由唯一写入器产出，且与保存/定时同步共用同一入口：
+	// 本函数同时服务创建前预览（channelID=0）和上游同步落库，若只在一侧补写
+	// 会出现同一模型在「获取价格」页与定价页显示不同价格。setBrandedChannelOriginalPricing
+	// 已忽略入参因子，恒等复制②，汇率/成本率不再进入③。
 	if len(records) > 0 {
-		channelFactor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
+		factor, err := resolveChannelFactor()
 		if err != nil {
 			return nil, fmt.Errorf("Uter Route channel original price factor: %w", err)
 		}
-		if err := setBrandedChannelOriginalPricing(records, channelFactor, "uterroute"); err != nil {
+		if err := setBrandedChannelOriginalPricing(records, factor, "uterroute"); err != nil {
 			return nil, err
 		}
 	}
@@ -1945,15 +2111,35 @@ func ensureUterRouteOfficialTiers(view *model.ChannelOfficialPricing, item Upstr
 	}
 }
 
-// uterRouteChannelOfficialPricing converts the upstream price line into the
-// channel pricing table's normalized view. Derived prices stay reviewable so an
-// operator can audit the ratio-to-price conversion before billing.
+// uterRouteChannelOfficialPricing is the billing-facing form used by audits
+// and tests: it returns the normalized view and the contract that may enable
+// billing. Purchase-cost generation must use
+// uterRouteChannelOfficialPricingWithSaleContract so the review gate cannot
+// hide the ④ sales contract that ⑤ must mirror.
 func uterRouteChannelOfficialPricing(
 	snapshot *UpstreamSnapshot,
 	item UpstreamModelRecord,
 	fetchedAt int64,
 	billingGroup string,
-) (view model.ChannelOfficialPricing, result string) {
+) (model.ChannelOfficialPricing, string) {
+	view, billingPricing, _ := uterRouteChannelOfficialPricingWithSaleContract(
+		snapshot, item, fetchedAt, billingGroup,
+	)
+	return view, billingPricing
+}
+
+// uterRouteChannelOfficialPricingWithSaleContract converts the upstream price
+// line into the channel pricing table's normalized view. Derived prices stay
+// reviewable so an operator can audit the ratio-to-price conversion before
+// billing. The second return is the gated ⑥ billing contract; the third is the
+// ungated ④ sales contract used only to mirror ⑤ purchase cost. ④ is never
+// written as a billable price by this function.
+func uterRouteChannelOfficialPricingWithSaleContract(
+	snapshot *UpstreamSnapshot,
+	item UpstreamModelRecord,
+	fetchedAt int64,
+	billingGroup string,
+) (view model.ChannelOfficialPricing, billingPricing string, channelSalePricing string) {
 	view = model.ChannelOfficialPricing{
 		Currency:  "USD",
 		Unit:      "unknown",
@@ -2004,7 +2190,7 @@ func uterRouteChannelOfficialPricing(
 		if !normalized.Executable {
 			view.NeedsReview = true
 			view.ReviewReasons = []string{"UNSUPPORTED_UPSTREAM_EXPRESSION"}
-			return view, ""
+			return view, "", ""
 		}
 		group := strings.TrimSpace(billingGroup)
 		if group == "" {
@@ -2014,7 +2200,7 @@ func uterRouteChannelOfficialPricing(
 		if !ok {
 			view.NeedsReview = true
 			view.ReviewReasons = append(view.ReviewReasons, "NO_UPSTREAM_DISCOUNT")
-			return view, ""
+			return view, "", ""
 		}
 		view.DiscountGroup = group
 		view.DiscountModelGroup = modelGroup
@@ -2073,15 +2259,16 @@ func uterRouteChannelOfficialPricing(
 		if !priced {
 			view.NeedsReview = true
 			view.ReviewReasons = append(view.ReviewReasons, "EXPRESSION_DISCOUNT_UNVERIFIED")
-			return view, ""
+			return view, "", ""
 		}
 		if isUterRouteReferencePriceStatus(item.PriceStatus) {
 			markUterRouteReferencePriceReview(&view, item.PriceStatus)
 			if view.NeedsReview {
-				return view, ""
+				// ④契约已经生成；只把⑥计费契约按门控清空，⑤仍可镜像④。
+				return view, "", internalPricing
 			}
 		}
-		return view, internalPricing
+		return view, internalPricing, internalPricing
 	}
 	if line == nil || line.Input == nil {
 		view.NeedsReview = true
@@ -2090,7 +2277,7 @@ func uterRouteChannelOfficialPricing(
 			reason = "UNSUPPORTED_BILLING_EXPR"
 		}
 		view.ReviewReasons = []string{reason}
-		return view, ""
+		return view, "", ""
 	}
 	view.Unit = line.Unit
 	expressionRule = false
@@ -2108,7 +2295,7 @@ func uterRouteChannelOfficialPricing(
 		if !normalized.Executable {
 			view.NeedsReview = true
 			view.ReviewReasons = []string{"UNSUPPORTED_UPSTREAM_EXPRESSION"}
-			return view, ""
+			return view, "", ""
 		}
 		expressionRule = true
 	case "DERIVED_FROM_RATIOS":
@@ -2136,7 +2323,7 @@ func uterRouteChannelOfficialPricing(
 	if !ok {
 		view.NeedsReview = true
 		view.ReviewReasons = append(view.ReviewReasons, "NO_UPSTREAM_DISCOUNT")
-		return view, ""
+		return view, "", ""
 	}
 	channelLine := scaleUpstreamPriceLine(line, discount)
 	var internalPricing string
@@ -2170,8 +2357,10 @@ func uterRouteChannelOfficialPricing(
 			markUterRouteReferencePriceReview(&view, item.PriceStatus)
 		}
 	}
+	channelSalePricing = internalPricing
 	if view.NeedsReview {
 		// Hard gate: a review-only record may never auto-enable billing.
+		// ④ sales contract stays available for ⑤ purchase-cost mirroring.
 		internalPricing = ""
 	}
 	channelTier := uterRoutePricingTier(channelLine)
@@ -2179,7 +2368,7 @@ func uterRouteChannelOfficialPricing(
 	view.DiscountGroup = group
 	view.DiscountModelGroup = modelGroup
 	view.DiscountRatio = &discount
-	return view, internalPricing
+	return view, internalPricing, channelSalePricing
 }
 
 // isUterRouteReferencePriceStatus identifies upstream rows whose absolute

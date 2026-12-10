@@ -101,11 +101,16 @@ func reapplyBailianCatalogPricing(channel *model.Channel) {
 	}
 	identityModels := BailianSeenChannelModels(catalog, channel.GetModels())
 	identityCommit := func(tx *gorm.DB) (map[string]string, error) {
-		var live model.Channel
-		if err := tx.First(&live, "id = ?", channel.Id).Error; err != nil {
+		// 与自动同步提交共用 id-space-aware 身份校验；settings 渠道必须
+		// 从 channel_settings 读取，不能在 relay channels 表里查。
+		live, err := model.GetChannelByIDForPricingInTx(tx, channel.Id, true)
+		if err != nil {
 			return nil, err
 		}
-		if model.ChannelConfigFingerprint(&live) != catalog.ChannelConfigFingerprint {
+		if live == nil {
+			return nil, fmt.Errorf("channel %d not found for pricing identity", channel.Id)
+		}
+		if model.ChannelConfigFingerprint(live) != catalog.ChannelConfigFingerprint {
 			return nil, errors.New("Bailian catalog snapshot belongs to a different channel configuration")
 		}
 		return nil, nil
@@ -199,7 +204,7 @@ func bailianChannelConfigFingerprintStillCurrent(channelID int, expected string)
 	if channelID <= 0 || strings.TrimSpace(expected) == "" {
 		return false
 	}
-	channel, err := model.GetChannelById(channelID, true)
+	channel, err := model.GetChannelByIDForPricing(channelID, true)
 	return err == nil && channel != nil && model.ChannelConfigFingerprint(channel) == expected
 }
 
@@ -391,11 +396,17 @@ func runBailianUpstreamSync(ctx context.Context, force bool, channelID int) (*Ba
 				identityModels = channel.GetModels()
 			}
 			identityCommit := func(tx *gorm.DB) (map[string]string, error) {
-				var live model.Channel
-				if err := tx.First(&live, "id = ?", channel.Id).Error; err != nil {
+				// 价格版本提交被 relay 与 channel_settings 两个 id 空间共用；
+				// settings 渠道（>=ChannelSettingIDBase）不能在 relay channels
+				// 表里查，否则身份校验必然 record not found 并使发布回滚。
+				live, err := model.GetChannelByIDForPricingInTx(tx, channel.Id, true)
+				if err != nil {
 					return nil, err
 				}
-				if model.ChannelConfigFingerprint(&live) != catalog.ChannelConfigFingerprint {
+				if live == nil {
+					return nil, fmt.Errorf("channel %d not found for pricing identity", channel.Id)
+				}
+				if model.ChannelConfigFingerprint(live) != catalog.ChannelConfigFingerprint {
 					return nil, errors.New("Bailian channel configuration changed during pricing verification")
 				}
 				return nil, nil
@@ -504,7 +515,7 @@ func recordBailianSyncFailure(state *uterRouteChannelSyncState, now time.Time) {
 }
 
 func bailianUpstreamChannels() []*model.Channel {
-	channels, err := model.GetAllChannels(0, 1000, true, true)
+	channels, err := model.AllChannelsForPricingBackground(1000)
 	if err != nil {
 		return nil
 	}

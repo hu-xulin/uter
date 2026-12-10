@@ -9,15 +9,15 @@ Phase 2 隔离栈，与 :3000 生产实例完全隔离：
 
 ```bash
 mkdir -p /tmp/uter-phase2
-cp one-api.db one-api.db-shm one-api.db-wal /tmp/uter-phase2/
+cp uter.db uter.db-shm uter.db-wal /tmp/uter-phase2/
 # 隔离副本允许密码登录（原库 PasswordLoginEnabled=false，仅改 /tmp 副本）
-sqlite3 /tmp/uter-phase2/one-api.db \
+sqlite3 /tmp/uter-phase2/uter.db \
   "UPDATE options SET value='true' WHERE key='PasswordLoginEnabled';"
 /usr/local/bin/redis-server --port 6380 --daemonize no \
   --save '' --appendonly no --dir /tmp/uter-phase2 &
 GOWORK=off go build -o /tmp/uter-phase2/uter-e2e-bin .
 PORT=3100 \
-  SQLITE_PATH=/tmp/uter-phase2/one-api.db \
+  SQLITE_PATH=/tmp/uter-phase2/uter.db \
   REDIS_CONN_STRING=redis://127.0.0.1:6380/0 \
   /tmp/uter-phase2/uter-e2e-bin > /tmp/uter-phase2/backend-3100.log 2>&1 &
 ```

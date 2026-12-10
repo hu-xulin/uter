@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw, Trash2, Power, PowerOff } from '@/components/ui/hugeicon-adapter'
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -27,6 +26,13 @@ import { StaticDataTable } from '@/components/data-table'
 import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import {
+  Loader2,
+  RefreshCw,
+  Trash2,
+  Power,
+  PowerOff,
+} from '@/components/ui/hugeicon-adapter'
 import {
   Select,
   SelectContent,
@@ -332,7 +338,7 @@ export function MultiKeyManageDialog({
                   size='sm'
                   onClick={() => setConfirmAction({ type: 'enable-all' })}
                 >
-                  <Power className='mr-2 h-4.5 w-4.5' />
+                  <Power className='h-4.5 w-4.5' />
                   {t('Enable All')}
                 </Button>
               )}
@@ -343,7 +349,7 @@ export function MultiKeyManageDialog({
                   size='sm'
                   onClick={() => setConfirmAction({ type: 'disable-all' })}
                 >
-                  <PowerOff className='mr-2 h-4.5 w-4.5' />
+                  <PowerOff className='h-4.5 w-4.5' />
                   {t('Disable All')}
                 </Button>
               )}
@@ -363,7 +369,7 @@ export function MultiKeyManageDialog({
                       : t('No permission to perform this action')
                   }
                 >
-                  <Trash2 className='mr-2 h-4.5 w-4.5' />
+                  <Trash2 className='h-4.5 w-4.5' />
                   {t('Delete Auto-Disabled')}
                 </Button>
               )}

@@ -17,12 +17,21 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw, Save } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useRef, useState } from 'react'
+import type { Control } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form'
+import { RefreshCw, Save } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -42,6 +51,7 @@ import {
   setChannelPricingSchedule,
   type ChannelPricingSchedule,
 } from '../api'
+import type { ChannelFormValues } from '../lib/channel-form'
 import {
   DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES,
   DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES,
@@ -72,6 +82,7 @@ function resolveSchedule(
     schedule: loaded,
     officialInterval: String(loaded.official_sync_interval_minutes),
     channelInterval: String(loaded.channel_sync_interval_minutes),
+    detectionInterval: String(loaded.detection_interval_minutes ?? 0),
   }
 }
 
@@ -98,8 +109,8 @@ function intervalValid(text: string): boolean {
 // Unknown/legacy values keep the safe manual boundary.
 function modelListMode(
   mode: ChannelPricingSchedule['model_list_mode'] | undefined
-) {
-  return mode === 'upstream' ? 'upstream' : 'manual'
+): 'manual' | 'upstream' | 'review' {
+  return mode === 'upstream' || mode === 'review' ? mode : 'manual'
 }
 
 type ChannelPricingScheduleSectionProps = {
@@ -119,6 +130,12 @@ type ChannelPricingScheduleSectionProps = {
   deferSave?: boolean
   /** Reports the current cadence so the parent can commit it on save. */
   onScheduleSnapshot?: (schedule: ChannelPricingSchedule) => void
+  /** Form control for the ignored-model list stored in channel settings. */
+  control?: Control<ChannelFormValues>
+  sensitiveLocked?: boolean
+  /** Detection status from channel settings, merged into one status panel. */
+  lastCheckTime?: number
+  detectedModels?: string[]
 }
 
 // The schedule only refreshes upstream catalog and official/channel price
@@ -159,6 +176,9 @@ export function ChannelPricingScheduleSection(
   const [channelInterval, setChannelInterval] = useState(
     initial.channelInterval
   )
+  const [detectionInterval, setDetectionInterval] = useState(
+    initial.detectionInterval
+  )
   const [prevScheduleData, setPrevScheduleData] = useState(scheduleQuery.data)
   // 服务端查询可能在操作员已经改了开关/下拉/间隔之后才返回（或 refetch 回来）。
   // 无守卫地 setSchedule 会把「跟手动选择保持一致」等选择打回服务端旧值，
@@ -183,6 +203,7 @@ export function ChannelPricingScheduleSection(
       setSchedule(next.schedule)
       setOfficialInterval(next.officialInterval)
       setChannelInterval(next.channelInterval)
+      setDetectionInterval(next.detectionInterval)
     }
   }
 
@@ -194,6 +215,7 @@ export function ChannelPricingScheduleSection(
     ...schedule,
     official_sync_interval_minutes: Number(officialInterval),
     channel_sync_interval_minutes: Number(channelInterval),
+    detection_interval_minutes: Number(detectionInterval),
     interval_minutes: 5,
   }
   const snapshotRef = useRef(props.onScheduleSnapshot)
@@ -250,7 +272,10 @@ export function ChannelPricingScheduleSection(
         queryKey: ['channel-setting-channel-model-pricing', props.channelId],
       })
       void queryClient.invalidateQueries({
-        queryKey: ['channel-setting-channel-pricing-sync-summary', props.channelId],
+        queryKey: [
+          'channel-setting-channel-pricing-sync-summary',
+          props.channelId,
+        ],
       })
       // 自动更新会重写售价，定价页的卡片与折扣角标都来自 ['pricing']。
       // 不刷新它，运营点完「立即更新」回到定价页看到的仍是旧价格与旧角标。
@@ -275,40 +300,62 @@ export function ChannelPricingScheduleSection(
   // 任何可达入口。节奏本身仍按 deferSave 走渠道保存，运行使用已保存配置。
   const canRunNow = props.channelId != null
   const valid =
-    intervalValid(officialInterval) && intervalValid(channelInterval)
+    intervalValid(officialInterval) &&
+    intervalValid(channelInterval) &&
+    intervalValid(detectionInterval)
+
+  const currentMode = modelListMode(schedule.model_list_mode)
+  let strategyDescriptionKey: string
+  if (currentMode === 'upstream') {
+    strategyDescriptionKey =
+      'Add and remove models together with the upstream catalogue.'
+  } else if (currentMode === 'review') {
+    strategyDescriptionKey =
+      'Only detect upstream model changes and stage them for review; never change the model list automatically.'
+  } else {
+    strategyDescriptionKey =
+      'Never add upstream models outside your selection; remove selected models that upstream no longer offers.'
+  }
 
   return (
-    <section className='space-y-3 rounded-lg border p-3'>
+    <section
+      className='space-y-4 rounded-lg border p-4'
+      data-channel-form-stack='upstream-sync'
+    >
       <div>
-        <Label>{t('Update settings')}</Label>
+        <Label>{t('Model detection vs. price sync')}</Label>
         <p className='text-muted-foreground text-sm'>
           {t(
-            'Refreshes the upstream catalog and official/channel prices on this cadence. When prices change, sale prices are recalculated using the rule saved in Configure prices; manually entered model prices are preserved.'
+            'Upstream model detection is the single owner of the channel model list: it adds new models and reports removals. The pricing schedule below only refreshes official and channel prices and re-applies the pricing rule. Newly added models are priced on the next price sync.'
           )}
         </p>
       </div>
-      <div className='grid gap-3 sm:grid-cols-2 xl:grid-cols-4'>
-        <div className='flex items-start gap-3 sm:col-span-2 xl:col-span-4'>
-          <Switch
-            checked={schedule.enabled}
-            disabled={disabled}
-            onCheckedChange={(checked) => {
-              setUserEdited(true)
-              setSchedule((current) => ({ ...current, enabled: checked }))
-            }}
-          />
-          <div className='space-y-0.5'>
-            <Label>{t('Enabled')}</Label>
-            <p className='text-muted-foreground text-sm'>
-              {t('Refresh upstream data automatically.')}
-            </p>
-          </div>
-        </div>
 
-        <div className='space-y-1.5 sm:col-span-2 xl:col-span-4'>
-          <Label htmlFor='schedule-model-list-mode'>{t('Model sync')}</Label>
+      <div className='flex items-start gap-3'>
+        <Switch
+          checked={schedule.enabled}
+          disabled={disabled}
+          onCheckedChange={(checked) => {
+            setUserEdited(true)
+            setSchedule((current) => ({ ...current, enabled: checked }))
+          }}
+        />
+        <div className='space-y-0.5'>
+          <Label>{t('Enabled')}</Label>
+          <p className='text-muted-foreground text-sm'>
+            {t('Refresh upstream data automatically.')}
+          </p>
+        </div>
+      </div>
+
+      <fieldset
+        disabled={!schedule.enabled || disabled}
+        className='space-y-4 disabled:opacity-60'
+      >
+        <div className='space-y-1.5'>
+          <Label htmlFor='schedule-sync-strategy'>{t('Sync strategy')}</Label>
           <Select
-            value={modelListMode(schedule.model_list_mode)}
+            value={currentMode}
             onValueChange={(value) => {
               setUserEdited(true)
               setSchedule((current) => ({
@@ -317,14 +364,9 @@ export function ChannelPricingScheduleSection(
                   value as ChannelPricingSchedule['model_list_mode'],
               }))
             }}
-            disabled={disabled}
           >
-            <SelectTrigger id='schedule-model-list-mode' className='w-full'>
-              <SelectValue>
-                {modelListMode(schedule.model_list_mode) === 'upstream'
-                  ? t('Keep in sync with upstream')
-                  : t('Keep manually selected models')}
-              </SelectValue>
+            <SelectTrigger id='schedule-sync-strategy' className='w-full'>
+              <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value='manual'>
@@ -333,135 +375,189 @@ export function ChannelPricingScheduleSection(
               <SelectItem value='upstream'>
                 {t('Keep in sync with upstream')}
               </SelectItem>
+              <SelectItem value='review'>
+                {t('Detect only, apply later')}
+              </SelectItem>
             </SelectContent>
           </Select>
           <p className='text-muted-foreground text-sm'>
-            {t(
-              'Manual selection only refreshes prices and status for the models you chose; upstream sync adds and removes models when the upstream list changes.'
-            )}
+            {t(strategyDescriptionKey)}
           </p>
         </div>
 
-        <div className='space-y-1.5'>
-          <Label htmlFor='schedule-official-interval'>
-            {t('Official price interval (minutes)')}
+        <div className='space-y-1.5 sm:max-w-xs'>
+          <Label htmlFor='schedule-detection-interval'>
+            {t('Detection interval (minutes)')}
           </Label>
           <Input
-            id='schedule-official-interval'
+            id='schedule-detection-interval'
             inputMode='numeric'
-            value={officialInterval}
+            value={detectionInterval}
             onChange={(event) => {
               setUserEdited(true)
-              setOfficialInterval(event.target.value)
+              setDetectionInterval(event.target.value)
             }}
-            placeholder={String(DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES)}
-            disabled={disabled}
+            placeholder='0'
           />
+          <p className='text-muted-foreground text-sm'>
+            {t('0 follows the global detection interval.')}
+          </p>
         </div>
 
-        <div className='space-y-1.5'>
-          <Label htmlFor='schedule-channel-interval'>
-            {t('Channel price interval (minutes)')}
-          </Label>
-          <Input
-            id='schedule-channel-interval'
-            inputMode='numeric'
-            value={channelInterval}
-            onChange={(event) => {
-              setUserEdited(true)
-              setChannelInterval(event.target.value)
-            }}
-            placeholder={String(DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES)}
-            disabled={disabled}
-          />
-        </div>
-
-        <div className='flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-4'>
-          <Button
-            type='button'
-            size='sm'
-            variant='outline'
-            disabled={disabled || !valid || saveSchedule.isPending}
-            onClick={() => saveSchedule.mutate()}
-          >
-            <Save className='size-4' />
-            {localOnly ? t('Stage cadence') : t('Save schedule')}
-          </Button>
-          <Button
-            type='button'
-            size='sm'
-            variant='outline'
-            disabled={!canRunNow || runNow.isPending}
-            onClick={() => runNow.mutate()}
-            title={
-              canRunNow
-                ? undefined
-                : t('Save the channel before running an update')
-            }
-          >
-            <RefreshCw
-              className={runNow.isPending ? 'size-4 animate-spin' : 'size-4'}
-            />
-            {runNow.isPending ? t('Updating...') : t('Update now')}
-          </Button>
-          {!canRunNow ? (
-            <p className='text-muted-foreground w-full text-sm'>
-              {t(
-                'The cadence is saved with the channel. Run an update after saving.'
+        <details className='space-y-3 border-t pt-3'>
+          <summary className='cursor-pointer text-sm font-medium'>
+            {t('Advanced options')}
+          </summary>
+          <div className='grid gap-3 sm:grid-cols-2'>
+            <div className='space-y-1.5'>
+              <Label htmlFor='schedule-official-interval'>
+                {t('Official price interval (minutes)')}
+              </Label>
+              <Input
+                id='schedule-official-interval'
+                inputMode='numeric'
+                value={officialInterval}
+                onChange={(event) => {
+                  setUserEdited(true)
+                  setOfficialInterval(event.target.value)
+                }}
+                placeholder={String(DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES)}
+              />
+            </div>
+            <div className='space-y-1.5'>
+              <Label htmlFor='schedule-channel-interval'>
+                {t('Channel price interval (minutes)')}
+              </Label>
+              <Input
+                id='schedule-channel-interval'
+                inputMode='numeric'
+                value={channelInterval}
+                onChange={(event) => {
+                  setUserEdited(true)
+                  setChannelInterval(event.target.value)
+                }}
+                placeholder={String(DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES)}
+              />
+            </div>
+          </div>
+          {props.control ? (
+            <FormField
+              control={props.control}
+              name='upstream_model_update_ignored_models'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Ignored upstream models')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      disabled={props.sensitiveLocked}
+                      placeholder={t(
+                        'e.g., gpt-4.1-nano,regex:^claude-.*$,regex:^sora-.*$'
+                      )}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Comma-separated exact model names. Prefix with regex: to ignore by regular expression.'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
               )}
-            </p>
+            />
           ) : null}
-        </div>
+        </details>
+      </fieldset>
+
+      <div className='flex flex-wrap items-center gap-2'>
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          disabled={!valid || saveSchedule.isPending}
+          onClick={() => saveSchedule.mutate()}
+        >
+          <Save className='size-4' />
+          {localOnly ? t('Stage cadence') : t('Save schedule')}
+        </Button>
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          disabled={!canRunNow || runNow.isPending}
+          onClick={() => runNow.mutate()}
+          title={
+            canRunNow
+              ? undefined
+              : t('Save the channel before running an update')
+          }
+        >
+          <RefreshCw
+            className={runNow.isPending ? 'size-4 animate-spin' : 'size-4'}
+          />
+          {runNow.isPending ? t('Updating...') : t('Update now')}
+        </Button>
+        {!canRunNow ? (
+          <p className='text-muted-foreground w-full text-sm'>
+            {t(
+              'The cadence is saved with the channel. Run an update after saving.'
+            )}
+          </p>
+        ) : null}
       </div>
 
       <div className='space-y-2 border-t pt-3'>
         <p className='text-sm font-medium'>{t('Last sync')}</p>
-        {syncSummaryQuery.data ? (
-          <div className='text-muted-foreground space-y-1 text-sm'>
-            <p>
-              {t('Sync time')}:{' '}
-              {formatSyncTime(syncSummaryQuery.data.last_sync_at ?? 0) ||
-                t('No sync records yet')}
-            </p>
-            {syncSummaryQuery.data.pricing_version ? (
-              <p>
-                {t('Pricing version')}: {syncSummaryQuery.data.pricing_version}
-              </p>
-            ) : null}
-            <p>
-              {t('Models added')}:{' '}
-              {(syncSummaryQuery.data.model_added ?? []).length > 0
-                ? (syncSummaryQuery.data.model_added ?? []).join(', ')
-                : t('No records')}
-            </p>
-            <p>
-              {t('Models removed')}:{' '}
-              {(syncSummaryQuery.data.model_removed ?? []).length > 0
-                ? (syncSummaryQuery.data.model_removed ?? []).join(', ')
-                : t('No records')}
-            </p>
-            {visiblePriceChanges.length > 0 ? (
-              <ul className='max-h-40 space-y-0.5 overflow-y-auto'>
-                {visiblePriceChanges.map((change) => (
-                  <li key={JSON.stringify(change)}>
-                    {change.model_name}: {change.old_input_usd ?? '—'} →{' '}
-                    {change.new_input_usd ?? '—'} {t('USD / Mtok')}
-                    {change.old_output_usd != null ||
-                    change.new_output_usd != null
-                      ? ` · ${t('Output')}: ${change.old_output_usd ?? '—'} → ${change.new_output_usd ?? '—'}`
-                      : ''}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>{t('Price changes: none')}</p>
-            )}
-          </div>
-        ) : (
-          <p className='text-muted-foreground text-sm'>
-            {t('No sync records yet')}
+        <div className='text-muted-foreground space-y-1 text-sm'>
+          <p>
+            {t('Sync time')}:{' '}
+            {formatSyncTime(syncSummaryQuery.data?.last_sync_at ?? 0) ||
+              t('No sync records yet')}
           </p>
-        )}
+          <p>
+            {t('Last check time')}:{' '}
+            {formatSyncTime(props.lastCheckTime ?? 0) || t('No records')}
+          </p>
+          <p>
+            {t('Last detected addable models')}:{' '}
+            {(props.detectedModels ?? []).length > 0
+              ? (props.detectedModels ?? []).join(', ')
+              : t('None')}
+          </p>
+          {syncSummaryQuery.data?.pricing_version ? (
+            <p>
+              {t('Pricing version')}: {syncSummaryQuery.data.pricing_version}
+            </p>
+          ) : null}
+          <p>
+            {t('Models added')}:{' '}
+            {(syncSummaryQuery.data?.model_added ?? []).length > 0
+              ? (syncSummaryQuery.data?.model_added ?? []).join(', ')
+              : t('No records')}
+          </p>
+          <p>
+            {t('Models removed')}:{' '}
+            {(syncSummaryQuery.data?.model_removed ?? []).length > 0
+              ? (syncSummaryQuery.data?.model_removed ?? []).join(', ')
+              : t('No records')}
+          </p>
+          {visiblePriceChanges.length > 0 ? (
+            <ul className='max-h-40 space-y-0.5 overflow-y-auto'>
+              {visiblePriceChanges.map((change) => (
+                <li key={JSON.stringify(change)}>
+                  {change.model_name}: {change.old_input_usd ?? '—'} →{' '}
+                  {change.new_input_usd ?? '—'} {t('USD / Mtok')}
+                  {change.old_output_usd != null ||
+                  change.new_output_usd != null
+                    ? ` · ${t('Output')}: ${change.old_output_usd ?? '—'} → ${change.new_output_usd ?? '—'}`
+                    : ''}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>{t('Price changes: none')}</p>
+          )}
+        </div>
       </div>
     </section>
   )

@@ -187,7 +187,7 @@ export function ChannelSelectorDialog({
           const url = row.getValue('base_url') as string
           return (
             <span
-              className='text-muted-foreground text-mono block max-w-xs truncate font-mono'
+              className='text-muted-foreground text-mono-base block max-w-xs truncate font-mono'
               title={url}
             >
               {url}

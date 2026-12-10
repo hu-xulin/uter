@@ -16,7 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ArrowDown, ArrowUp, ArrowUpDown, Filter } from '@/components/ui/hugeicon-adapter'
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Filter,
+} from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -62,6 +67,18 @@ const primarySelectedToggleClass =
 // 均被 className 最后的 h-(--ds-control-sm) 覆盖（cn 里 className 在末尾）。
 const toolbarSegmentClass = 'h-(--ds-control-sm)'
 
+// 等宽口径：每个「控件组」整体算一个按钮框——「标准/充值」「/1M //1K」两个
+// 分段控件、折扣/时间/名称/价格排序按钮、网格/列表视图切换，七组框统一固定
+// 80px CSS（用户 2026-12-10 指定；2× Retina 截图上为 160 物理 px）。
+//
+// 规范偏离（有意为之）：80px 下两字段组每格仅 40px，容不下 UDS8-S18 rule 10
+// 的两字 16px 内边距（28px 字 + 16px×2 = 60px > 40px），故内边距被压缩到
+// 6px；排序按钮压到 12px。这是为满足固定 80px 而对内间距条款的刻意偏离，
+// 已由用户明确指定宽度，字体大小未改（字号仍为规范 Small 档）。
+// 用显式 px 而非 w-20：Tailwind 的 w-20 走 --spacing，会被 density 档改成
+// 72/89.6/96px；固定 80px 必须绕开 --spacing。
+const toolbarControlGroupWidthClass = 'w-[80px] shrink-0 justify-center'
+
 type SortDirectionButtonProps = {
   /** 可见文案（随界面语言）。 */
   label: string
@@ -99,7 +116,10 @@ function SortDirectionButton(props: SortDirectionButtonProps) {
       aria-pressed={props.active}
       onClick={props.onClick}
       className={cn(
-        'gap-1.5 px-3 text-sm',
+        // 固定 80px 组内需压缩内边距：图标 18 + gap 8 + 两字 28 + px 12×2 = 78px，
+        // 加 2px 描边正好 80px。用 Small 档 12px 覆盖两字 16px token（规范偏离）。
+        'gap-(--primitive-space-2) text-sm px-(--ds-button-padding-x-sm)',
+        toolbarControlGroupWidthClass,
         toolbarSegmentClass,
         props.active && primarySelectedToggleClass
       )}
@@ -191,16 +211,31 @@ export function PricingToolbar(props: PricingToolbarProps) {
             variant='outline'
             size='sm'
             aria-label={t('Price display mode')}
+            // 整组等宽：宽度加在容器上，两个 item 用 flex-1 平分。
+            className={cn(toolbarControlGroupWidthClass)}
           >
             <ToggleGroupItem
               value='standard'
-              className={cn(primarySelectedToggleClass, toolbarSegmentClass)}
+              className={cn(
+                // 80px 整组平分后每格 40px：两字 28px + 6px×2 = 40px。
+                // 需带同款 group-data variant 覆盖 toggleVariants 的 px-2 强制。
+                // UDS8 两字 16px 内边距在固定 80px 下无法容纳，属刻意偏离。
+                'group-data-[spacing=0]/toggle-group:px-(--primitive-space-1-5)',
+                primarySelectedToggleClass,
+                'flex-1',
+                toolbarSegmentClass
+              )}
             >
               {t('Standard')}
             </ToggleGroupItem>
             <ToggleGroupItem
               value='recharge'
-              className={cn(primarySelectedToggleClass, toolbarSegmentClass)}
+              className={cn(
+                'group-data-[spacing=0]/toggle-group:px-(--primitive-space-1-5)',
+                primarySelectedToggleClass,
+                'flex-1',
+                toolbarSegmentClass
+              )}
             >
               {t('Recharge')}
             </ToggleGroupItem>
@@ -215,16 +250,28 @@ export function PricingToolbar(props: PricingToolbarProps) {
             variant='outline'
             size='sm'
             aria-label={t('Token unit')}
+            className={cn(toolbarControlGroupWidthClass)}
           >
             <ToggleGroupItem
               value='M'
-              className={cn(primarySelectedToggleClass, toolbarSegmentClass)}
+              className={cn(
+                // /1M 非两字：40px 格内用 6px 内边距，与两字段一致。
+                'group-data-[spacing=0]/toggle-group:px-(--primitive-space-1-5)',
+                primarySelectedToggleClass,
+                'flex-1',
+                toolbarSegmentClass
+              )}
             >
               /1M
             </ToggleGroupItem>
             <ToggleGroupItem
               value='K'
-              className={cn(primarySelectedToggleClass, toolbarSegmentClass)}
+              className={cn(
+                'group-data-[spacing=0]/toggle-group:px-(--primitive-space-1-5)',
+                primarySelectedToggleClass,
+                'flex-1',
+                toolbarSegmentClass
+              )}
             >
               /1K
             </ToggleGroupItem>
@@ -315,7 +362,10 @@ export function PricingToolbar(props: PricingToolbarProps) {
           <DataTableViewModeToggle
             value={props.viewMode}
             onChange={props.onViewModeChange}
-            className='h-(--ds-control-sm)'
+            // 整组等宽：外层框与排序按钮、两个分段控件同宽、同高；
+            // toolbarControlGroupWidthClass 自带的 justify-center 让内部两个
+            // 方形图标按钮居中，icon 档的正方形命中区与间距保持不变。
+            className={cn(toolbarControlGroupWidthClass, toolbarSegmentClass)}
           />
         </div>
       </div>

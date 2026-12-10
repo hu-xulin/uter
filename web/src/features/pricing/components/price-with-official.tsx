@@ -66,6 +66,13 @@ export type PriceMetricOfficialProps = {
   comparison?: PricingComparisonResult
   /** Show verification/freshness metadata; compact table cells should opt out. */
   showOfficialMeta?: boolean
+  /** Render only one side when the caller splits official and Uter prices. */
+  side?: 'both' | 'uter' | 'official'
+  /**
+   * The caller declares the unit once in the column header, so this metric must
+   * not repeat it beside the value (nor on the `Original:` line).
+   */
+  hideUnit?: boolean
   className?: string
 }
 
@@ -193,15 +200,64 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
     official = '-'
   }
 
+  if (props.side === 'official') {
+    return (
+      <div className={cn('flex min-w-0 flex-col gap-1', props.className)}>
+        <span className='text-muted-foreground text-sm'>{props.label}</span>
+        <span className='flex flex-wrap items-baseline gap-x-1 text-sm font-semibold tabular-nums'>
+          <span data-testid='official-price-value'>{official}</span>
+          {!props.hideUnit && (
+            <span className='text-muted-foreground text-sm font-normal whitespace-nowrap'>
+              {' '}
+              {props.unit}
+            </span>
+          )}
+        </span>
+      </div>
+    )
+  }
+
+  if (props.side === 'uter') {
+    return (
+      <div className={cn('flex min-w-0 flex-col gap-1', props.className)}>
+        <span className='text-muted-foreground text-sm'>{props.label}</span>
+        <span className='flex flex-wrap items-baseline gap-x-1 text-sm font-semibold tabular-nums'>
+          <span>{current}</span>
+          {!props.hideUnit && (
+            <span className='text-muted-foreground text-sm font-normal whitespace-nowrap'>
+              {' '}
+              {props.unit}
+            </span>
+          )}
+          {discountPercent != null && (
+            <span className='text-success-soft-foreground text-sm font-bold'>
+              · -{discountPercent}%
+            </span>
+          )}
+          {markup != null && (
+            <span
+              className='text-warning-soft-foreground text-sm font-bold'
+              title={backendRatioTitle(comparisonRatio) ?? undefined}
+            >
+              · x{markup}
+            </span>
+          )}
+        </span>
+      </div>
+    )
+  }
+
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', props.className)}>
       <span className='text-muted-foreground text-sm'>{props.label}</span>
       <span className='flex flex-wrap items-baseline gap-x-1 text-sm font-semibold tabular-nums'>
         <span>{current}</span>
-        <span className='text-muted-foreground text-sm font-normal whitespace-nowrap'>
-          {' '}
-          {props.unit}
-        </span>
+        {!props.hideUnit && (
+          <span className='text-muted-foreground text-sm font-normal whitespace-nowrap'>
+            {' '}
+            {props.unit}
+          </span>
+        )}
         {discountPercent != null && (
           <span className='text-success-soft-foreground text-sm font-bold'>
             · -{discountPercent}%
@@ -217,7 +273,7 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
         )}
       </span>
       <span className='text-muted-foreground text-sm tabular-nums'>
-        {t('Original')}:{' '}
+        {t('Uter original price')}:{' '}
         {/* 官方价行始终划线：officialComparable 已保证官方价有效且可比
             （缺维度时为 false、official 显示 '-'），与折扣方向无关。 */}
         <span
@@ -225,8 +281,8 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
           className={cn(officialComparable && 'line-through')}
         >
           {official}
-        </span>{' '}
-        {props.unit}
+        </span>
+        {!props.hideUnit && <> {props.unit}</>}
       </span>
       {props.showOfficialMeta !== false &&
         officialComparable &&

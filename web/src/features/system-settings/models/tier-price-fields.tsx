@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import i18next from 'i18next'
-import { ChevronDown, RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { ChevronDown, RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import {
@@ -640,12 +640,12 @@ export function TierPriceFields(props: TierPriceFieldsProps) {
           type='button'
           variant='ghost'
           size='sm'
-          className='px-2 text-sm'
+          className='text-sm'
           onClick={() => setMediaOpen((prev) => !prev)}
         >
           <ChevronDown
             className={cn(
-              'mr-1 size-4 transition-transform',
+              'size-4 transition-transform',
               mediaOpen && 'rotate-180'
             )}
           />

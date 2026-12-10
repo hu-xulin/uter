@@ -26,28 +26,6 @@ vi.mock('@/features/system-settings/models/upstream-ratio-sync', () => ({
   UpstreamRatioSync: () => <div data-testid='fetch-prices-panel' />,
 }))
 
-vi.mock(
-  '@/features/channel-settings/components/channel-pricing-panel',
-  () => ({
-    ChannelPricingPanel: ({ channelId }: { channelId: number }) => (
-      <div data-testid='configure-prices-panel'>channel-{channelId}</div>
-    ),
-  })
-)
-
-vi.mock(
-  '@/features/channel-settings/components/channel-pricing-schedule-section',
-  () => ({
-    ChannelPricingScheduleSection: ({ channelId }: { channelId: number }) => (
-      <div data-testid='auto-update-panel'>channel-{channelId}</div>
-    ),
-  })
-)
-
-vi.mock('@/features/system-settings/api', () => ({
-  getUpstreamChannels: vi.fn(),
-}))
-
 afterEach(() => {
   cleanup()
 })

@@ -389,7 +389,10 @@ func GuardRunSnapshotBeforePublish(runID string, channel *model.Channel) error {
 	if channel == nil {
 		// 快照的 ChannelAccountVersion 依赖渠道 Key 摘要；selectAll=false 会
 		// Omit("key")，导致每次发布都被误判成 channel_account 漂移。
-		channel, err = model.GetChannelById(run.ChannelID, true)
+		// 价格版本提交由 relay 与 channel_settings 两个 id 空间共用；
+		// 这里必须按 id 空间解析，否则设置页渠道（>=ChannelSettingIDBase）
+		// 会被当成 relay id 查询并报 record not found，导致整个发布被阻断。
+		channel, err = model.GetChannelByIDForPricing(run.ChannelID, true)
 		if err != nil || channel == nil {
 			return fmt.Errorf("%w: load channel %d: %v", ErrPriceUpdateRunAborted, run.ChannelID, err)
 		}

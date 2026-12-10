@@ -344,7 +344,7 @@ func syncUterAPIChannelPricing(
 	// credentials, model selection and mapping. Callers may pass a masked
 	// channel projection; using its Key while freezing identity from the DB
 	// could fetch prices with one account and commit them under another.
-	scopeChannel, scopeErr := model.GetChannelById(channel.Id, true)
+	scopeChannel, scopeErr := model.GetChannelByIDForPricing(channel.Id, true)
 	if scopeErr != nil {
 		return 0, nil, 0, "", fmt.Errorf("load authoritative Uter-API channel %d: %w", channel.Id, scopeErr)
 	}
@@ -475,7 +475,7 @@ func syncUterAPIChannelPricing(
 	// group or endpoint may have been changed by an admin while this task was
 	// fetching; writing under the old identity would bill the new credentials
 	// at an old quote. The per-channel lock above serializes same-channel syncs.
-	liveChannel, liveErr := model.GetChannelById(channel.Id, true)
+	liveChannel, liveErr := model.GetChannelByIDForPricing(channel.Id, true)
 	if liveErr != nil || liveChannel == nil {
 		return 0, discovered, ratio, groupName, fmt.Errorf("reload channel %d for pricing identity: %w", channel.Id, liveErr)
 	}
@@ -602,7 +602,7 @@ func syncUterAPIChannelPricing(
 	// endpoint change that happened during the fetch is observed by the CAS.
 	// Using the channel loaded before verification would let a task fetched
 	// under old credentials write prices under the new credential identity.
-	commitChannel, commitErr := model.GetChannelById(channel.Id, true)
+	commitChannel, commitErr := model.GetChannelByIDForPricing(channel.Id, true)
 	if commitErr != nil || commitChannel == nil {
 		return 0, discovered, ratio, groupName,
 			fmt.Errorf("reload channel %d for pricing commit: %w", channel.Id, commitErr)

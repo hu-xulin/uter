@@ -16,15 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import {
-  AlertTriangle,
-  ChevronDown,
-  Search,
-  X,
-  Info,
-  Plus,
-  Trash2,
-} from '@/components/ui/hugeicon-adapter'
 import { Reorder } from 'motion/react'
 import { useState, useMemo, useCallback, memo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -55,6 +46,33 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Combobox } from '@/components/ui/combobox'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  AlertTriangle,
+  ChevronDown,
+  Search,
+  X,
+  Info,
+  Plus,
+  Trash2,
+} from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import {
   InputGroup,
@@ -594,7 +612,7 @@ function GroupPricingTable({
             </CardDescription>
           </div>
           <Button onClick={addRow} size='sm' className='sm:self-start'>
-            <Plus className='mr-2 h-4.5 w-4.5' />
+            <Plus className='h-4.5 w-4.5' />
             {t('Add group')}
           </Button>
         </div>
@@ -925,7 +943,7 @@ function GroupOverrideRules({
             }}
             size='sm'
           >
-            <Plus className='mr-2 h-4.5 w-4.5' />
+            <Plus className='h-4.5 w-4.5' />
             {t('Add user group')}
           </Button>
           {groupGroupRatioList.length === 0 && (

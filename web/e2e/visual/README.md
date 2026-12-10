@@ -103,11 +103,11 @@ users 表 id=52，经用户授权写入本地 SQLite）：凭据在 `web/.env.lo
 
 ```bash
 # 1) 临时开启（当前值 false 已在本文档登记，即还原目标）
-sqlite3 one-api.db "UPDATE options SET value='true' WHERE key='PasswordLoginEnabled';"
+sqlite3 uter.db "UPDATE options SET value='true' WHERE key='PasswordLoginEnabled';"
 # 2) 等 60s 热同步（SyncOptions）
 # 3) 跑测试（整轮登录 ≤3 次，限流 20 次/20 分钟）
 # 4) 立即还原 + 等热同步 + 验证拒绝生效
-sqlite3 one-api.db "UPDATE options SET value='false' WHERE key='PasswordLoginEnabled';"
+sqlite3 uter.db "UPDATE options SET value='false' WHERE key='PasswordLoginEnabled';"
 ```
 
 ### UI 登录的已知细节（auth.setup.spec.ts 已改走 API 登录，以下供手动调试参考）

@@ -274,7 +274,9 @@ export const PanelLeft = buildIcon(HugeIcons.PanelLeftIcon, 'PanelLeft')
 export const PanelLeftOpen = buildIcon(HugeIcons.PanelLeftOpenIcon, 'PanelLeftOpen')
 export const PaperclipIcon = buildIcon(HugeIcons.AttachmentIcon, 'PaperclipIcon')
 export const Pause = buildIcon(HugeIcons.PauseIcon, 'Pause')
-export const Pencil = buildIcon(HugeIcons.PencilIcon, 'Pencil')
+// UDS8 图标语义修正：PencilIcon 是竖立铅笔，在 18px 操作列里会被看成火箭 /
+// 房子；编辑动作统一用斜铅笔 PencilEdit01，运营一眼能认出「可编辑」。
+export const Pencil = buildIcon(HugeIcons.PencilEdit01Icon, 'Pencil')
 export const PieChart = buildIcon(HugeIcons.PieChartIcon, 'PieChart')
 export const Play = buildIcon(HugeIcons.PlayIcon, 'Play')
 export const PlugZap = buildIcon(HugeIcons.ElectricPlugsIcon, 'PlugZap')
@@ -291,7 +293,9 @@ export const RadioTower = buildIcon(HugeIcons.InternetAntenna01Icon, 'RadioTower
 export const Receipt = buildIcon(HugeIcons.Invoice01Icon, 'Receipt')
 export const RefreshCcw = buildIcon(HugeIcons.RefreshIcon, 'RefreshCcw')
 export const RefreshCw = buildIcon(HugeIcons.RefreshIcon, 'RefreshCw')
-export const RotateCcw = buildIcon(HugeIcons.RotateLeft01Icon, 'RotateCcw')
+// UDS8 图标语义修正：RotateLeft01 的路径带折线 / 指针，小尺寸下像断裂箭头；
+// 重置、恢复默认统一用闭合循环箭头 RefreshIcon。
+export const RotateCcw = buildIcon(HugeIcons.RefreshIcon, 'RotateCcw')
 export const RotateCw = buildIcon(HugeIcons.RotateClockwiseIcon, 'RotateCw')
 export const Route = buildIcon(HugeIcons.Route01Icon, 'Route')
 export const Save = buildIcon(HugeIcons.FloppyDiskIcon, 'Save')

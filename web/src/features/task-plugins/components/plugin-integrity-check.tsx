@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle, CheckCircle2, ChevronDown, Info } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -27,6 +26,30 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  Info,
+} from '@/components/ui/hugeicon-adapter'
 import { Spinner } from '@/components/ui/spinner'
 import { Heading } from '@/design-system'
 
@@ -114,7 +137,7 @@ export function PluginIntegrityCheck(props: PluginIntegrityCheckProps) {
               <Button
                 variant='ghost'
                 size='sm'
-                className='group h-auto gap-1 px-1 py-1 text-sm'
+                className='group h-auto gap-2 px-1 py-1 text-sm'
               />
             }
           >
@@ -126,7 +149,7 @@ export function PluginIntegrityCheck(props: PluginIntegrityCheckProps) {
           </CollapsibleTrigger>
           <CollapsibleContent>
             <div className='bg-muted/20 mt-2 flex min-w-0 items-start gap-2 rounded-lg border p-3'>
-              <code className='text-mono min-w-0 flex-1 font-mono break-all'>
+              <code className='text-mono-base min-w-0 flex-1 font-mono break-all'>
                 {props.expected}
               </code>
               <CopyButton

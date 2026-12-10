@@ -23,13 +23,13 @@
 | 运行二进制版本 | `curl -D - /api/status \| grep X-Uter-Version` | `X-Uter-Version: v1.10.20`，与 `VERSION` 文件内容 `v1.10.20` 一致 | 正常（非旧二进制） |
 | 服务已重启 | `lsof -iTCP:3000` | `uter-bin PID 67774`（上一轮为 34222） | 正常 |
 | **内嵌前端 = 新产物** | 磁盘 `web/dist/index.html` 的 JS hash vs 运行中 `curl /` 的 JS hash | 两侧均为 `vendor-ui-primitives.b3174a725c.js`、`vendor-tanstack.e63f75a0f0.js`、`lib-react.24a7ddbf6f.js`、`vendor-zod.fd9bca11f8.js`、`a3k.b0ff1b8ce5.js` | **关键证据：新前端已生效** |
-| 脚本本身是否写库 | `grep -iE 'sqlite\|one-api.db\|UPDATE \|INSERT \|DELETE FROM' rebuild-all.sh` | 无匹配（仅构建 + 重启 + 体检） | 正常 |
+| 脚本本身是否写库 | `grep -iE 'sqlite\|uter.db\|UPDATE \|INSERT \|DELETE FROM' rebuild-all.sh` | 无匹配（仅构建 + 重启 + 体检） | 正常 |
 
 **结论**：`rebuild-all.sh` 代码没有导致「页面不变」的缺陷。产物新、二进制新、服务新、内嵌资源 hash 与磁盘一致、健康检查通过。
 
 ## 2. 证据链 B：角标缺失是数据证据状态，与构建无关
 
-### 2.1 当前数据库实测（只读，`one-api.db`）
+### 2.1 当前数据库实测（只读，`uter.db`）
 
 注意：数据库在 `00:03`（正是重建时刻）被**并发会话**改动，渠道 ID 从上一轮的 `1457/1458/1459` 变为 `1464/1465/1466`。`rebuild-all.sh` 无任何写库语句，ID 变化不是本脚本造成的。
 

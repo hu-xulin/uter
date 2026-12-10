@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { Table } from '@tanstack/react-table'
-import { ChevronDown, Loader2 } from '@/components/ui/hugeicon-adapter'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -36,6 +35,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@/components/ui/drawer'
+import { ChevronDown, Loader2 } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'
@@ -159,7 +159,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                   variant='ghost'
                   aria-label={t('Filter')}
                   className={cn(
-                    'text-muted-foreground hover:text-foreground gap-1 px-2',
+                    'text-muted-foreground hover:text-foreground gap-1',
                     props.compactMobile && 'gap-1.5',
                     activeMobileFilterCount > 0 &&
                       'text-fg-link hover:text-fg-link'

@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Info, RefreshCw, Sparkles } from '@/components/ui/hugeicon-adapter'
 import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Info, RefreshCw, Sparkles } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -494,7 +494,9 @@ export function BailianChannelPanel(props: BailianChannelPanelProps) {
           ) : null}
           {props.channelId == null ? (
             <p className='text-muted-foreground text-sm'>
-              {t('Prices are read from the official catalog before the real channel is created.')}
+              {t(
+                'Prices are read from the official catalog before the real channel is created.'
+              )}
             </p>
           ) : null}
           <div className='text-muted-foreground grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3'>

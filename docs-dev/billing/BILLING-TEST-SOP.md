@@ -143,7 +143,7 @@ go test ./service -run 'Billing|billing|UsageSemantic|RatioContract' -count=1
 cd web && npx vitest run src/features/pricing src/features/channels && bun run i18n:check && bun run typecheck
 
 # 写库前备份
-cp one-api.db /tmp/one-api-before-<purpose>-<date>.db && chmod 600 <backup>
+cp uter.db /tmp/uter-before-<purpose>-<date>.db && chmod 600 <backup>
 
 # 二进制指纹（C 类前必做）
 strings <运行二进制> | grep -E '<修复符号>'
@@ -394,7 +394,7 @@ POST /api/upstream-monitor/reports/:id/reverify
 | 监测密钥 | `monitor_setting.billing_probe_token.<channelId>` 由运营/用户手动配置；非掩码、非占位；pin token `sk-<配置key>-<channelId>` 只从配置解密派生 | 不生成替代密钥，不回显，记录 `AUTHORIZATION_REQUIRED` |
 | 自动扣费 | `monitor_setting.auto_test_channel_enabled=false`，无 `system_tasks.type=channel_test` 在跑 | 先关闭并复核再测，否则 `Model test` 日志会污染归因 |
 | 预算口径（方案 B） | 取消单次美元硬上限；任务/渠道/日累计 quota 为真值，USD 由 `common.QuotaPerUnit` 换算；文本探针至少保留 64 输出 token 可用预算 | 价格维度残缺、负预算、累计预算耗尽才 fail-closed；未知价/STALE 不硬拦；真实结算超额只审计，不硬停、不饿死探针 |
-| 数据库备份 | 写库前备份 `one-api.db` 到 `/tmp`，文件名带日期与用途，权限 0600 | 无备份不得导入发票、确认采购合同或改配置 |
+| 数据库备份 | 写库前备份 `uter.db` 到 `/tmp`，文件名带日期与用途，权限 0600 | 无备份不得导入发票、确认采购合同或改配置 |
 | 范围锁定 | 每次只带一个 `models` 元素，任务 scope 不写回；endpoint∩channel∩scope 外 fail-closed | 禁止一次运行全部模型 |
 
 ### 14.2 单模型运行与失败分层

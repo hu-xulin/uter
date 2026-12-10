@@ -213,6 +213,7 @@ function applyChannelPrice(
   // ②/③属于当前渠道行；切换渠道时必须同步替换，nil 则清掉上一渠道的残留。
   merged.card_original_price = price.card_original_price
   merged.channel_original_price = price.channel_original_price
+  merged.card_original_tiers = price.card_original_tiers
 
   // official_only / needs_review rows carry no billable price. Keep the
   // catalogue price untouched and only surface the review status/basis.

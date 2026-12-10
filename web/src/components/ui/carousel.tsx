@@ -21,11 +21,11 @@ For commercial licensing, please contact support@uter.ai
 import useEmblaCarousel, {
   type UseEmblaCarouselType,
 } from 'embla-carousel-react'
-import { ChevronLeft, ChevronRight } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { ChevronLeft, ChevronRight } from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 type CarouselApi = UseEmblaCarouselType[1]

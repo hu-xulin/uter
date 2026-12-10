@@ -78,7 +78,7 @@ test('Uter-Router 创建向导四步中，Connection & Models 显示专属面板
   const user = userEvent.setup()
   await pickUterRoute(user)
 
-  expect(screen.getAllByRole('tab')).toHaveLength(4)
+  expect(screen.getAllByRole('tab')).toHaveLength(6)
   await user.click(screen.getByRole('tab', { name: /Connection & Models/ }))
   // The catalogue panel owns model discovery for this provider.
   expect(
@@ -88,6 +88,75 @@ test('Uter-Router 创建向导四步中，Connection & Models 显示专属面板
     screen.queryByRole('button', { name: /Sync model information/ })
   ).toBeNull()
 })
+
+test('Uter-Router 连接与模型步骤在用户分组上方显示镜像模式开关', async () => {
+  const user = userEvent.setup()
+  await pickUterRoute(user)
+  await user.click(screen.getByRole('tab', { name: /Connection & Models/ }))
+
+  // 镜像开关必须出现在用户分组字段之前（分组是必填多选）。
+  const mirror = await screen.findByRole('switch', {
+    name: 'Uter-Router mirror mode',
+  })
+  const groups = await screen.findByText('Groups')
+  expect(
+    mirror.compareDocumentPosition(groups) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy()
+})
+
+test.each([
+  { name: '默认开启', toggle: false, expected: true },
+  { name: '手工关闭', toggle: true, expected: false },
+])(
+  'Uter-Router 创建态$name，提交时用新渠道 id 写入对应状态',
+  async ({ toggle, expected }) => {
+    const user = userEvent.setup()
+    mocks.postSpy.mockImplementation(async (url: string, body?: unknown) => {
+      if (url === '/api/channel-setting/fetch_models') {
+        return { data: { success: true, data: ['router-model'] } } as never
+      }
+      if (url === '/api/channel-setting/uterapi') {
+        return {
+          data: {
+            success: true,
+            data: {
+              created: 1,
+              channels: [{ channel_id: 77, name: 'Uter-Router', type: 1002 }],
+            },
+          },
+        } as never
+      }
+      if (url === '/api/ratio_sync/uterroute/mirror-mode') {
+        const enabled = (body as { enabled?: boolean })?.enabled
+        return { data: { success: true, mirror_mode: enabled === true } } as never
+      }
+      return { data: { success: true, data: {} } } as never
+    })
+
+    await pickUterRoute(user)
+    await user.click(screen.getByRole('tab', { name: /Connection & Models/ }))
+    const mirrorSwitch = screen.getByRole('switch', {
+      name: 'Uter-Router mirror mode',
+    })
+    // 默认开启：初始为选中；拨动一次即手工关闭。
+    expect(mirrorSwitch).toHaveAttribute('aria-checked', 'true')
+    if (toggle) await user.click(mirrorSwitch)
+    await user.click(screen.getByRole('button', { name: /Fetch from Upstream/ }))
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'router-model' })
+    )
+    await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
+    await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+    await waitFor(() =>
+      expect(mocks.postSpy).toHaveBeenCalledWith(
+        '/api/ratio_sync/uterroute/mirror-mode',
+        { channel_id: 77, enabled: expected }
+      )
+    )
+  }
+)
 
 test('Uter-Router 创建态显示凭证分组、密钥形式与逐行掩码', async () => {
   const user = userEvent.setup()
@@ -186,12 +255,12 @@ test('Uter-Router 创建态默认添加模式保持单密钥时不被系统设�
   )
 })
 
-test('Uter-Router 向导不再展示 Fetch prices 独立步骤，价格控件在 Other Settings', async () => {
+test('Uter-Router 向导不再展示 Fetch prices 独立步骤，价格控件在价格与定价步骤', async () => {
   const user = userEvent.setup()
   await pickUterRoute(user)
 
   expect(screen.queryByRole('tab', { name: /Fetch prices/ })).toBeNull()
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Prices & Pricing/ }))
   expect(screen.getByRole('group', { name: 'Channel pricing' })).toBeVisible()
   expect(
     screen.queryByText(
@@ -253,8 +322,8 @@ test('Uter-Router 创建态可选择多密钥模式与策略，且切换步骤�
 
   // 多密钥配置是本地表单状态：切换四步中的任意步骤都不得落草稿。
   await user.click(screen.getByRole('tab', { name: /Connection & Models/ }))
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
-  await screen.findByRole('tabpanel', { name: /Other Settings/ })
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
+  await screen.findByRole('tabpanel', { name: /Other & Confirm/ })
   expect(
     screen.queryByRole('button', { name: 'Prepare draft channel' })
   ).toBeNull()
@@ -273,7 +342,7 @@ test('Uter-Router 创建态反复切换步骤不会重复触发草稿 API', asyn
     /Connection & Models/,
     /Routing & Mapping/,
     /Request & Response/,
-    /Other Settings/,
+    /Other & Confirm/,
     /Connection & Models/,
   ]) {
     await user.click(screen.getByRole('tab', { name: step }))
@@ -299,7 +368,7 @@ test('Uter-Router 切换向导步骤后保留手填的 Base URL', async () => {
   for (const step of [
     /Routing & Mapping/,
     /Request & Response/,
-    /Other Settings/,
+    /Other & Confirm/,
     /Connection & Models/,
   ]) {
     await user.click(screen.getByRole('tab', { name: step }))
@@ -338,7 +407,7 @@ test('Uter-Router 最终提交直接创建真实渠道，不生成草稿', async
   await user.click(
     await screen.findByRole('checkbox', { name: 'router-model' })
   )
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
 
   await waitFor(() =>
@@ -465,7 +534,7 @@ test('Uter-Router endpoint 查询失败时仍可进入向导', async () => {
   expect(
     document.querySelector('[data-slot="channel-provider-display"]')
   ).toHaveTextContent('Uter-Router')
-  expect(screen.getAllByRole('tab')).toHaveLength(4)
+  expect(screen.getAllByRole('tab')).toHaveLength(6)
 })
 
 // ── 编辑态：type 1002 不自动建草稿，面板无 Prepare ────────────────

@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { Copy, ExternalLink, Loader2, RefreshCcw } from '@/components/ui/hugeicon-adapter'
 /*
 Copyright (C) 2023-2026 Uter.ai
 
@@ -47,6 +46,12 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import {
+  Copy,
+  ExternalLink,
+  Loader2,
+  RefreshCcw,
+} from '@/components/ui/hugeicon-adapter'
 import { Separator } from '@/components/ui/separator'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -171,7 +176,7 @@ export function ViewDetailsDialog({
           </div>
           <div className='grid grid-cols-2 gap-2 sm:flex sm:items-center'>
             <Button variant='outline' size='sm' onClick={handleCopyId}>
-              <Copy className='mr-2 h-4 w-4' />
+              <Copy className='h-4 w-4' />
               {t('Copy')}
             </Button>
             <Button
@@ -181,9 +186,9 @@ export function ViewDetailsDialog({
               disabled={isFetchingDetails || isFetchingContainers}
             >
               {isFetchingDetails || isFetchingContainers ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <Loader2 className='h-4 w-4 animate-spin' />
               ) : (
-                <RefreshCcw className='mr-2 h-4 w-4' />
+                <RefreshCcw className='h-4 w-4' />
               )}
               {t('Refresh')}
             </Button>
@@ -285,7 +290,7 @@ export function ViewDetailsDialog({
                             size='sm'
                             onClick={() => window.open(url, '_blank')}
                           >
-                            <ExternalLink className='mr-2 h-4 w-4' />
+                            <ExternalLink className='h-4 w-4' />
                             {t('Open')}
                           </Button>
                         ) : null}

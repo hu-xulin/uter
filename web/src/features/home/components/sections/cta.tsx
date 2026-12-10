@@ -17,11 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Link } from '@tanstack/react-router'
-import { ArrowRight } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
 import { Button } from '@/components/ui/button'
+import { ArrowRight } from '@/components/ui/hugeicon-adapter'
 import { Heading, Text } from '@/design-system'
 
 interface CTAProps {
@@ -74,7 +74,7 @@ export function CTA(props: CTAProps) {
             render={<Link to='/sign-up' />}
           >
             {t('Get Started')}
-            <ArrowRight className='ds-motion-marketing-fast ml-1 size-4.5 transition-transform group-hover:translate-x-0.5' />
+            <ArrowRight className='ds-motion-marketing-fast size-4.5 transition-transform group-hover:translate-x-0.5' />
           </Button>
           <Button
             variant='outline'

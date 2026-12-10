@@ -46,7 +46,7 @@ P4：
 - BLOCKED 完整 `bash scripts/verify-all.sh`（非 quick）：并发会话仍在本仓库运行 `go test ./... -count=1 -timeout 1200s` 与多组 `vitest`，且此前已观察到并行 verify-all 写 `web/dist` 的冲突；为避免互相污染，未在本轮原子完成 full 模式。修复期间曾停止本次自己启动的 full verify，未停止其他会话进程。
 
 ## 6. 真实调用结果 — BLOCKED
-无 `BAILIAN_LIVE`、无百炼 API Key 环境变量、本地 `one-api.db` 中 `type=14` 渠道数为 0。
+无 `BAILIAN_LIVE`、无百炼 API Key 环境变量、本地 `uter.db` 中 `type=14` 渠道数为 0。
 各地域真实 API/Key 验证、模型发现、文本/图片/视频/音频调用、真实 usage、成本对账、历史账单：全部 BLOCKED。未伪造任何调用记录或 usage。
 
 ## 7. 未验证项目 — BLOCKED

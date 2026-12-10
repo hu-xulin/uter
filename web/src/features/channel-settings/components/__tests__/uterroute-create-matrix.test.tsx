@@ -83,7 +83,7 @@ async function prepareDraft(user: ReturnType<typeof userEvent.setup>) {
     }),
     'router-matrix-model{enter}'
   )
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
   await waitFor(() =>
     expect(mocks.postSpy).toHaveBeenCalledWith(

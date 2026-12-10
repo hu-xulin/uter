@@ -57,16 +57,20 @@ const buttonVariants = cva(
         // 规范 2.1 Button 的尺寸档：md（36px）/ sm（32px）/ lg（40px）+ 四档
         // 方形图标按钮（icon / icon-xs / icon-sm / icon-lg）+ 两个内容档
         // （inline 文本行盒 / wrap 可折行）。
-        // md 内边距 12×8px、图文间距 4px；sm 内边距 8×6px、图文间距 0。
-        // 图标在时的 pr/pl 在基准上减 2px，保持「图标+文字」整体的视觉居中。
+        // 横向内边距按 UDS8-S18 rule 9 固定：Small 12px / Medium 16px /
+        // Large 20px，取 --ds-button-padding-x-*（px 常量，不随 --spacing
+        // 主题缩放漂移）。图标与文字间距按 UDS8-S10 / UDS8-S18 统一为 8px
+        // （gap-2），所有尺寸档同值。调用点不得再给按钮内图标加 mr-* / ml-*，
+        // 否则会与组件间距叠加。
+        // 图标在时的 pr/pl 比文字侧收 4px，让图标光学边缘与描边对齐。
         //
         // 原 `xs`（h-6 / text-xs）已删除：它是规范外的第三档，被 11 个调用点
         // 用来把按钮压到 24px、文字压到 12px。需要更小的纯图标按钮时用
         // `icon-xs`（24px 方形），文字按钮最低就是 sm。
         default:
-          'h-(--ds-button-height-md) gap-1 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5',
-        sm: "h-(--ds-button-height-sm) gap-0 rounded-(--ds-radius-lg) px-2 text-xs in-data-[slot=button-group]:rounded-(--ds-radius-lg) has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-4.5 [&>[data-slot=button-spinner]]:size-4.5",
-        lg: 'h-(--ds-button-height-lg) gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
+          'h-(--ds-button-height-md) gap-2 px-(--ds-button-padding-x-md) has-data-[icon=inline-end]:pr-[calc(var(--ds-button-padding-x-md)_-_4px)] has-data-[icon=inline-start]:pl-[calc(var(--ds-button-padding-x-md)_-_4px)]',
+        sm: "h-(--ds-button-height-sm) gap-2 rounded-(--ds-radius-lg) px-(--ds-button-padding-x-sm) text-xs in-data-[slot=button-group]:rounded-(--ds-radius-lg) has-data-[icon=inline-end]:pr-[calc(var(--ds-button-padding-x-sm)_-_4px)] has-data-[icon=inline-start]:pl-[calc(var(--ds-button-padding-x-sm)_-_4px)] [&_svg:not([class*='size-'])]:size-4.5 [&>[data-slot=button-spinner]]:size-4.5",
+        lg: 'h-(--ds-button-height-lg) gap-2 px-(--ds-button-padding-x-lg) has-data-[icon=inline-end]:pr-[calc(var(--ds-button-padding-x-lg)_-_4px)] has-data-[icon=inline-start]:pl-[calc(var(--ds-button-padding-x-lg)_-_4px)]',
         icon: 'size-(--ds-button-height-md) rounded-(--ds-radius-lg)',
         'icon-xs':
           "size-(--ds-icon-md) rounded-(--ds-radius-lg) in-data-[slot=button-group]:rounded-(--ds-radius-lg) [&_svg:not([class*='size-'])]:size-4 [&>[data-slot=button-spinner]]:size-3",
@@ -85,7 +89,7 @@ const buttonVariants = cva(
         // 高度退回行盒后只剩 20–22px，低于 WCAG 2.2 AA 2.5.8 的 24×24 下限
         // （规范 §15.3），所以配 `.ds-touch-target`：它用居中伪元素把**命中区**
         // 扩到 24px，不改盒子，行内排版与文字基线都不动。
-        inline: 'ds-touch-target h-auto gap-1 rounded-none px-0 py-0',
+        inline: 'ds-touch-target h-auto gap-2 rounded-none px-0 py-0',
         // 内容型按钮（规范 §2.1 Button 的 wrap 档）。
         //
         // 高度退回内容高度、允许折行，`min-h` 兜住点按地板（默认 sm 档 32px）。
@@ -96,7 +100,7 @@ const buttonVariants = cva(
         //   24px（min-h-6）  表格单元格 / 徽标密度里的行内触发
         //   32px（默认）     工具栏、弹窗、卡片内的可折行按钮
         //   44px（min-h-11） 触屏列表里的整行按钮
-        wrap: 'h-auto min-h-(--ds-button-height-sm) gap-1 px-3 py-1 whitespace-normal has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5',
+        wrap: 'h-auto min-h-(--ds-button-height-sm) gap-2 px-(--ds-button-padding-x-md) py-1 whitespace-normal has-data-[icon=inline-end]:pr-[calc(var(--ds-button-padding-x-md)_-_4px)] has-data-[icon=inline-start]:pl-[calc(var(--ds-button-padding-x-md)_-_4px)]',
       },
     },
     defaultVariants: {

@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { ColumnDef } from '@tanstack/react-table'
-import { Eye, Info, Pencil, Settings2, Timer, Trash2 } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableRowActionMenu } from '@/components/data-table/core/row-action-menu'
@@ -29,6 +28,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
+import {
+  Eye,
+  Info,
+  Pencil,
+  Settings2,
+  Timer,
+  Trash2,
+} from '@/components/ui/hugeicon-adapter'
 import { formatTimestampToDate } from '@/lib/format'
 
 import { getDeploymentStatusConfig } from '../constants'
@@ -74,7 +81,7 @@ export function useDeploymentsColumns(opts: {
             variant='neutral'
             copyText={name}
             size='sm'
-            className='text-mono -ml-1.5 font-mono'
+            className='text-mono-base -ml-1.5 font-mono'
           />
         )
       },
@@ -235,7 +242,7 @@ export function useDeploymentsColumns(opts: {
           ts = Number(row.original.created_at)
         }
         return (
-          <div className='text-mono min-w-[140px] font-mono'>
+          <div className='text-mono-base min-w-[140px] font-mono'>
             {formatTimestampToDate(ts)}
           </div>
         )

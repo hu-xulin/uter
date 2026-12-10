@@ -102,12 +102,13 @@ function PresetHelpLink({
   preset: ChatPreset
   onHelp: (preset: ChatPreset) => void
 }) {
+  const { t } = useTranslation()
   return (
     <span
       role='button'
       tabIndex={0}
-      title='Docs'
-      aria-label='Docs'
+      title={t('Docs')}
+      aria-label={t('Docs')}
       className='text-muted-foreground hover:text-foreground ml-1 inline-flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors'
       onClick={(e) => {
         e.preventDefault()

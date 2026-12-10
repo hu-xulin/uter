@@ -95,7 +95,7 @@ func runUterAPIUpstreamSyncWithResult(ctx context.Context, force bool, channelID
 	}
 	defer releaseLock()
 
-	channels, err := model.GetAllChannels(0, -1, true, true)
+	channels, err := model.AllChannelsForPricingBackground(-1)
 	if err != nil {
 		return 0, err
 	}
@@ -200,10 +200,12 @@ func runUterAPIUpstreamSyncWithResult(ctx context.Context, force bool, channelID
 		if err := AppendGenericUpstreamHistory(changes); err != nil {
 			common.SysError(common.LogText("append Uter-API upstream history failed: channel_id=%d, error=%v", channel.Id, err))
 		}
-		var reviews []ChannelPricingReviewEntry
-		if schedule.ReviewMode == "manual" || schedule.ThresholdPercent > 0 {
-			reviews = BuildChannelPricingReviews(changes, channel.Id, channel.GetModels(), schedule.ThresholdPercent)
-		}
+		// 纯镜像模式（Uter-Claude / Uter-GPT / 及共用语义的品牌渠道）下漂移只告警，
+		// 不转人工复核，避免上游事实变化卡住自动同步；关闭时保持原有闸门。
+		reviewEligible := schedule.ReviewMode == "manual" || schedule.ThresholdPercent > 0
+		reviews := UterMirrorReviewsForSync(channel.Id, reviewEligible, schedule.ThresholdPercent, func() []ChannelPricingReviewEntry {
+			return BuildChannelPricingReviews(changes, channel.Id, channel.GetModels(), schedule.ThresholdPercent)
+		})
 		// One verification at the operation boundary, after any scheduled
 		// repricing decision, so the persisted report describes the final price
 		// state. Its summary is written into the sync outcome (below) so a
@@ -246,8 +248,11 @@ func runUterAPIUpstreamSyncWithResult(ctx context.Context, force bool, channelID
 		changedModels := changedUterAPIModelNames(changes, channel.GetModels())
 		// 规则变更同样必须触发重定价：只按上游报价差异重定价会让运营刚改的
 		// 面板规则一直不生效。
+		// 纯镜像模式下运营未配自有规则时，缺省按「官方价 × 1」直接镜像上游；
+		// 已有规则与关闭镜像一律沿用原 schedule。
+		mirrorSchedule, _ := UterMirrorRepriceSchedule(channel.Id, schedule)
 		repriceTargets, ruleFingerprint := scheduledRepriceTargets(channel.Id, changedModels, channel.GetModels())
-		applied, repriceErr := repriceChangedChannel(channel.Id, repriceTargets, schedule)
+		applied, repriceErr := repriceChangedChannel(channel.Id, repriceTargets, mirrorSchedule)
 		if repriceErr != nil {
 			trackFailure("CALCULATE_PRICE", repriceErr)
 			common.SysError(common.LogText("Uter-API channel %d scheduled reprice failed: %s", channel.Id, repriceErr.Error()))

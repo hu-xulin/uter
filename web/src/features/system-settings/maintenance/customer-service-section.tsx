@@ -264,7 +264,6 @@ export function CustomerServiceSection({
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}
-            isSaveDisabled={!form.formState.isDirty}
             saveLabel='Save customer service settings'
           />
 

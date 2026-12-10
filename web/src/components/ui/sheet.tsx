@@ -19,11 +19,11 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog'
-import { X } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { X } from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {

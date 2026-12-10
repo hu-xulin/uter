@@ -90,7 +90,8 @@ func setupUterRouteFlowTestDB(t *testing.T) *gorm.DB {
 		common.OptionMapRWMutex.Unlock()
 	})
 	require.NoError(t, db.AutoMigrate(
-		&model.Channel{}, &model.Ability{}, &model.Model{}, &model.Vendor{},
+		&model.Channel{}, &model.ChannelSetting{}, &model.Ability{},
+		&model.Model{}, &model.Vendor{},
 		&model.Option{}, &model.ChannelModelPricing{}, &model.ChannelPricingHistory{},
 		&model.SystemTaskLock{}, &model.ChannelSyncState{}, &model.User{},
 		&model.AuditLog{}, &model.SystemTask{}, &model.PricingRelease{},

@@ -64,7 +64,7 @@ export function health() {
     const root = session.mainRepoRoot();
     let rejected = false;
     try {
-      testenv.assertDisposableDb(path.join(root, 'one-api.db'));
+      testenv.assertDisposableDb(path.join(root, 'uter.db'));
     } catch {
       rejected = true;
     }

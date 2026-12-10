@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Code2, Eye, HelpCircle } from '@/components/ui/hugeicon-adapter'
 import { memo, useCallback, useState, type ReactNode } from 'react'
 import { useWatch, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -43,6 +42,25 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import { Code2, Eye, HelpCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import {
   Sheet,
@@ -119,18 +137,18 @@ export const GroupRatioForm = memo(function GroupRatioForm({
     <div className='space-y-6'>
       <div className='flex flex-wrap justify-end gap-2'>
         <Button variant='outline' size='sm' onClick={() => setGuideOpen(true)}>
-          <HelpCircle className='mr-2 size-4' />
+          <HelpCircle className='size-4' />
           {t('Usage guide')}
         </Button>
         <Button variant='outline' size='sm' onClick={toggleEditMode}>
           {editMode === 'visual' ? (
             <>
-              <Code2 className='mr-2 size-4' />
+              <Code2 className='size-4' />
               {t('Switch to JSON')}
             </>
           ) : (
             <>
-              <Eye className='mr-2 size-4' />
+              <Eye className='size-4' />
               {t('Switch to Visual')}
             </>
           )}
@@ -447,7 +465,7 @@ type GroupPricingGuideProps = {
 
 function GuideCodeBlock({ children }: { children: string }) {
   return (
-    <pre className='bg-muted/60 text-mono overflow-x-auto rounded-lg border px-3 py-2 whitespace-pre-wrap'>
+    <pre className='bg-muted/60 text-mono-base overflow-x-auto rounded-lg border px-3 py-2 whitespace-pre-wrap'>
       {children}
     </pre>
   )

@@ -17,6 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+
+import { IconGithub, IconDiscord } from '@/assets/brand-icons'
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Dialog } from '@/components/dialog'
+import { StatusBadge } from '@/components/status-badge'
+import { Button } from '@/components/ui/button'
 import {
   Mail,
   Globe,
@@ -27,15 +36,6 @@ import {
   Eye,
   EyeOff,
 } from '@/components/ui/hugeicon-adapter'
-import { useState, useEffect, useCallback, useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-
-import { IconGithub, IconDiscord } from '@/assets/brand-icons'
-import { ConfirmDialog } from '@/components/confirm-dialog'
-import { Dialog } from '@/components/dialog'
-import { StatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -373,7 +373,7 @@ export function UserBindingDialog(props: Props) {
                       <Button
                         variant='ghost'
                         size='sm'
-                        className='gap-1.5 px-2 text-sm'
+                        className='gap-2 text-sm'
                         onClick={() => setShowBoundOnly((v) => !v)}
                       />
                     }

@@ -101,9 +101,16 @@ const BailianDimensionNotApplicable = "not_applicable"
 
 // BailianPriceSpec is one "region subtable + model + unit" block from the
 // official pricing page. AliasOf is resolved BEFORE spec lookup (design §6.1).
+//
+// The primary key is (SnapshotID, SpecID), not SpecID alone: SpecID is a
+// content-derived stable hash, so a new upstream version reuses the same
+// SpecID. A single-column key made every version bump fail with
+// "UNIQUE constraint failed: bailian_price_spec.spec_id" and kept prices
+// frozen at the first published version. Scoping the key by snapshot keeps
+// history (design §10.3) and lets a new version insert its own rows.
 type BailianPriceSpec struct {
+	SnapshotID      string `gorm:"primaryKey;size:64"`
 	SpecID          string `gorm:"primaryKey;size:64"`
-	SnapshotID      string `gorm:"size:64;index:idx_bailian_spec_snapshot"`
 	ModelID         string `gorm:"size:128;index:idx_bailian_spec_model;not null"`
 	AliasOf         string `gorm:"size:128"`
 	Region          string `gorm:"size:32;not null"`
@@ -118,12 +125,27 @@ type BailianPriceSpec struct {
 func (BailianPriceSpec) TableName() string { return "bailian_price_spec" }
 
 // BailianPriceEntry is a sparse row: only dimension combinations that really
-// exist in the official table are present. The 14 path columns form the unique
+// exist in the official table are present. The 14 path columns form the
 // DimensionKey (design §3.2, §6.3).
+//
+// DimensionKey is unique ONLY within a SpecID, not globally: two different
+// specs (e.g. two models sharing the same 14-dimension path, or the same model
+// in two regions) legitimately produce identical DimensionKeys. The uniqueness
+// contract is therefore the composite (SpecID, DimensionKey). A global unique
+// index on DimensionKey alone made the first publish fail with
+// "UNIQUE constraint failed: bailian_price_entry.dimension_key" and rolled the
+// whole snapshot back, leaving bailian_snapshot empty forever.
+// DimensionKey is NOT unique: two different specs (e.g. two models sharing the
+// same 14-dimension path, or the same model in two regions) legitimately
+// produce identical keys, the same spec may hold several rows with the same
+// visible path (footnote sub-rows, distinguished by row index), and the same
+// row repeats once per published snapshot. Row identity is the primary key
+// (SnapshotID, EntryID); this index only accelerates path lookups.
 type BailianPriceEntry struct {
+	SnapshotID      string `gorm:"primaryKey;size:64"`
 	EntryID         string `gorm:"primaryKey;size:64"`
-	SpecID          string `gorm:"size:64;index:idx_bailian_entry_spec;not null"`
-	DimensionKey    string `gorm:"size:160;uniqueIndex:idx_bailian_entry_dim,priority:2;not null"`
+	SpecID          string `gorm:"size:64;index:idx_bailian_entry_spec;index:idx_bailian_entry_dim,priority:1;not null"`
+	DimensionKey    string `gorm:"size:160;index:idx_bailian_entry_dim,priority:2;not null"`
 	PathRegion      string `gorm:"size:32;not null"`
 	PathScope       string `gorm:"size:64;not null"`
 	PathMode        string `gorm:"size:32;not null"`
@@ -155,6 +177,7 @@ func (BailianPriceEntry) TableName() string { return "bailian_price_entry" }
 // more than one component (e.g. Kimi: standard input 13 + cache hit 1.3), and
 // each component may carry a THRESHOLD/ENUM/TOGGLE condition (design §3.3).
 type BailianPriceComponent struct {
+	SnapshotID    string `gorm:"primaryKey;size:64"`
 	ComponentID   string `gorm:"primaryKey;size:64"`
 	EntryID       string `gorm:"size:64;index:idx_bailian_comp_entry;not null"`
 	ItemKey       string `gorm:"size:48;not null"`
@@ -172,6 +195,7 @@ func (BailianPriceComponent) TableName() string { return "bailian_price_componen
 
 // BailianFreeQuota is the structured FREE_QUOTA rule (design §3.5, §7.2).
 type BailianFreeQuota struct {
+	SnapshotID    string `gorm:"primaryKey;size:64"`
 	QuotaID       string `gorm:"primaryKey;size:64"`
 	SpecID        string `gorm:"size:64;index:idx_bailian_quota_spec;not null"`
 	Quantity      string `gorm:"size:40;not null"`
@@ -189,6 +213,7 @@ func (BailianFreeQuota) TableName() string { return "bailian_free_quota" }
 // BailianRuleSet records which selection behaviors apply to a spec. Rules are
 // behaviors, not scalar coefficients (design §3.5).
 type BailianRuleSet struct {
+	SnapshotID string `gorm:"primaryKey;size:64"`
 	RuleID     string `gorm:"primaryKey;size:64"`
 	SpecID     string `gorm:"size:64;index:idx_bailian_rule_spec;not null"`
 	RuleName   string `gorm:"size:64;not null"`
@@ -199,8 +224,8 @@ func (BailianRuleSet) TableName() string { return "bailian_rule_set" }
 
 // BailianRawCell preserves the original published cell for traceability.
 type BailianRawCell struct {
+	SnapshotID      string `gorm:"primaryKey;size:64"`
 	RawCellID       string `gorm:"primaryKey;size:64"`
-	SnapshotID      string `gorm:"size:64;index:idx_bailian_raw_snapshot"`
 	SectionHeading  string `gorm:"size:256"`
 	TableHeading    string `gorm:"size:512"`
 	LogicalCol      int
@@ -225,6 +250,12 @@ type BailianSnapshot struct {
 	FetchedAt        int64  `gorm:"index"`
 	ParseVersion     string `gorm:"size:32"`
 	RoundtripDiff    int    // 0 = publishable
+	// StructuredSHA256 hashes only the price-bearing fields of the parsed
+	// package. The official page embeds per-request dynamic content, so
+	// ContentSHA256 changes on every fetch even when every price is identical;
+	// without this signal the scheduler would publish a new snapshot every
+	// cycle and grow the mirror tables without bound.
+	StructuredSHA256 string `gorm:"size:64;index:idx_bailian_snapshot_structured"`
 	Published        bool
 	PublishError     string `gorm:"size:512"`
 	CreatedAt        int64

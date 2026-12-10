@@ -84,10 +84,7 @@ function modelIcon(name: string, model?: ModelSquareUsage): ReactNode {
   // Z.AI → GLM) and variant upgrades apply here too. Without it the persisted
   // `Kimi.Color` renders a white glyph that disappears on light surfaces.
   const rawIcon = model?.icon || model?.vendor_icon
-  return getLobeIcon(
-    rawIcon ? resolveModelIconKey(rawIcon, name) : name,
-    18
-  )
+  return getLobeIcon(rawIcon ? resolveModelIconKey(rawIcon, name) : name, 18)
 }
 
 function ModelIconTile(props: { children: ReactNode }) {

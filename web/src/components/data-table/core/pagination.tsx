@@ -17,15 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { Table } from '@tanstack/react-table'
+import { useTranslation } from 'react-i18next'
+
+import { Button } from '@/components/ui/button'
 import {
   ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,
   ChevronsLeft as DoubleArrowLeftIcon,
   ChevronsRight as DoubleArrowRightIcon,
 } from '@/components/ui/hugeicon-adapter'
-import { useTranslation } from 'react-i18next'
-
-import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -182,7 +182,7 @@ export function DataTablePagination<TData>({
                   size='icon'
                   variant={currentPage === pageNumber ? 'default' : 'outline'}
                   className={cn(
-                    ' min-w-8 px-2 tabular-nums',
+                    'min-w-8 tabular-nums',
                     currentPage === pageNumber
                       ? 'font-semibold'
                       : 'text-muted-foreground hover:text-foreground'

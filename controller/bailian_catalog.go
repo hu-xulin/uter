@@ -1197,12 +1197,17 @@ func applyBailianChannelPricing(
 		identityModels = channelModels
 	}
 	identityCommit := func(tx *gorm.DB) (map[string]string, error) {
-		var live model.Channel
-		if err := tx.First(&live, "id = ?", catalog.ChannelID).Error; err != nil {
+		// 价格版本提交同时服务 relay 与 channel_settings 两个 id 空间；
+		// settings 渠道不能在 relay channels 表里做身份校验。
+		live, err := model.GetChannelByIDForPricingInTx(tx, catalog.ChannelID, true)
+		if err != nil {
 			return nil, err
 		}
+		if live == nil {
+			return nil, fmt.Errorf("channel %d not found for pricing identity", catalog.ChannelID)
+		}
 		if expectedConfigFingerprint != "" &&
-			model.ChannelConfigFingerprint(&live) != expectedConfigFingerprint {
+			model.ChannelConfigFingerprint(live) != expectedConfigFingerprint {
 			return nil, fmt.Errorf("Bailian channel configuration changed during pricing fetch; refusing stale publish")
 		}
 		return nil, nil

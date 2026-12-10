@@ -16,14 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { SettingsPageProvider } from '../../components/settings-page-context'
 import { UterRouteMirrorModeSection } from '../uterroute-mirror-mode-section'
 
 const getMirrorMode = vi.fn()
 const setMirrorMode = vi.fn()
+const toastError = vi.fn()
 
 vi.mock('../lib/bailian-v2-config-api', () => ({
   getUterRouteMirrorMode: (...args: unknown[]) => getMirrorMode(...args),
@@ -35,53 +38,133 @@ vi.mock('react-i18next', () => ({
 }))
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: {
+    success: vi.fn(),
+    error: (...args: unknown[]) => toastError(...args),
+  },
 }))
 
-describe('UterRouteMirrorModeSection', () => {
+function renderSection() {
+  const actionsContainer = document.createElement('div')
+  const titleStatusContainer = document.createElement('div')
+  document.body.append(actionsContainer, titleStatusContainer)
+
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  })
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <SettingsPageProvider
+        actionsContainer={actionsContainer}
+        titleStatusContainer={titleStatusContainer}
+      >
+        <UterRouteMirrorModeSection />
+      </SettingsPageProvider>
+    </QueryClientProvider>
+  )
+}
+
+describe('UterRouteMirrorModeSection settings skeleton', () => {
   beforeEach(() => {
     getMirrorMode.mockReset()
     setMirrorMode.mockReset()
+    toastError.mockReset()
   })
 
-  it('keeps both actions disabled until a valid channel id is entered', () => {
-    render(<UterRouteMirrorModeSection />)
-    expect(screen.getByRole('button', { name: 'Uter-Router mirror: enable' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Uter-Router mirror: disable' })).toBeDisabled()
+  afterEach(() => {
+    cleanup()
+    document.body.replaceChildren()
+  })
+
+  it('keeps the page save action and switch disabled until a valid channel id is entered', () => {
+    renderSection()
+
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled()
+    expect(
+      screen.getByRole('switch', { name: 'Uter-Router mirror: enable' })
+    ).toHaveAttribute('aria-disabled', 'true')
     expect(getMirrorMode).not.toHaveBeenCalled()
   })
 
-  it('queries current state once a numeric channel id is entered', async () => {
+  it('queries current state and hydrates the standard switch once a numeric channel id is entered', async () => {
     getMirrorMode.mockResolvedValue({ success: true, mirror_mode: true })
-    render(<UterRouteMirrorModeSection />)
-    await userEvent.type(screen.getByLabelText('Uter-Router mirror: channel id'), '42')
+    renderSection()
+
+    await userEvent.type(
+      screen.getByLabelText('Uter-Router mirror: channel id'),
+      '42'
+    )
+
     await waitFor(() => expect(getMirrorMode).toHaveBeenCalledWith(42))
     await waitFor(() =>
-      expect(screen.getByText('Uter-Router mirror: on')).toBeDefined(),
+      expect(
+        screen.getByRole('switch', { name: 'Uter-Router mirror: enable' })
+      ).toHaveAttribute('aria-checked', 'true')
     )
+    expect(screen.getByText('Uter-Router mirror: on')).toBeDefined()
   })
 
-  it('enables mirror mode via an explicit operator action', async () => {
-    getMirrorMode.mockResolvedValue({ success: true, mirror_mode: false })
-    setMirrorMode.mockResolvedValue({ success: true, mirror_mode: true })
-    render(<UterRouteMirrorModeSection />)
-    await userEvent.type(screen.getByLabelText('Uter-Router mirror: channel id'), '42')
-    await waitFor(() => expect(getMirrorMode).toHaveBeenCalled())
-    await userEvent.click(screen.getByRole('button', { name: 'Uter-Router mirror: enable' }))
+  it('enables mirror mode through the shared save action', async () => {
+    let savedMirrorMode = false
+    getMirrorMode.mockImplementation(async () => ({
+      success: true,
+      mirror_mode: savedMirrorMode,
+    }))
+    setMirrorMode.mockImplementation(async () => {
+      savedMirrorMode = true
+      return { success: true, mirror_mode: true }
+    })
+    renderSection()
+
+    await userEvent.type(
+      screen.getByLabelText('Uter-Router mirror: channel id'),
+      '42'
+    )
+    await waitFor(() => expect(getMirrorMode).toHaveBeenCalledWith(42))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('switch', { name: 'Uter-Router mirror: enable' })
+      ).toHaveAttribute('aria-checked', 'false')
+    )
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Uter-Router mirror: enable' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
     await waitFor(() => expect(setMirrorMode).toHaveBeenCalledWith(42, true))
     await waitFor(() =>
-      expect(screen.getByText('Uter-Router mirror: on')).toBeDefined(),
+      expect(
+        screen.getByRole('switch', { name: 'Uter-Router mirror: enable' })
+      ).toHaveAttribute('aria-checked', 'true')
     )
   })
 
-  it('does not enable when the server rejects the request', async () => {
+  it('reverts the switch when the server rejects the request', async () => {
     getMirrorMode.mockResolvedValue({ success: true, mirror_mode: false })
-    setMirrorMode.mockResolvedValue({ success: false, message: 'not Uter-Router' })
-    render(<UterRouteMirrorModeSection />)
-    await userEvent.type(screen.getByLabelText('Uter-Router mirror: channel id'), '9')
-    await waitFor(() => expect(getMirrorMode).toHaveBeenCalled())
-    await userEvent.click(screen.getByRole('button', { name: 'Uter-Router mirror: enable' }))
+    setMirrorMode.mockResolvedValue({
+      success: false,
+      message: 'not Uter-Router',
+    })
+    renderSection()
+
+    await userEvent.type(
+      screen.getByLabelText('Uter-Router mirror: channel id'),
+      '9'
+    )
+    await waitFor(() => expect(getMirrorMode).toHaveBeenCalledWith(9))
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Uter-Router mirror: enable' })
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
     await waitFor(() => expect(setMirrorMode).toHaveBeenCalledWith(9, true))
-    expect(screen.getByText('Uter-Router mirror: off')).toBeDefined()
+    await waitFor(() => expect(toastError).toHaveBeenCalled())
+    expect(
+      screen.getByRole('switch', { name: 'Uter-Router mirror: enable' })
+    ).toHaveAttribute('aria-checked', 'false')
   })
 })

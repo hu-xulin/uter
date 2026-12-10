@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "registry_id": "UDS8-R-ACCEPTANCE",
   "version": "8.0.0",
-  "generated_at": "2026-12-09T15:44:45.008Z",
+  "generated_at": "2026-12-10T08:52:39.254Z",
   "status_definitions": {
     "IMPLEMENTED": "已完成实现",
     "VERIFIED": "已通过真实自动化与必要的视觉验证",
@@ -283,7 +283,7 @@
         "check-design-system-8.0.0.mjs",
         "CONTRAST-VERIFICATION-REPORT.md"
       ],
-      "checks": 5,
+      "checks": 6,
       "outstanding": [
         "真实产品页面迁移（Phase 6）",
         "全站视觉回归（Phase 8）"
@@ -679,7 +679,7 @@
         "check-design-system-8.0.0.mjs",
         "CONTRAST-VERIFICATION-REPORT.md"
       ],
-      "checks": 6,
+      "checks": 7,
       "outstanding": [
         "真实产品页面迁移（Phase 6）",
         "全站视觉回归（Phase 8）"

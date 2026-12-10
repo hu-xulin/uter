@@ -58,7 +58,7 @@
 </ul>
 
 <h2>四、备份与可回滚性</h2>
-<p>改动前已备份完整数据库（含 WAL）：<code>/tmp/uter-db-backups/one-api.db.pre-group-zero-20261202-234627</code>（61,251,584 bytes）。如需回滚，可用该备份恢复。</p>
+<p>改动前已备份完整数据库（含 WAL）：<code>/tmp/uter-db-backups/uter.db.pre-group-zero-20261202-234627</code>（61,251,584 bytes）。如需回滚，可用该备份恢复。</p>
 
 <h2>五、临时文件与门禁</h2>
 <p>验证用的临时 Go 测试（<code>model/zz_zero_verify_test.go</code>）已删除，无残留。本次仅改动运行数据，未修改任何源码文件，无需跑代码门禁。管理 API 调用均返回 success=true。</p>

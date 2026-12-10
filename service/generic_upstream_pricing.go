@@ -171,7 +171,7 @@ func GetGenericUpstreamBillingGroup(channelID int) string {
 // channel from its dedicated discount-group option. Non-UterRoute channels are
 // ignored so this fallback can never borrow another channel's group.
 func genericUpstreamBillingGroupFromUterRoute(channelID int) string {
-	channel, err := model.GetChannelById(channelID, true)
+	channel, err := model.GetChannelByIDForPricing(channelID, true)
 	if err != nil || channel == nil || channel.Type != constant.ChannelTypeUterRoute {
 		return ""
 	}
@@ -196,7 +196,7 @@ func genericUpstreamBillingGroupFromUterRoute(channelID int) string {
 // channels, matches enabled keys exactly, and fails closed on ambiguity so a
 // key overlap can never authorize the wrong group's prices.
 func genericUpstreamBillingGroupFromCredentialSlot(channelID int) string {
-	channel, err := model.GetChannelById(channelID, true)
+	channel, err := model.GetChannelByIDForPricing(channelID, true)
 	if err != nil || channel == nil || !isUterAPIPricingChannel(channel) {
 		return ""
 	}
@@ -815,11 +815,11 @@ func GenericChannelPricingRecordsWithMapping(
 			}
 			official, needsReview, reasons := genericOfficialPricing(entry, now.Unix(), quota)
 			rewriteGatewayOfficialPriceForProvider(&official, providerID)
-			// ②优特官方价（billing_expr 首档系数原值）必须在这里写入。创建前的
+			// ②渠道原价（billing_expr 首档系数原值）必须在这里写入。创建前的
 			// 价格预览走 genericChannelPricingRecords，那里一直有这一行；保存与
 			// 定时同步走本函数，历史实现漏了它，于是同一个模型在预览里有②③、
 			// 落库后 card_original_price / channel_original_price 全空，
-			// 「优特官方价」基准取不到、批量定价全部 RULE_BASE_PRICE_MISSING
+			// 「渠道原价」基准取不到、批量定价全部 RULE_BASE_PRICE_MISSING
 			// 被跳过。两条路径必须由同一个写入点产生②，否则就是两套价格来源。
 			setBrandedCardOriginalPrice(&official, entry.BillingExpr, providerID)
 			// 行级规范化原文同时写入 official_pricing（entry.RawUpstream）与
@@ -1012,10 +1012,9 @@ func upstreamExpressionTier(expr string, factor float64, rangeName string) (mode
 
 // isBrandedUterSixPriceProvider marks channels that publish the full six-price
 // contract. Legacy Uter-API channels (64) are explicitly excluded so existing
-// rows stay byte-for-byte unchanged. Uter Route (65) publishes ②优特官方价 from
-// its own billing_expr catalogue and ③渠道原价 from the same credit-FX factor as
-// the other branded channels (2026-12-07 six-price definition), so it belongs
-// here even though its ④渠道售价 comes from the discount-group engine.
+// rows stay byte-for-byte unchanged. Uter Route (65) publishes ②渠道原价 from
+// its own billing_expr catalogue and ③优特原价 as an exact copy of ②, so it
+// belongs here even though its ④渠道售价 comes from the discount-group engine.
 func isBrandedUterSixPriceProvider(providerID string) bool {
 	switch strings.TrimSpace(providerID) {
 	case "uterclaude", "utergpt", "uterroute":
@@ -1027,8 +1026,8 @@ func isBrandedUterSixPriceProvider(providerID string) bool {
 
 // canWriteUterOfficialPrice marks providers that publish a first-hand
 // billing_expr whose coefficients are the model's own official unit prices.
-// It deliberately excludes the cost/FX chain: a provider may write ②优特官方价
-// without being eligible for ③渠道原始价 = ② × 充值成本率 ÷ 汇率.
+// It deliberately excludes the cost/FX chain: a provider may write ②渠道原价
+// without being eligible for ⑤优特进价 = ④渠道售价 × 充值成本率.
 // 优特-Router publishes the expression and its discount group, so it belongs
 // here even though its channel price is derived by a separate engine.
 func canWriteUterOfficialPrice(providerID string) bool {
@@ -1040,7 +1039,7 @@ func canWriteUterOfficialPrice(providerID string) bool {
 	}
 }
 
-// setBrandedCardOriginalPrice stores ②优特官方价 from the first billing_expr
+// setBrandedCardOriginalPrice stores ②渠道原价 from the first billing_expr
 // tier at factor 1. group_ratio / upstream discount is applied only to ④渠道销售价
 // later, so this value stays the raw first-tier coefficient on every provider
 // that publishes a first-hand expression.
@@ -1051,6 +1050,25 @@ func setBrandedCardOriginalPrice(official *model.ChannelOfficialPricing, expr, p
 	if tier, ok := upstreamExpressionTier(expr, 1, "card_original"); ok {
 		official.CardOriginalPrice = &tier
 	}
+	// B1: preserve every tier's first-hand coefficient from the same upstream
+	// expression. card_original_price above stays the single (last-tier) scalar
+	// for legacy clients; CardOriginalTiers carries the full truth so the plaza
+	// can render the original-price row tier-by-tier aligned with the sale row.
+	// Every amount here is read verbatim from the expression — nothing derived.
+	if tiers := cardOriginalTiersFromExpression(expr); len(tiers) > 0 {
+		official.CardOriginalTiers = tiers
+	}
+}
+
+// cardOriginalTiersFromExpression expands a multi-tier billing expression into
+// the plaza's original-price tiers. It delegates to the single structured tier
+// parser in pkg/billingexpr (design §7.3's one extraction entry) so multi-tier
+// and first-tier display never drift. Every amount comes verbatim from the
+// expression text — no cross-tier derivation. A tier with no positive primary
+// amount is skipped. Fewer than two usable tiers returns nil so legacy clients
+// keep the single-scalar path unchanged.
+func cardOriginalTiersFromExpression(expr string) []model.PricingOfficialTier {
+	return model.CardOriginalTiersFromExpression(expr)
 }
 
 // setChannelPriceFromExpression records the upstream quote after the billing
@@ -1816,7 +1834,7 @@ func runGenericUpstreamSync(ctx context.Context, force bool, channelID int) erro
 		return errors.New("generic upstream sync is already running")
 	}
 	defer releaseLock()
-	channels, err := model.GetAllChannels(0, -1, true, true)
+	channels, err := model.AllChannelsForPricingBackground(-1)
 	if err != nil {
 		return err
 	}

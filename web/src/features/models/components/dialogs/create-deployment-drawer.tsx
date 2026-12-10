@@ -409,7 +409,7 @@ export function CreateDeploymentDrawer({
           >
             {/* Basic Configuration */}
             <SideDrawerSection>
-              <h3 className='text-base font-semibold font-medium'>
+              <h3 className='text-base font-medium font-semibold'>
                 {t('Basic Configuration')}
               </h3>
 
@@ -460,7 +460,7 @@ export function CreateDeploymentDrawer({
 
             {/* Resource Configuration */}
             <SideDrawerSection>
-              <h3 className='text-base font-semibold font-medium'>
+              <h3 className='text-base font-medium font-semibold'>
                 {t('Resource Configuration')}
               </h3>
 
@@ -616,7 +616,9 @@ export function CreateDeploymentDrawer({
 
             {/* Price Estimation */}
             <SideDrawerSection>
-              <h3 className='text-base font-semibold font-medium'>{t('Price estimation')}</h3>
+              <h3 className='text-base font-medium font-semibold'>
+                {t('Price estimation')}
+              </h3>
               <p className='text-muted-foreground text-sm'>
                 {t('Price estimation description')}
               </p>
@@ -654,7 +656,7 @@ export function CreateDeploymentDrawer({
 
             {/* Advanced Configuration */}
             <SideDrawerSection>
-              <h3 className='text-base font-semibold font-medium'>
+              <h3 className='text-base font-medium font-semibold'>
                 {t('Advanced Configuration')}
               </h3>
               <p className='text-muted-foreground text-sm'>

@@ -76,7 +76,7 @@ export function AuditLogDetailsDialog(props: { entry: AuditLog }) {
       description={t('View the complete details for this log entry')}
       descriptionClassName='sr-only'
       trigger={
-        <Button variant='ghost' size='sm' className='px-2'>
+        <Button variant='ghost' size='sm' className=''>
           {t('Details')}
         </Button>
       }

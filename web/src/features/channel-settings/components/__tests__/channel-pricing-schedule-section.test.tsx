@@ -133,7 +133,7 @@ test('model count defaults to the manual selection boundary', async () => {
   )
 
   expect(
-    screen.getByRole('combobox', { name: 'Model sync' })
+    screen.getByRole('combobox', { name: 'Sync strategy' })
   ).toHaveTextContent('Keep manually selected models')
 
   await user.click(screen.getByRole('button', { name: 'Save schedule' }))
@@ -147,7 +147,7 @@ test('model sync renders a localized label instead of the raw enum value', async
     'zh',
     'translation',
     {
-      'Model sync': '大模型同步',
+      'Sync strategy': '同步策略',
       'Keep manually selected models': '跟手动选择保持一致',
       'Keep in sync with upstream': '跟上游渠道保持一致',
     },
@@ -192,7 +192,7 @@ test('model sync renders a localized label instead of the raw enum value', async
     )
 
     const combobox = await screen.findByRole('combobox', {
-      name: '大模型同步',
+      name: '同步策略',
     })
     expect(combobox).toHaveTextContent('跟手动选择保持一致')
     expect(combobox).not.toHaveTextContent('manual')
@@ -238,7 +238,7 @@ test('model sync can opt in to mirroring the upstream model list', async () => {
     </QueryClientProvider>
   )
 
-  await user.click(screen.getByRole('combobox', { name: 'Model sync' }))
+  await user.click(screen.getByRole('combobox', { name: 'Sync strategy' }))
   await user.click(
     screen.getByRole('option', { name: 'Keep in sync with upstream' })
   )
@@ -426,7 +426,7 @@ test.each([
     )
 
     expect(
-      screen.getByRole('combobox', { name: 'Model sync' })
+      screen.getByRole('combobox', { name: 'Sync strategy' })
     ).toHaveTextContent(expected)
     expect(
       screen.getByLabelText('Official price interval (minutes)')
@@ -569,7 +569,7 @@ test('字段联动与开关切换不得清空或覆盖已编辑的同步间隔',
   fireEvent.change(official, { target: { value: '30' } })
   fireEvent.change(channel, { target: { value: '45' } })
 
-  await user.click(screen.getByRole('combobox', { name: 'Model sync' }))
+  await user.click(screen.getByRole('combobox', { name: 'Sync strategy' }))
   await user.click(
     screen.getByRole('option', { name: 'Keep in sync with upstream' })
   )
@@ -656,8 +656,12 @@ test('模型同步在服务端查询晚于用户选择返回时保留用户选�
     </QueryClientProvider>
   )
 
-  const combo = screen.getByRole('combobox', { name: 'Model sync' })
+  const combo = screen.getByRole('combobox', { name: 'Sync strategy' })
   expect(combo).toHaveTextContent('Keep in sync with upstream')
+  // 策略选择位于启用开关的 fieldset 内；服务端响应尚未返回时先启用，
+  // 才能在查询落地前完成用户选择，复现“晚到响应不得覆盖用户选择”的竞态。
+  await user.click(screen.getByRole('switch'))
+  await waitFor(() => expect(combo).not.toBeDisabled())
   await user.click(combo)
   await user.click(
     await screen.findByRole('option', { name: 'Keep manually selected models' })
@@ -840,8 +844,9 @@ test('操作按钮独占整行并位于两个间隔输入框下方，而不是�
   const actionRow = updateNow.parentElement
   expect(actionRow).not.toBeNull()
 
-  // 整行占满 4 列，确保 xl 断点下不会与间隔输入框并排。
-  expect(actionRow?.className).toContain('xl:col-span-4')
+  // 按钮行是区块内的独立块级行，不再放进间隔输入框所在的网格。
+  expect(actionRow?.className).toContain('flex flex-wrap')
+  expect(actionRow?.parentElement?.tagName).toBe('SECTION')
 
   const officialInput = screen.getByLabelText(
     'Official price interval (minutes)'
@@ -853,15 +858,11 @@ test('操作按钮独占整行并位于两个间隔输入框下方，而不是�
   expect(actionRow?.contains(officialInput)).toBe(false)
   expect(actionRow?.contains(channelInput)).toBe(false)
 
-  // 网格顺序：两个间隔输入框之后才是按钮行。
-  const grid = actionRow?.parentElement
-  expect(grid).not.toBeNull()
-  const children = [...(grid?.children ?? [])]
-  const officialCell = children.find((child) => child.contains(officialInput))
-  const actionIndex = children.indexOf(actionRow as Element)
-  expect(actionIndex).toBeGreaterThan(
-    officialCell ? children.indexOf(officialCell) : -1
-  )
+  // DOM 顺序：包含两个间隔输入框的 fieldset 之后才是按钮行。
+  const intervalFieldset = actionRow?.previousElementSibling
+  expect(intervalFieldset?.tagName).toBe('FIELDSET')
+  expect(intervalFieldset?.contains(officialInput)).toBe(true)
+  expect(intervalFieldset?.contains(channelInput)).toBe(true)
 })
 
 // 自动更新会重写售价，定价页的卡片与折扣角标都来自 ['pricing'] 查询。

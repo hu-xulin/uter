@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQueryClient } from '@tanstack/react-query'
 import type { Row } from '@tanstack/react-table'
-import { Power, PowerOff, Pencil, Edit } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { DataTableRowActionMenu } from '@/components/data-table/core/row-action-menu'
@@ -28,6 +27,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
+import { Power, PowerOff, Pencil, Edit } from '@/components/ui/hugeicon-adapter'
 import {
   Tooltip,
   TooltipContent,

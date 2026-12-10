@@ -1,7 +1,7 @@
 # 定价页 GPT-Pro / GPT-Max / GPT-Ultra 渠道角标未显示 —— 根因诊断与修复方案
 
 > 状态：**待决策**。本文只做根因定位与方案设计，**未修改任何业务代码、未审批 pending review、未改数据库、未重启服务**。
-> 证据基线：工作树 `main`，仅 `VERSION` 为并发会话改动；数据库 `/Users/lincolnhu/uter/one-api.db` 全程 `sqlite3 -readonly`；治理状态 `./uap status` exit 0（`IMPLEMENTED_NOT_VERIFIED`，0/606 requirements verified）。
+> 证据基线：工作树 `main`，仅 `VERSION` 为并发会话改动；数据库 `/Users/lincolnhu/uter/uter.db` 全程 `sqlite3 -readonly`；治理状态 `./uap status` exit 0（`IMPLEMENTED_NOT_VERIFIED`，0/606 requirements verified）。
 > 调研日期：2026-12-06。
 
 ---
@@ -43,7 +43,7 @@
 
 ### 1.2 可验证事实（只读实测）
 
-数据库 `one-api.db`（只读）：
+数据库 `uter.db`（只读）：
 
 ```sql
 -- 三渠道价格行：pricing_status 全部 configured，售价已落库
@@ -300,7 +300,7 @@ FROM channel_pricing_review WHERE channel_id IN (1457,1458,1459);
 | 源头跨口径比较 | `service/generic_upstream_pricing.go:1457-1563` |
 | 假 review 生成 | `service/channel_pricing_review.go:54-95` |
 | 运行时状态判定 | `model/channel_model_pricing.go:1771-1786`；`model/pricing_channel_view_test.go:145-156` |
-| 只读数据证据 | `one-api.db` 表 `channel_model_pricing` / `channel_pricing_review` / `channel_pricing_history` |
+| 只读数据证据 | `uter.db` 表 `channel_model_pricing` / `channel_pricing_review` / `channel_pricing_history` |
 | 历史同类事故 | `docs/audit/pricing-page-full-audit.md`；`.workbuddy-ai/memory/2026-12-01.md:188,215`；`2026-12-06.md:287,325` |
 
 ---

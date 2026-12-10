@@ -81,7 +81,7 @@ test('百炼创建向导展示四步，Connection & Models 显示百炼专属面
   const user = userEvent.setup()
   await pickBailian(user)
 
-  expect(screen.getAllByRole('tab')).toHaveLength(4)
+  expect(screen.getAllByRole('tab')).toHaveLength(6)
   await user.click(screen.getByRole('tab', { name: /Connection & Models/ }))
   expect(await screen.findByText('Alibaba Bailian')).toBeVisible()
   expect(
@@ -115,12 +115,12 @@ test('百炼创建态显示凭证分组、密钥形式与逐行掩码', async ()
   )
 })
 
-test('百炼向导不再展示 Fetch prices 独立步骤，价格控件在 Other Settings', async () => {
+test('百炼向导不再展示 Fetch prices 独立步骤，价格控件在价格与定价步骤', async () => {
   const user = userEvent.setup()
   await pickBailian(user)
 
   expect(screen.queryByRole('tab', { name: /Fetch prices/ })).toBeNull()
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Prices & Pricing/ }))
   expect(screen.getByRole('group', { name: 'Channel pricing' })).toBeVisible()
   expect(
     screen.queryByText(
@@ -240,7 +240,7 @@ test('百炼多密钥向导尚无价格行时，从上游获取仍展示已发�
 
   // 百炼与 Uter-Claude 一样：最终提交直接创建真实渠道，不生成草稿。
   await user.click(screen.getByRole('checkbox', { name: 'upstream-model' }))
-  await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
   await user.click(screen.getByRole('button', { name: 'Create Channel' }))
   await waitFor(() =>
     expect(mocks.postSpy).toHaveBeenCalledWith(

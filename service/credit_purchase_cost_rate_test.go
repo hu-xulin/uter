@@ -59,9 +59,13 @@ func TestApplyCreditExchangeRateUterRouteUsesSelectRate(t *testing.T) {
 
 	var official model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &official))
-	// Real channel price = credit-dollar quote ÷ FX × Uter Route recharge rate.
-	// 1 ÷ 7.3 × 6.886 ≈ 0.943288. Using the Uter.api rate would give ≈ 0.141150.
-	require.InDelta(t, 6.886/7.3, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+	// 2026-12-10 新口径：④渠道售价 = ②×分组折扣÷USD汇率，不再包含充值成本率。
+	// 1 ÷ 7.3 ≈ 0.136986；旧口径的成本率÷汇率 ≈ 0.943288 只能用于⑤优特进价。
+	require.InDelta(t, 1/7.3, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+	// 成本率按 provider 独立配置，只进入⑤的换算因子，不能混入④。
+	factor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
+	require.NoError(t, err)
+	require.InDelta(t, 6.886/7.3, factor.InexactFloat64(), 1e-9)
 }
 
 func TestApplyCreditExchangeRateUterAPIUsesSubscriptionRate(t *testing.T) {
@@ -138,10 +142,10 @@ func TestApplyCreditExchangeRateUterAPIFamilyUsesOwnRates(t *testing.T) {
 
 	cases := []struct {
 		provider string
-		want     float64
+		costRate float64
 	}{
-		{"uterclaude", 2.5 / 7.3},
-		{"utergpt", 3.5 / 7.3},
+		{"uterclaude", 2.5},
+		{"utergpt", 3.5},
 	}
 	for _, tc := range cases {
 		t.Run(tc.provider, func(t *testing.T) {
@@ -159,7 +163,12 @@ func TestApplyCreditExchangeRateUterAPIFamilyUsesOwnRates(t *testing.T) {
 
 			var official model.ChannelOfficialPricing
 			require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &official))
-			require.InDelta(t, tc.want, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+			// ④对所有品牌统一为纯汇率因子，provider 各自的充值成本率不再进入④。
+			require.InDelta(t, 1/7.3, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+			// provider 独立成本率仍必须在⑤的换算因子中生效，否则不同品牌的采购价会串味。
+			factor, err := currentUterAPICreditChannelFactorForProvider(tc.provider)
+			require.NoError(t, err)
+			require.InDelta(t, tc.costRate/7.3, factor.InexactFloat64(), 1e-9)
 		})
 	}
 }

@@ -17,16 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import {
-  CircleAlert,
-  Download,
-  File,
-  Image,
-  Music,
-  RefreshCw,
-  Video,
-  type LucideProps,
-} from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -53,6 +43,16 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import {
+  CircleAlert,
+  Download,
+  File,
+  Image,
+  Music,
+  RefreshCw,
+  Video,
+  type LucideProps,
+} from '@/components/ui/hugeicon-adapter'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import {

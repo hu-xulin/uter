@@ -129,6 +129,24 @@ const BRAND_AND_LITERAL_KEYS = new Set([
   'Alibaba Bailian',
   'DreamRouter',
   'Uter <noreply@example.com>',
+  // 品牌名、技术标识符、API 路径与示例字面量：按 i18n 规范保留英文原文
+  'Uter-Router',
+  'Uter-Bailian',
+  'Uter-Claude',
+  'Uter-GPT',
+  'GitHub ID',
+  'Discord ID',
+  'Telegram ID',
+  'LinuxDO ID',
+  'Webhook',
+  'OpenAI (/v1/chat/completions)',
+  'OpenAI Responses (/v1/responses)',
+  'Anthropic (/v1/messages)',
+  'Gemini (/v1beta/models/{model}:generateContent)',
+  'Jina Rerank (/v1/rerank)',
+  '\\"default\\": \\"us-central1\\", \\"claude-3-5-sonnet-20240620\\": \\"europe-west1\\"',
+  'example.com\\nblocked-site.com',
+  'example.com\\ncompany.com',
 ])
 
 function isPlainObject(v) {

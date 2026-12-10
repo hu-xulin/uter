@@ -533,8 +533,15 @@ func TestPublisherKeepsPreviousOnTransactionFailure(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse 2: %v", err)
 	}
-	// Force a conflict by inserting the same spec ID before publish.
-	if err := db.Create(&model.BailianPriceSpec{SpecID: pkg2.Specs[0].SpecID, ModelID: "ghost", Region: "x", DeploymentScope: "y"}).Error; err != nil {
+	// Force a conflict by inserting a row with the same (snapshot_id, spec_id)
+	// that this publish is about to write. Rows are snapshot-scoped now, so the
+	// conflict must be seeded inside the SAME snapshot; an unscoped row would
+	// simply coexist and the publish would legitimately succeed.
+	if err := db.Create(&model.BailianPriceSpec{
+		SnapshotID: pkg2.SnapshotID,
+		SpecID:     pkg2.Specs[0].SpecID,
+		ModelID:    "ghost", Region: "x", DeploymentScope: "y",
+	}).Error; err != nil {
 		t.Fatalf("seed conflict: %v", err)
 	}
 	result, err := pub.Publish(snap2, pkg2)

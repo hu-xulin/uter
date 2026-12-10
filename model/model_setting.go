@@ -104,7 +104,11 @@ func SearchModelSettings(keyword, vendor, status, syncOfficial string, includeCh
 			continue
 		}
 		records = append(records, &ModelSetting{
-			ModelName:    name,
+			ModelName: name,
+			// 渠道投影行没有落库元数据，但列表仍要显示模型自己的产品 logo。
+			// 与管理-模型页同源：按模型名推导产品图标，绝不回退供应商公司 logo；
+			// 推不出来时留空，由前端渲染首字母占位。
+			Icon:         defaultProductIconForModel(name),
 			NameRule:     NameRuleExact,
 			Status:       1,
 			SyncOfficial: 0,

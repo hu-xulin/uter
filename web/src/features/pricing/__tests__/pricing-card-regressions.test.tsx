@@ -276,7 +276,7 @@ describe('定价页卡片展示回归', () => {
     expect(screen.queryByText('$500')).toBeNull()
   })
 
-  it('wan3.0-video 按秒模型展示优特价与官方价', () => {
+  it('wan3.0-video 按秒模型展示优特售价与官方价', () => {
     renderCard(wanVideo, { official_price_per_second: 0.04491017964071856 })
     expect(screen.queryByText(/price not configured/i)).toBeNull()
     // 单位统一由计费徽标行给出，价格行不再重复「/ second」。
@@ -284,17 +284,17 @@ describe('定价页卡片展示回归', () => {
     expect(screen.getByText('$0.04491')).toBeTruthy()
     expect(
       screen.getByRole('group', { name: 'Pricing' }).textContent ?? ''
-    ).toContain('（/s video）')
+    ).toContain('(/s video)')
   })
 
-  it('qwen-audio ASR 按秒模型展示优特价与官方价', () => {
+  it('qwen-audio ASR 按秒模型展示优特售价与官方价', () => {
     renderCard(qwenAsr, { official_price_per_second: 0.000032983508245877065 })
     expect(screen.queryByText(/price not configured/i)).toBeNull()
     expect(screen.getByText('$0.000036')).toBeTruthy()
     expect(screen.getByText('$0.000033')).toBeTruthy()
     expect(
       screen.getByRole('group', { name: 'Pricing' }).textContent ?? ''
-    ).toContain('（/s audio）')
+    ).toContain('(/s audio)')
   })
 
   it('MiniMax-H3 表达式解析为逐档可读价格而非区间或原文', () => {
@@ -311,7 +311,7 @@ describe('定价页卡片展示回归', () => {
 /**
  * 回归背景（2026-11-27 用户反馈，2026-12-03 口径修正）：deepseek-v4.x 分时模型
  * 过去标题角标恒 x1.1、价格行峰时 x2.2。根因是前端用「最低档」二次缩放官方价。
- * 用户硬约束：官方价唯一，角标唯一算法为「当前渠道配置的优特价 / 唯一官方价」。
+ * 用户硬约束：官方价唯一，角标唯一算法为「当前渠道配置的优特售价 / 唯一官方价」。
  * 因此峰时必须是 x2.2、平时必须是 x1.1，两者与价格行同口径。
  */
 const deepseekTimePricing: PricingModel = {
@@ -399,7 +399,7 @@ describe('分时定价倍率一致性', () => {
       completion_ratio: 2.5,
       cache_ratio: 0.05,
     })
-    const officialRow = screen.getByText('Original').parentElement
+    const officialRow = screen.getByText('Uter original price').parentElement
     expect(officialRow).toBeTruthy()
     expect(officialRow?.textContent).toContain('$4')
     // 任何按促销首档、最低档或旧二次缩放得到的官方价都禁止出现。
@@ -433,8 +433,8 @@ describe('动态价格兜底分支折扣唯一来源', () => {
 })
 
 describe('渠道官方秒价优先于远程 preset', () => {
-  it('后端下发的多档官方价逐档展示，且每档倍率与优特价同档对齐（无错误 x1.07）', () => {
-    // 回归：happyhorse 这类多档视频模型，优特价按 720P/1080P 逐档展示，
+  it('后端下发的多档官方价逐档展示，且每档倍率与优特售价同档对齐（无错误 x1.07）', () => {
+    // 回归：happyhorse 这类多档视频模型，优特售价按 720P/1080P 逐档展示，
     // 但官方价过去只拿到单档 0.135135（720P），前端拿最大优特档 0.144144
     // 去除它 → 错误的 "+7% x1.07"。后端新增 channel_official_tiers 下发
     // 全量官方档位后，两行必须逐档对齐，每档按同一档位计算倍率。
@@ -453,7 +453,7 @@ describe('渠道官方秒价优先于远程 preset', () => {
         'u("resolution") == "720P" ? tier("720p", u("seconds") * 0.081081) : tier("1080p", u("seconds") * 0.144144)',
     }
     renderCard(model, { official_price_per_second: 0.9 })
-    // 优特价逐档展示（label 来自表达式 tier 名，大小写按原样）。
+    // 优特售价逐档展示（label 来自表达式 tier 名，大小写按原样）。
     expect(screen.getByText('$0.081081（720P）')).toBeTruthy()
     expect(screen.getByText('$0.144144（1080p）')).toBeTruthy()
     // 官方价逐档展示，且用后端的权威 USD 值，不是单档也不是 preset 的 0.9。
@@ -606,7 +606,7 @@ describe('backend multi-tier official prices with fewer Uter tiers', () => {
         'u("resolution") == "720P" ? tier("720P", u("seconds") * 0.108108) : tier("1080P", u("seconds") * 0.144144)',
     }
     renderCard(model, { official_price_per_second: 0.9 })
-    // 480P 是官方最低档，三档时隐藏；剩余两档必须与同档优特价配对，
+    // 480P 是官方最低档，三档时隐藏；剩余两档必须与同档优特售价配对，
     // 不能把官方 720P 配到优特 1080P 上（旧实现会显示 x1.6）。
     expect(screen.queryByText('$0.067568（480P）')).toBeNull()
     expect(screen.getByText('$0.135135（720P）')).toBeTruthy()
@@ -617,7 +617,7 @@ describe('backend multi-tier official prices with fewer Uter tiers', () => {
   it('happyhorse-1.1 plugin schema 漏 480P 时仍解析三档，卡片只展示较高两档', () => {
     // 回归：插件 resolutions 只声明 720P/1080P，但 billing_expr 与官方价目表
     // 都有 480P/720P/1080P 三档。展示层过去枚举 schema enum，漏掉 480P，导致
-    // 优特价两档、官方价三档，维度不一致。修复后优特价必须补出 480P 档。
+    // 优特售价两档、官方价三档，维度不一致。修复后优特售价必须补出 480P 档。
     const model: PricingModel = {
       ...wanVideo,
       model_name: 'happyhorse-1.1-i2v',

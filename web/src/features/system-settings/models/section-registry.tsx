@@ -20,7 +20,6 @@ import { IoNetDeploymentSettingsSection } from '../integrations/ionet-deployment
 import type { ModelSettings } from '../types'
 import { createSectionRegistry } from '../utils/section-registry'
 import { BailianV2MirrorSection } from './bailian-v2-mirror-section'
-import { UterRouteMirrorModeSection } from './uterroute-mirror-mode-section'
 import { ClaudeSettingsCard } from './claude-settings-card'
 import { COST_OPTIMIZATION_KEYS } from './cost-optimization-fields'
 import { CostOptimizationSection } from './cost-optimization-section'
@@ -155,12 +154,6 @@ const MODELS_SECTIONS = [
     id: 'bailian-v2-mirror',
     titleKey: 'Bailian V2 Mirror',
     build: () => <BailianV2MirrorSection />,
-  },
-  {
-    // 优特-Router 纯镜像模式运营 opt-in（设计 §11.2 D1/D2/D3）。
-    id: 'uterroute-mirror-mode',
-    titleKey: 'Uter-Router mirror mode',
-    build: () => <UterRouteMirrorModeSection />,
   },
 ] as const
 

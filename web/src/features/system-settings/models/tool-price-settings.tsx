@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Code2, Copy, Eye, Plus, Trash2 } from '@/components/ui/hugeicon-adapter'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -27,6 +26,31 @@ import { JsonCodeEditor } from '@/components/json-code-editor'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  Code2,
+  Copy,
+  Eye,
+  Plus,
+  Trash2,
+} from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 
 import { useAutoSave } from '../hooks/use-auto-save'
@@ -306,11 +330,11 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
           </div>
           <div>
             <span className='font-medium'>{t('Format')}:</span>{' '}
-            <code className='text-mono bg-muted rounded px-1 py-0.5 font-mono'>
+            <code className='text-mono-base bg-muted rounded px-1 py-0.5 font-mono'>
               web_search_preview
             </code>{' '}
             {t('is the default price; ')}
-            <code className='text-mono bg-muted rounded px-1 py-0.5 font-mono'>
+            <code className='text-mono-base bg-muted rounded px-1 py-0.5 font-mono'>
               web_search_preview:gpt-4o*
             </code>{' '}
             {t('overrides for matching model prefix.')}
@@ -323,7 +347,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
           {editMode === 'visual' ? (
             <>
               <Button variant='outline' size='sm' onClick={addRow}>
-                <Plus className='mr-2 h-4.5 w-4.5' />
+                <Plus className='h-4.5 w-4.5' />
                 {t('Add')}
               </Button>
               <Button variant='ghost' size='sm' onClick={resetToDefault}>
@@ -333,7 +357,7 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
           ) : (
             <>
               <Button variant='ghost' size='sm' onClick={handleCopyJson}>
-                <Copy className='mr-2 h-4.5 w-4.5' />
+                <Copy className='h-4.5 w-4.5' />
                 {t('Copy')}
               </Button>
               <Button variant='ghost' size='sm' onClick={resetToDefault}>
@@ -345,12 +369,12 @@ export const ToolPriceSettings = memo(function ToolPriceSettings({
         <Button variant='outline' size='sm' onClick={toggleEditMode}>
           {editMode === 'visual' ? (
             <>
-              <Code2 className='mr-2 h-4.5 w-4.5' />
+              <Code2 className='h-4.5 w-4.5' />
               {t('Switch to JSON')}
             </>
           ) : (
             <>
-              <Eye className='mr-2 h-4.5 w-4.5' />
+              <Eye className='h-4.5 w-4.5' />
               {t('Switch to Visual')}
             </>
           )}

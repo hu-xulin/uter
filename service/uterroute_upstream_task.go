@@ -182,7 +182,7 @@ func advanceUterRouteChannelSyncState(state *uterRouteChannelSyncState, succeede
 
 func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, allowBootstrap bool, requestedGroup string) (*UterRouteUpstreamSyncStatus, error) {
 	if allowBootstrap && channelID > 0 {
-		channel, err := model.GetChannelById(channelID, true)
+		channel, err := model.GetChannelByIDForPricing(channelID, true)
 		if err != nil {
 			return nil, err
 		}
@@ -409,6 +409,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, al
 				status.Errors = append(status.Errors, fmt.Sprintf("channel %d: %v", channel.Id, recordErr))
 				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), 0, 0, 0, 0, "", recordErr, model.ChannelSyncTypePrices)
 				advanceUterRouteChannelSyncState(&state, false, now)
+				states.Channels[fmt.Sprintf("%d", channel.Id)] = state
 				continue
 			}
 			// Keep the fetched internal price on the records. The commit below
@@ -480,6 +481,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, al
 					fmt.Sprintf("channel %d pricing version: %v", channel.Id, versionErr))
 				RecordChannelSyncOutcome(channel.Id, "uterroute", now.Unix(), len(records), 0, 0, 0, "", versionErr, model.ChannelSyncTypePrices)
 				advanceUterRouteChannelSyncState(&state, false, now)
+				states.Channels[fmt.Sprintf("%d", channel.Id)] = state
 				continue
 			}
 			written += len(records)
@@ -560,7 +562,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, al
 }
 
 func uterRouteUpstreamChannels(includeDrafts bool) ([]*model.Channel, error) {
-	channels, err := model.GetAllChannels(0, 1000, true, true)
+	channels, err := model.AllChannelsForPricingBackground(1000)
 	if err != nil {
 		return nil, err
 	}

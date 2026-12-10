@@ -17,14 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Layers3,
-  Loader2,
-  Pencil,
-  Plus,
-  RefreshCcw,
-  Trash2,
-} from '@/components/ui/hugeicon-adapter'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -51,6 +43,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import {
+  Layers3,
+  Loader2,
+  Pencil,
+  Plus,
+  RefreshCcw,
+  Trash2,
+} from '@/components/ui/hugeicon-adapter'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -239,7 +239,7 @@ export function PrefillGroupManagementDialog({
             </CardHeader>
             <CardContent className='space-y-3'>
               <div className='text-muted-foreground flex flex-wrap items-center gap-2 text-sm font-medium'>
-                <span>Items</span>
+                <span>{t('Items')}</span>
                 <StatusBadge
                   label={`${parsedItems.length} item${parsedItems.length === 1 ? '' : 's'}`}
                   variant='neutral'
@@ -389,7 +389,7 @@ export function PrefillGroupManagementDialog({
         onOpenChange={onOpenChange}
         title={
           <>
-            <Layers3 className='size-4.5 text-fg-secondary' />
+            <Layers3 className='text-fg-secondary size-4.5' />
             {t('Prefill Group Management')}
           </>
         }
@@ -411,7 +411,7 @@ export function PrefillGroupManagementDialog({
         <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-md border p-2 text-sm'>
           <div className='flex flex-wrap items-center gap-2'>
             <Button size='sm' onClick={onCreateGroup}>
-              <Plus className='mr-2 h-4 w-4' />
+              <Plus className='h-4 w-4' />
               {t('New Group')}
             </Button>
             <Button
@@ -421,9 +421,9 @@ export function PrefillGroupManagementDialog({
               disabled={isFetching}
             >
               {isFetching ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <Loader2 className='h-4 w-4 animate-spin' />
               ) : (
-                <RefreshCcw className='mr-2 h-4 w-4' />
+                <RefreshCcw className='h-4 w-4' />
               )}
               {t('Refresh')}
             </Button>

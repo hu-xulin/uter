@@ -20,16 +20,6 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import type { ChatStatus, FileUIPart } from 'ai'
-import {
-  ImageIcon,
-  Loader2Icon,
-  MicIcon,
-  PaperclipIcon,
-  PlusIcon,
-  SendIcon,
-  SquareIcon,
-  XIcon,
-} from '@/components/ui/hugeicon-adapter'
 import { nanoid } from 'nanoid'
 import {
   type ChangeEvent,
@@ -76,6 +66,16 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from '@/components/ui/hover-card'
+import {
+  ImageIcon,
+  Loader2Icon,
+  MicIcon,
+  PaperclipIcon,
+  PlusIcon,
+  SendIcon,
+  SquareIcon,
+  XIcon,
+} from '@/components/ui/hugeicon-adapter'
 import {
   InputGroup,
   InputGroupAddon,

@@ -648,7 +648,7 @@ export function SyncWizardDialog(props: {
                     id: 'name',
                     header: t('Model'),
                     cell: (item) => (
-                      <span className='text-mono block max-w-64 font-mono break-all whitespace-normal'>
+                      <span className='text-mono-base block max-w-64 font-mono break-all whitespace-normal'>
                         {item.model_name}
                       </span>
                     ),
@@ -742,7 +742,7 @@ export function SyncWizardDialog(props: {
           {selected.map((item) => (
             <section key={item.model_name} className='space-y-2'>
               {/* 这是弹窗内部的「模型 · 原因」分组标题，属第 4 层
-                  group-title（15/600/22）。此前写成 text-mono（14/600），
+                  group-title（15/600/22）。此前写成 text-mono-base（14/600），
                   比正文还小一档，分组感全靠字重撑着。等宽字形保留。 */}
               <Heading variant='group-title' className='font-mono break-all'>
                 {item.model_name} · {t(REASON_LABELS[item.kind])}
@@ -792,7 +792,7 @@ export function SyncWizardDialog(props: {
                     id: 'local',
                     header: t('Current value'),
                     cell: (field) => (
-                      <pre className='text-mono max-h-32 max-w-64 overflow-auto break-words whitespace-pre-wrap'>
+                      <pre className='text-mono-base max-h-32 max-w-64 overflow-auto break-words whitespace-pre-wrap'>
                         {item.kind === 'create'
                           ? '—'
                           : display(field.field, field.local)}
@@ -803,7 +803,7 @@ export function SyncWizardDialog(props: {
                     id: 'upstream',
                     header: t('Change To'),
                     cell: (field) => (
-                      <pre className='text-mono max-h-32 max-w-64 overflow-auto break-words whitespace-pre-wrap'>
+                      <pre className='text-mono-base max-h-32 max-w-64 overflow-auto break-words whitespace-pre-wrap'>
                         {display(field.field, field.upstream)}
                       </pre>
                     ),
@@ -828,7 +828,7 @@ export function SyncWizardDialog(props: {
                 id: 'model',
                 header: t('Model'),
                 cell: (item) => (
-                  <span className='text-mono font-mono'>{item.model_name}</span>
+                  <span className='text-mono-base font-mono'>{item.model_name}</span>
                 ),
               },
               {

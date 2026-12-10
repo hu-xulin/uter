@@ -290,6 +290,10 @@ export async function createUterAPIChannels(payload: {
   base_url?: string
   /** Uter-Router applies this rule before activation, exactly like Uter-Claude. */
   pricing_rule?: ProviderCreatePricingRule
+  /** Exact Configure-prices panel state persisted with the created channel. */
+  batch_pricing_config?: ChannelBatchPricingConfig
+  /** Deferred Automatic updates state committed with the created channel id. */
+  pricing_schedule?: ChannelPricingSchedule
   /** Request names selected in the wizard, including redirect aliases. */
   models?: string
   /** Redirect mapping that turns those aliases into upstream model names. */
@@ -1505,8 +1509,13 @@ export type ChannelPricingSchedule = {
   model_sync_interval_minutes: number
   official_sync_interval_minutes: number
   channel_sync_interval_minutes: number
-  /** manual keeps the operator's selection; upstream mirrors the upstream model list. */
-  model_list_mode: 'manual' | 'upstream'
+  /** Per-channel detection cadence in minutes; 0 inherits the global task interval. */
+  detection_interval_minutes: number
+  /**
+   * manual: never add models outside the selection but remove upstream-missing
+   * selections; upstream: mirror additions and removals; review: stage only.
+   */
+  model_list_mode: 'manual' | 'upstream' | 'review'
 }
 
 export type ChannelPricingSyncSummary = {

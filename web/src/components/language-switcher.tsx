@@ -82,7 +82,7 @@ export function LanguageSwitcher() {
 
   return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger render={<Button variant='ghost' size='icon' />}>
+      <DropdownMenuTrigger render={<Button variant='ghost' size='icon'/>}>
         <Languages className='size-4.5' />
         <span className='sr-only'>{t('Change language')}</span>
       </DropdownMenuTrigger>

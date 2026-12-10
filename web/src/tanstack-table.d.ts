@@ -16,11 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import type * as React from 'react'
 import '@tanstack/react-table'
 
 declare module '@tanstack/react-table' {
   interface ColumnMeta<_TData, _TValue> {
     label?: string
+    /** Custom header node; `label` stays the plain text used by cards/menus. */
+    headerNode?: React.ReactNode
     description?: string
     className?: string
     pinned?: 'left' | 'right'

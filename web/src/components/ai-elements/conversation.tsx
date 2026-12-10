@@ -18,12 +18,12 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { ArrowDownIcon } from '@/components/ui/hugeicon-adapter'
 import { type ComponentProps, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StickToBottom, useStickToBottomContext } from 'use-stick-to-bottom'
 
 import { Button } from '@/components/ui/button'
+import { ArrowDownIcon } from '@/components/ui/hugeicon-adapter'
 import { Heading } from '@/design-system'
 import { cn } from '@/lib/utils'
 

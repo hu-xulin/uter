@@ -51,13 +51,13 @@ const METERING_UNIT_ZH: Record<BillingMeteringKind, string> = {
   audioSecond: '（/ 1秒 音频）',
 }
 
-/** 英文单位后缀（沿用旧展示格式，避免破坏既有文案契约）。 */
+/** 非中文单位后缀：用半角括号，避免中文全角括号漏进英文界面。 */
 const METERING_UNIT_EN: Record<BillingMeteringKind, string> = {
-  token: '（/ 1M Tokens）',
-  request: '（/ 1 request）',
-  image: '（/ image）',
-  videoSecond: '（/s video）',
-  audioSecond: '（/s audio）',
+  token: '(/ 1M Tokens)',
+  request: '(/ 1 request)',
+  image: '(/ image)',
+  videoSecond: '(/s video)',
+  audioSecond: '(/s audio)',
 }
 
 /**

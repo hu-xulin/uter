@@ -95,3 +95,34 @@
   新规则只作用于新同步 / 新保存记录。
 - 最终计费价 ⑥ Router销售价的定价规则（discount_plus）不改，避免影响既有扣费。
 - 本轮不修改数值计算、卡片维度过滤或落库逻辑；涉及价格数值与定价页核心文件的变更须另行授权。
+
+---
+
+## 7. 2026-12-10 最终口径（覆盖本文 §2–§6）
+
+> 用户 2026-12-10 裁决：`uterclaude` / `utergpt` / `uterroute` 三品牌统一改名与计算，本文 §2 的 Router 专属六价名称与 §5 的「只改名不改数值」边界作废。现行真值以本节为准。
+
+### 7.1 统一六价
+
+| # | 名称 | 定义 | 字段 |
+|---|---|---|---|
+| ① | 官网原价 | 从大模型官网直接获取的官方价，仅展示 | `official.Tiers` |
+| ② | 渠道原价 | `billing_expr` 首档表达式系数原值，`factor=1`，不含 `group_ratio`、充值成本率、汇率 | `CardOriginalPrice` / `CardOriginalTiers` |
+| ③ | 优特原价 | 等于②，不计算充值成本率与汇率 | `ChannelOriginalPrice` |
+| ④ | 渠道售价 | `② × group_ratio ÷ USD汇率`，只做纯汇率换算 | `ChannelPrice` / `ChannelPriceTiers` |
+| ⑤ | 优特进价 | `④ × 充值成本率` | `PurchasePricing` |
+| ⑥ | 优特售价 | 定价规则产物，中继扣款唯一价格 | `InternalPricing` |
+
+### 7.2 Router 专属实现边界
+
+- ④上游先产出 credit dollars 面值；`UterRouteChannelPricingRecordsWithMapping` 中单独乘纯汇率因子转为真实美元。
+- ⑤由 `uterRoutePurchasePricing` 基于④生成，等价于「新④ × 充值成本率」。
+- ⑥ `internalPricing` 保持原 credit dollars 语义，不改 relay 扣款路径。
+- 创建渠道预览仍为五价布局（①官网原价、②渠道原价、③优特原价、④渠道售价、⑤优特进价），但名称与三品牌统一；⑥不进入预览表。
+- 定价卡维度可见性仍按⑥优特售价是否有可显示数值判定；该规则不受本次改名影响。
+
+### 7.3 前端与语言
+
+- `web/src/features/channel-settings/lib/router-price-labels.ts` 三品牌共用 `SIX_PRICE_KEYS`；`usesRouterPriceNames` 只保留 Router 五价布局语义。
+- `web/src/features/channel-settings/components/channel-model-pricing-section.tsx` 中所有六价品牌渠道统一使用新 key，legacy 渠道仍保留旧标签。
+- 七语言统一为：官网原价 / 渠道原价 / 优特原价 / 渠道售价 / 优特进价 / 优特售价；Router 专属旧名不再出现。

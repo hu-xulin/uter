@@ -2,6 +2,8 @@ package model
 
 import (
 	"database/sql/driver"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/uter-ai/uter/common"
@@ -9,6 +11,51 @@ import (
 
 	"gorm.io/gorm"
 )
+
+// ChannelSettingIDBase is the FIRST id reserved for the Channel Settings page.
+// Both channel tables feed the same per-channel tables (pricing, sync state,
+// upstream invoices, tags) keyed by the bare channel id, so their id ranges
+// must never overlap: relay channels stay strictly below this base and
+// settings channels start at it. The UI shows a settings id with a "UD" prefix
+// (id 2000 -> "UD2000") so the two pages are distinguishable when spoken.
+//
+// The value used to be 100000000; V6 compacted the settings range to 2000 and
+// remapped every shared per-channel row with it. Relay channel creation is
+// guarded to refuse an id at or above this base (fail closed), so the shared
+// tables can never mix the two pages' configuration.
+const ChannelSettingIDBase = 2000
+
+// legacyChannelSettingIDBaseV5 is the base V5 used when it first rebased
+// settings rows into an isolated range. It is FROZEN: V5 is already recorded
+// in the schema_migrations ledger, so its Up/Down must keep the exact
+// semantics the recorded checksum was computed against. V6 migrates rows from
+// this legacy range into ChannelSettingIDBase.
+const legacyChannelSettingIDBaseV5 = 100000000
+
+var channelSettingIDMutex sync.Mutex
+
+// nextChannelSettingID reserves the next id in the isolated settings range.
+// Creation is a low-frequency admin action; the process mutex serialises the
+// read-then-insert and a primary-key collision fails closed instead of
+// silently reusing a relay id.
+func nextChannelSettingID() (int, error) {
+	channelSettingIDMutex.Lock()
+	defer channelSettingIDMutex.Unlock()
+	var maxID int
+	if err := DB.Model(&ChannelSetting{}).Select("COALESCE(MAX(id), 0)").Scan(&maxID).Error; err != nil {
+		return 0, err
+	}
+	// ChannelSettingIDBase is the boundary that separates the two channel
+	// tables; migrated rows may occupy the base itself. Newly created settings
+	// channels start one above it so a fresh table cannot hand out the base ID
+	// and collide with a migrated channel whose shared per-channel rows are
+	// already keyed by that value.
+	next := maxID + 1
+	if next <= ChannelSettingIDBase {
+		next = ChannelSettingIDBase + 1
+	}
+	return next, nil
+}
 
 // ChannelSetting is the data row owned exclusively by the "Channel Settings"
 // administration page. It is stored in its own table so that channels managed
@@ -148,6 +195,266 @@ func GetChannelSettingById(id int, includeKey bool) (*ChannelSetting, error) {
 	return row, nil
 }
 
+// AsChannel projects a settings row onto the relay Channel shape so the shared
+// pricing, discovery and credential helpers can run against the settings table
+// without duplicating their logic. The projection is a copy: writes to the
+// returned struct never reach the settings row.
+func (s *ChannelSetting) AsChannel() *Channel {
+	if s == nil {
+		return nil
+	}
+	return &Channel{
+		Id:                 s.Id,
+		Type:               s.Type,
+		Key:                s.Key,
+		OpenAIOrganization: s.OpenAIOrganization,
+		TestModel:          s.TestModel,
+		Status:             s.Status,
+		Name:               s.Name,
+		Weight:             s.Weight,
+		CreatedTime:        s.CreatedTime,
+		TestTime:           s.TestTime,
+		ResponseTime:       s.ResponseTime,
+		BaseURL:            s.BaseURL,
+		Other:              s.Other,
+		Balance:            s.Balance,
+		BalanceUpdatedTime: s.BalanceUpdatedTime,
+		Models:             s.Models,
+		Group:              s.Group,
+		UsedQuota:          s.UsedQuota,
+		ModelMapping:       s.ModelMapping,
+		StatusCodeMapping:  s.StatusCodeMapping,
+		Priority:           s.Priority,
+		AutoBan:            s.AutoBan,
+		OtherInfo:          s.OtherInfo,
+		Tag:                s.Tag,
+		Setting:            s.Setting,
+		ParamOverride:      s.ParamOverride,
+		HeaderOverride:     s.HeaderOverride,
+		Remark:             s.Remark,
+		ChannelInfo:        ChannelInfo(s.ChannelInfo),
+		OtherSettings:      s.OtherSettings,
+		MaskedKey:          s.MaskedKey,
+	}
+}
+
+// GetChannelSettingAsChannel loads a settings row and exposes it through the
+// relay Channel shape. Handlers serving the Channel Settings page call this
+// instead of GetChannelById, so a settings channel can never read, test or
+// price a relay channel that happens to share its id.
+func GetChannelSettingAsChannel(id int, includeKey bool) (*Channel, error) {
+	row, err := GetChannelSettingById(id, includeKey)
+	if err != nil {
+		return nil, err
+	}
+	return row.AsChannel(), nil
+}
+
+// GetAllChannelSettingsAsChannels returns every settings row projected into
+// the relay Channel shape, including its key. It exists for background price
+// and sync paths that must cover both administration pages; those paths are
+// keyed by the bare channel id, so the settings rows participate with their
+// isolated (high) ids and never read or write the relay channels table.
+func GetAllChannelSettingsAsChannels() ([]*Channel, error) {
+	rows := make([]*ChannelSetting, 0)
+	if err := DB.Model(&ChannelSetting{}).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := make([]*Channel, 0, len(rows))
+	for _, row := range rows {
+		if row != nil {
+			out = append(out, row.AsChannel())
+		}
+	}
+	return out, nil
+}
+
+// IsChannelSettingID reports whether an id belongs to the Channel Settings
+// isolated id space. Per-channel pricing/sync rows are keyed by the bare id,
+// so callers that serve both administration pages must resolve the channel
+// from the matching table instead of assuming the relay channels table.
+func IsChannelSettingID(id int) bool {
+	return id >= ChannelSettingIDBase
+}
+
+// GetChannelByIDForPricing resolves a channel id from the table that owns it:
+// Channel Settings ids (>= ChannelSettingIDBase) come from channel_settings
+// projected into the relay Channel shape, everything else from channels. This
+// is the single source of truth for price/sync paths that must work for both
+// pages without ever crossing the id isolation boundary.
+func GetChannelByIDForPricing(id int, includeKey bool) (*Channel, error) {
+	if IsChannelSettingID(id) {
+		return GetChannelSettingAsChannel(id, includeKey)
+	}
+	return GetChannelById(id, includeKey)
+}
+
+// GetChannelByIDForPricingInTx is the transaction-bound variant used by
+// version commits: an identity check and the price rows it guards must observe
+// the same database transaction. It resolves the id space exactly like
+// GetChannelByIDForPricing, so settings channels are never looked up in the
+// relay channels table.
+func GetChannelByIDForPricingInTx(tx *gorm.DB, id int, includeKey bool) (*Channel, error) {
+	if tx == nil {
+		return GetChannelByIDForPricing(id, includeKey)
+	}
+	if IsChannelSettingID(id) {
+		row := ChannelSetting{}
+		query := tx.Model(&ChannelSetting{})
+		if !includeKey {
+			query = query.Omit("key")
+		}
+		if err := query.First(&row, "id = ?", id).Error; err != nil {
+			return nil, err
+		}
+		return row.AsChannel(), nil
+	}
+	channel := Channel{}
+	query := tx.Model(&Channel{})
+	if !includeKey {
+		query = query.Omit("key")
+	}
+	if err := query.First(&channel, "id = ?", id).Error; err != nil {
+		return nil, err
+	}
+	return &channel, nil
+}
+
+// channelSettingFromChannel is the inverse of AsChannel. It copies every
+// persisted column so the shared Uter create flow can insert the same logical
+// channel into either table without losing a field.
+func channelSettingFromChannel(channel *Channel) *ChannelSetting {
+	if channel == nil {
+		return nil
+	}
+	row := NewChannelSetting()
+	row.Id = channel.Id
+	row.Type = channel.Type
+	row.Key = channel.Key
+	row.OpenAIOrganization = channel.OpenAIOrganization
+	row.TestModel = channel.TestModel
+	row.Status = channel.Status
+	row.Name = channel.Name
+	row.Weight = channel.Weight
+	row.CreatedTime = channel.CreatedTime
+	row.TestTime = channel.TestTime
+	row.ResponseTime = channel.ResponseTime
+	row.BaseURL = channel.BaseURL
+	row.Other = channel.Other
+	row.Balance = channel.Balance
+	row.BalanceUpdatedTime = channel.BalanceUpdatedTime
+	row.Models = channel.Models
+	row.Group = channel.Group
+	row.UsedQuota = channel.UsedQuota
+	row.ModelMapping = channel.ModelMapping
+	row.StatusCodeMapping = channel.StatusCodeMapping
+	row.Priority = channel.Priority
+	row.AutoBan = channel.AutoBan
+	row.OtherInfo = channel.OtherInfo
+	row.Tag = channel.Tag
+	row.Setting = channel.Setting
+	row.ParamOverride = channel.ParamOverride
+	row.HeaderOverride = channel.HeaderOverride
+	row.Remark = channel.Remark
+	row.ChannelInfo = ChannelSettingInfo(channel.ChannelInfo)
+	row.OtherSettings = channel.OtherSettings
+	if row.Group == "" {
+		row.Group = "default"
+	}
+	if row.OtherSettings == "" {
+		row.OtherSettings = "{}"
+	}
+	return row
+}
+
+// InsertChannelsForUter persists freshly created Uter channels in a disabled
+// state and resolves their final ids. settingsMode selects the isolated
+// channel_settings table; otherwise the relay channels table is used. It is
+// the single insert seam of the shared Uter create flow, so a channel created
+// from either administration page carries the same defaults and id contract.
+func InsertChannelsForUter(channels []Channel, settingsMode bool) error {
+	if len(channels) == 0 {
+		return nil
+	}
+	if !settingsMode {
+		return BatchInsertChannelsAsDisabled(channels)
+	}
+	for i := range channels {
+		row := channelSettingFromChannel(&channels[i])
+		row.Id = 0 // force an isolated id; never inherit a relay id
+		row.Status = common.ChannelStatusUnknown
+		if err := CreateChannelSetting(row); err != nil {
+			return err
+		}
+		channels[i].Id = row.Id
+		channels[i].Status = common.ChannelStatusUnknown
+	}
+	return nil
+}
+
+// ActivateVerifiedUterChannel is the single activation boundary of the shared
+// Uter create flow. It commits status=enabled and the pricing-mode settings to
+// whichever table owns the channel, chosen by the id space.
+func ActivateVerifiedUterChannel(channelID int, settings string) error {
+	if IsChannelSettingID(channelID) {
+		if err := UpdateChannelSettingColumns(channelID, map[string]any{
+			"status": common.ChannelStatusEnabled, "settings": settings,
+		}); err != nil {
+			return err
+		}
+		BumpSyncTopic(SyncTopicChannels)
+		return nil
+	}
+	return ActivateVerifiedUterAPIChannel(channelID, settings)
+}
+
+// AllChannelsForUterIdempotency lists channels for the create idempotency
+// lookup on both pages. settingsMode selects the isolated table.
+func AllChannelsForUterIdempotency(settingsMode bool) ([]*Channel, error) {
+	if settingsMode {
+		return GetAllChannelSettingsAsChannels()
+	}
+	return GetAllChannels(0, 0, true, true)
+}
+
+// AllChannelsForPricingBackground returns relay and settings channels in one
+// authoritative list for scheduled pricing tasks. Per-channel pricing rows are
+// keyed by bare id, so a settings channel omitted from this list would never
+// refresh its official/channel prices even though the UI keeps showing stale
+// rows. Callers must still filter by channel type and enabled status.
+func AllChannelsForPricingBackground(limit int) ([]*Channel, error) {
+	channels, err := GetAllChannels(0, limit, true, true)
+	if err != nil {
+		return nil, err
+	}
+	settingsChannels, err := GetAllChannelSettingsAsChannels()
+	if err != nil {
+		return nil, err
+	}
+	return append(channels, settingsChannels...), nil
+}
+
+// MaskedChannelSettingKeysByIds returns display-only redacted keys for the// given rows in one narrow query. Only the id/key columns are read and the
+// plaintext never leaves this function, mirroring the relay channel listing's
+// masked-key contract without exposing credentials to the browser.
+func MaskedChannelSettingKeysByIds(ids []int) map[int]string {
+	result := make(map[int]string, len(ids))
+	if len(ids) == 0 {
+		return result
+	}
+	rows := make([]struct {
+		Id  int
+		Key string
+	}, 0, len(ids))
+	if err := DB.Model(&ChannelSetting{}).Select("id, key").Where("id IN ?", ids).Find(&rows).Error; err != nil {
+		return result
+	}
+	for _, row := range rows {
+		result[row.Id] = MaskChannelSettingKey(row.Key)
+	}
+	return result
+}
+
 func CreateChannelSetting(row *ChannelSetting) error {
 	if row.CreatedTime == 0 {
 		row.CreatedTime = time.Now().Unix()
@@ -158,6 +465,16 @@ func CreateChannelSetting(row *ChannelSetting) error {
 	if row.OtherSettings == "" {
 		row.OtherSettings = "{}"
 	}
+	if row.Id == 0 {
+		// Never let the settings table hand out an id the relay channels table
+		// could also own: every per-channel price and sync row is keyed by this
+		// bare id.
+		id, err := nextChannelSettingID()
+		if err != nil {
+			return err
+		}
+		row.Id = id
+	}
 	return DB.Create(row).Error
 }
 
@@ -165,13 +482,78 @@ func UpdateChannelSetting(row *ChannelSetting) error {
 	return DB.Save(row).Error
 }
 
+// UpdateChannelSettingMultiKey writes the columns ManageMultiKeys mutates back
+// to the settings row. It is the settings-page twin of Channel.Update() for
+// key rotation and per-key status, and never writes the relay channels table.
+func UpdateChannelSettingMultiKey(channel *Channel) error {
+	if channel == nil || channel.Id <= 0 {
+		return nil
+	}
+	return DB.Model(&ChannelSetting{}).Where("id = ?", channel.Id).
+		Updates(map[string]any{
+			"key":          channel.Key,
+			"channel_info": channel.ChannelInfo,
+		}).Error
+}
+
+// UpdateChannelSettingColumns writes only the given columns of a settings row,
+// mirroring the relay table's partial-update contract. Handlers serving the
+// Channel Settings page use it so a settings write can never reach the relay
+// channels table through a shared helper.
+func UpdateChannelSettingColumns(id int, updates map[string]any) error {
+	if id <= 0 || len(updates) == 0 {
+		return nil
+	}
+	return DB.Model(&ChannelSetting{}).Where("id = ?", id).Updates(updates).Error
+}
+
 func DeleteChannelSettingById(id int) error {
 	return DB.Where("id = ?", id).Delete(&ChannelSetting{}).Error
 }
 
+// MaskChannelSettingKey builds a display-only redacted view of a stored
+// channel-settings key, one masked line per credential. It mirrors the relay
+// channel's maskedChannelKey contract so multi-key channels show one starred
+// row each, and the edit drawer never receives a plaintext key. The plaintext
+// is only ever fetched by a separate narrow query dedicated to masking.
 func MaskChannelSettingKey(key string) string {
 	if key == "" {
 		return ""
 	}
-	return common.MaskSecretValue(key)
+	lines := strings.Split(strings.Trim(key, "\n"), "\n")
+	masked := make([]string, 0, len(lines))
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		masked = append(masked, common.MaskSecretValue(line))
+	}
+	return strings.Join(masked, "\n")
+}
+
+// DeleteDisabledChannelSetting purges disabled channels owned by the Channel
+// Settings page. The cascade rows are keyed by the isolated settings id, so
+// the shared cascade helper can be reused without touching a relay channel.
+func DeleteDisabledChannelSetting() (int64, error) {
+	defer BumpSyncTopic(SyncTopicChannels)
+	var ids []int
+	if err := DB.Model(&ChannelSetting{}).
+		Where("status = ? or status = ?", common.ChannelStatusAutoDisabled, common.ChannelStatusManuallyDisabled).
+		Pluck("id", &ids).Error; err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	var deletedCount int64
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		result := tx.Where("id IN (?)", ids).Delete(&ChannelSetting{})
+		if result.Error != nil {
+			return result.Error
+		}
+		deletedCount = result.RowsAffected
+		return deleteChannelCascadeRows(tx, ids)
+	})
+	return deletedCount, err
 }

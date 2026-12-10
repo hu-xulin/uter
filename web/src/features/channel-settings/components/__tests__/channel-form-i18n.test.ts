@@ -109,12 +109,12 @@ const BATCH_PRICING_HINT_KEYS = [
 ]
 
 const SIX_PRICE_STANDARD_ZH = [
-  '官网官方价',
-  '优特官方价',
-  '渠道原始价',
-  '渠道销售价',
-  '优特采购价',
-  '优特销售价',
+  '官网原价',
+  '渠道原价',
+  '优特原价',
+  '渠道售价',
+  '优特进价',
+  '优特售价',
 ]
 
 const NON_STANDARD_ZH_PRICE_TERMS = [
@@ -281,12 +281,12 @@ describe('创建/编辑渠道选项的多语言契约', () => {
     }
   })
 
-  it('折扣加点说明按渠道销售价与官网官方价表述，基准类型说明指向优特销售价', () => {
+  it('折扣加点说明按渠道售价与官网原价表述，基准类型说明指向优特售价', () => {
     expect(LOCALES.zh['Pricing rule hint']).toContain(
-      '折扣加点在渠道销售价上再加官网官方价的百分点'
+      '折扣加点在渠道售价上再加官网原价的百分点'
     )
     expect(LOCALES.zh['Base price kind role hint']).toContain(
-      '本次优特销售价依据的价格类型'
+      '本次优特售价依据的价格类型'
     )
     expect(LOCALES.en['Pricing rule hint']).toContain(
       'vendor official price on top of the channel sale price'

@@ -109,7 +109,7 @@ export function PricingSourceSection({
     defaultValues: { pricingSource: initialSource },
   })
 
-  const { isDirty, isSubmitting } = form.formState
+  const { isSubmitting } = form.formState
   // 外部（其他管理员 / 后台同步）改变存储值时回填；有未保存编辑时不覆盖。
   useEffect(() => {
     if (form.formState.isDirty) return
@@ -137,7 +137,6 @@ export function PricingSourceSection({
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending || isSubmitting}
-            isSaveDisabled={!isDirty}
             saveLabel='Save pricing source'
           />
           <SettingsFormGrid>

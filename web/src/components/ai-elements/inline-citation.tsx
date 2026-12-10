@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { ArrowLeftIcon, ArrowRightIcon } from '@/components/ui/hugeicon-adapter'
 import {
   type ComponentProps,
   createContext,
@@ -42,6 +41,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from '@/components/ui/hover-card'
+import { ArrowLeftIcon, ArrowRightIcon } from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 export type InlineCitationProps = ComponentProps<'span'>

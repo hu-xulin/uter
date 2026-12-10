@@ -142,7 +142,7 @@
   <h3>⚠️ 时点变化提示（相对于 02:00 版决策报告）</h3>
   <ul>
     <li><b>并发会话已执行 rebase + stash</b>：10:38 将大量治理 WIP 归档到 <code>stash@{0} pre-rebase-WIP-20261205-103814</code>（712 个未跟踪文件、47k+ 行），HEAD 推进至 <code>b2381ab79</code>。当前工作区仅剩 2 个修改 + 5 个未跟踪，均为并发会话产物。</li>
-    <li><b>数据库已非上一轮会话所见的库</b>：当前 <code>one-api.db</code>（111M）仅 <b>3 个渠道</b>（id 22/23/1439）、23 用户、795 条日志；上一轮"存量模型清理"所依据的 5 个 xxapi 渠道（1391/1393/1399/1400/1401）与 15 个被替换模型实例<b>均已不存在</b>，该清理任务的前提已消失（见 N01）。</li>
+    <li><b>数据库已非上一轮会话所见的库</b>：当前 <code>uter.db</code>（111M）仅 <b>3 个渠道</b>（id 22/23/1439）、23 用户、795 条日志；上一轮"存量模型清理"所依据的 5 个 xxapi 渠道（1391/1393/1399/1400/1401）与 15 个被替换模型实例<b>均已不存在</b>，该清理任务的前提已消失（见 N01）。</li>
     <li><b>本会话三项改造已落地并提交</b>：三类标注模型禁选/自动排除（<code>1f6f7d85f</code>）、草稿幽灵回收（<code>d4437af50</code>）、组织表单响应式（历史提交）。均无需再决策。</li>
     <li><b>i18n 门禁已转绿</b>：<code>i18n:check</code> 现在通过（8378 静态键 + 701 登记键 × 7 语言），02:00 报告中"30 个缺键"已由并发会话修复，T20 现状需重新评估（见 N04）。</li>
   </ul>
@@ -389,7 +389,7 @@
         <label class="opt"><input type="radio" name="N01" value="恢复旧库后再执行原清理计划"><span><span class="ot">恢复旧库后清理</span><span class="od">需先确认旧库来源与恢复路径。</span></span></label>
       </div>
       <div class="chosen" id="chosen-N01"></div>
-      <div class="ev">证据：<code>sqlite3 one-api.db "SELECT COUNT(*) FROM channels"</code> → 3；<code>SELECT id FROM channels</code> → 22/23/1439（10:39 实测）</div>
+      <div class="ev">证据：<code>sqlite3 uter.db "SELECT COUNT(*) FROM channels"</code> → 3；<code>SELECT id FROM channels</code> → 22/23/1439（10:39 实测）</div>
     </div>
   </div>
 
@@ -412,10 +412,10 @@
 
   <div class="task" data-id="N03" data-group="new">
     <div class="task-head"><span class="task-no">N03</span>
-      <div class="task-title">确认当前数据库是否为预期工作库<span class="src">one-api.db 111M / 3 渠道 / 795 日志</span></div>
+      <div class="task-title">确认当前数据库是否为预期工作库<span class="src">uter.db 111M / 3 渠道 / 795 日志</span></div>
       <span class="badge env">需确认</span></div>
     <div class="task-body">
-      <div class="why"><b>现状：</b>当前 <code>one-api.db</code>（111M，WAL 4.1M）含 3 个渠道（id 22 内部渠道、23 内部渠道·Groq、1439 Uter-API）、23 用户、795 条日志，最大渠道 id=1439。与上一轮会话记录的 1440+ 渠道、59M 库、历史备份（bak-annotated-deselect-*）不一致。原因未查明，可能是并发会话切换了库。</div>
+      <div class="why"><b>现状：</b>当前 <code>uter.db</code>（111M，WAL 4.1M）含 3 个渠道（id 22 内部渠道、23 内部渠道·Groq、1439 Uter-API）、23 用户、795 条日志，最大渠道 id=1439。与上一轮会话记录的 1440+ 渠道、59M 库、历史备份（bak-annotated-deselect-*）不一致。原因未查明，可能是并发会话切换了库。</div>
       <div class="rec"><span class="tag">推荐</span>先确认这是有意切换的测试库还是误覆盖；如为误覆盖，立即从备份恢复并核对渠道数据。在确认前，不在此库上执行任何清理/迁移写操作。</div>
       <div class="opts">
         <label class="opt"><input type="radio" name="N03" value="确认是有意切换的工作库，继续后续任务"><span><span class="ot">确认是预期库</span><span class="od">后续任务基于当前库执行。</span><span class="rec-mini">✓ 推荐（如符合预期）</span></span></label>
@@ -423,7 +423,7 @@
         <label class="opt"><input type="radio" name="N03" value="暂不操作，仅记录现状"><span><span class="ot">仅记录现状</span><span class="od">不做写操作，等待进一步信息。</span></span></label>
       </div>
       <div class="chosen" id="chosen-N03"></div>
-      <div class="ev">证据：<code>sqlite3 one-api.db</code> → channels=3, users=23, logs=795, max(id)=1439（10:39 实测）</div>
+      <div class="ev">证据：<code>sqlite3 uter.db</code> → channels=3, users=23, logs=795, max(id)=1439（10:39 实测）</div>
     </div>
   </div>
 

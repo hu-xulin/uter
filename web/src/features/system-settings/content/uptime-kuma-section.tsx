@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, Trash2, Save } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useState } from 'react'
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -48,6 +47,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { Plus, Trash2, Save } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
 
@@ -274,7 +274,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='flex flex-wrap items-center gap-2'>
             <Button onClick={handleAdd} size='sm'>
-              <Plus className='mr-2 h-4.5 w-4.5' />
+              <Plus className='h-4.5 w-4.5' />
               {t('Add Group')}
             </Button>
             <Button
@@ -283,7 +283,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
               variant='destructive'
               disabled={selectedIds.length === 0}
             >
-              <Trash2 className='mr-2 h-4.5 w-4.5' />
+              <Trash2 className='h-4.5 w-4.5' />
               {t('Delete (')}
               {selectedIds.length})
             </Button>
@@ -293,7 +293,7 @@ export function UptimeKumaSection({ enabled, data }: UptimeKumaSectionProps) {
               variant='secondary'
               disabled={!isDirty || updateOption.isPending}
             >
-              <Save className='mr-2 h-4.5 w-4.5' />
+              <Save className='h-4.5 w-4.5' />
               {updateOption.isPending ? t('Saving...') : t('Save Settings')}
             </Button>
           </div>

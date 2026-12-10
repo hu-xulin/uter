@@ -263,6 +263,12 @@ function getHeaderSizeStyle<TData>(
 function renderHeaderContent<TData>(header: Header<TData, unknown>) {
   if (header.isPlaceholder) return null
   const { header: headerDef, meta } = header.column.columnDef
+  // A column can declare a rich header node while keeping `meta.label` as the
+  // plain text used by mobile cards and the column-visibility menu (e.g. a
+  // price column with its unit written once below the title).
+  if (meta?.headerNode) {
+    return <div>{meta.headerNode}</div>
+  }
   // A string header means the user wrote e.g. `header: t('Name')` — auto-render
   // with DataTableColumnHeader so sorting works without boilerplate.
   // A function (including TanStack's default accessor-key fallback) is passed

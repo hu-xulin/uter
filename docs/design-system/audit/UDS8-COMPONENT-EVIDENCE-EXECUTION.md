@@ -101,7 +101,7 @@ warnings: 0
 - `service/upstream_uterroute_test.go`
 - `web/src/features/channels/components/__tests__/upstream-model-selection.test.tsx`
 - `web/src/features/channels/components/upstream-model-selection.tsx`
-- `one-api.db.pre-channel-cleanup-20261125-023457*`
+- `uter.db.pre-channel-cleanup-20261125-023457*`
 
 本次交付涉及的文件：
 

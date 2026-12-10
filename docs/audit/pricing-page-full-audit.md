@@ -13,7 +13,7 @@
 | 工作树 | 2863 处未提交改动（`.uap/` 治理产物 2825 + 定价相关源码 13 文件 + 26 未跟踪测试/报告）。**用户未提交工作全部保留，未做任何 git 清理** |
 | 实际运行后端 | `/Users/lincolnhu/uter/uter-bin`，编译于 16:37:13，监听 :3000，晚于全部未提交定价源码修改时间 → **运行版本包含当前工作树定价改动** |
 | 实际运行前端 | `/Users/lincolnhu/uter/web/dist`，构建于 16:36:43，晚于全部前端定价源码修改 → 运行版本与工作树一致 |
-| 数据库 | `/Users/lincolnhu/uter/one-api.db`（SQLite，WAL）。模型 543（启用未删除 420），渠道 13，价格行 535 |
+| 数据库 | `/Users/lincolnhu/uter/uter.db`（SQLite，WAL）。模型 543（启用未删除 420），渠道 13，价格行 535 |
 | 定价页 API | `GET /api/pricing`（需登录，Bearer token + session），返回 348 张卡片，响应 498KB |
 | 官方价来源 | `PricingSource=models.dev`；优先级 厂商官网 > Models.dev/LiteLLM 聚合 > 预设 > 渠道；已用 models.dev 实时 API（HTTP 200，6.68MB）交叉核验 |
 | 定时任务 | `main.go` 4 个每分钟 ticker（uterroute / bailian / uteraip / generic）；`system_tasks` 表有历史 `model_update`/`channel_test` 等记录 |

@@ -18,6 +18,16 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
+import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { CopyButton } from '@/components/copy-button'
+import { StaticDataTable } from '@/components/data-table'
+import { sideDrawerContentClassName } from '@/components/drawer-layout'
+import { GroupBadge } from '@/components/group-badge'
+import { PublicLayout } from '@/components/layout'
+import { Button } from '@/components/ui/button'
+import { resolveLocalizedText } from '@/lib/localized-text'
 import {
   ArrowLeft,
   Blend,
@@ -30,15 +40,6 @@ import {
   Timer,
   TrendingUp,
 } from '@/components/ui/hugeicon-adapter'
-import { useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
-
-import { CopyButton } from '@/components/copy-button'
-import { StaticDataTable } from '@/components/data-table'
-import { sideDrawerContentClassName } from '@/components/drawer-layout'
-import { GroupBadge } from '@/components/group-badge'
-import { PublicLayout } from '@/components/layout'
-import { Button } from '@/components/ui/button'
 import {
   Sheet,
   SheetContent,
@@ -624,12 +625,20 @@ function ModelHeader(props: {
   pricingSource?: string
   isSuperAdmin?: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const model = props.model
   // 模型详情头部同样只渲染模型自己的产品 logo（彩色），不用供应商公司 logo。
   const modelIconKey = resolveModelIconKey(model.icon, model.model_name)
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 20) : null
-  const description = model.description || model.vendor_description || null
+  // 与定价页卡片同口径：描述优先按当前界面语言解析全语种副本，切换语言即时
+  // 生效；没有副本的历史模型回退到后端已解析好的单值 description，最后才是
+  // 供应商描述。禁止直接用 model.description —— 上游 raw 常是英文，会在中文
+  // 界面露出未翻译文案。
+  const description =
+    resolveLocalizedText(model.descriptions, i18n.language) ||
+    model.description ||
+    model.vendor_description ||
+    null
 
   let sourceLabel = t('Official price')
   if (props.pricingSource === 'channel') {
@@ -774,7 +783,7 @@ function PriceSection(props: {
               <div className='text-muted-foreground mb-1 text-sm font-medium uppercase'>
                 {t('Raw expression')}
               </div>
-              <code className='text-muted-foreground bg-background/80 text-mono block max-h-28 overflow-auto rounded-md border px-2 py-1.5 font-mono leading-[var(--ds-line-mono-dense)] break-all'>
+              <code className='text-muted-foreground bg-background/80 text-mono-base block max-h-28 overflow-auto rounded-md border px-2 py-1.5 font-mono leading-[var(--ds-line-mono-dense)] break-all'>
                 {dynamicSummary.rawExpression}
               </code>
             </div>
@@ -1193,7 +1202,7 @@ function ProviderGroupPricingSection(
               <div className='text-muted-foreground mb-1 text-sm font-medium uppercase'>
                 {t('Raw expression')}
               </div>
-              <code className='text-muted-foreground bg-background/80 text-mono block max-h-28 overflow-auto rounded-md border px-2 py-1.5 font-mono leading-[var(--ds-line-mono-dense)] break-all'>
+              <code className='text-muted-foreground bg-background/80 text-mono-base block max-h-28 overflow-auto rounded-md border px-2 py-1.5 font-mono leading-[var(--ds-line-mono-dense)] break-all'>
                 {props.model.billing_expr}
               </code>
             </div>
@@ -1242,7 +1251,7 @@ function ProviderGroupPricingSection(
         <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
         {officialDynamicSummary?.primaryEntries.length ? (
           <p className='text-muted-foreground text-sm tabular-nums'>
-            {t('Uter price (1x)')}:{' '}
+            {t('Uter sale price (1x)')}:{' '}
             {officialDynamicSummary.primaryEntries
               .slice(0, 2)
               .map((e) =>
@@ -1444,7 +1453,7 @@ function ProviderGroupPricingSection(
       <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
       {isTokenBased ? (
         <p className='text-muted-foreground text-sm tabular-nums'>
-          {t('Uter price (1x)')}: {t('Input')}{' '}
+          {t('Uter sale price (1x)')}: {t('Input')}{' '}
           {formatOfficialPrice(
             props.model,
             'input',
@@ -1466,7 +1475,7 @@ function ProviderGroupPricingSection(
         </p>
       ) : (
         <p className='text-muted-foreground text-sm tabular-nums'>
-          {t('Uter price (1x)')}:{' '}
+          {t('Uter sale price (1x)')}:{' '}
           {formatOfficialRequestPrice(
             props.model,
             showRechargePrice,
@@ -1789,7 +1798,7 @@ export function ModelDetails() {
           variant='ghost'
           size='inline'
           onClick={handleBack}
-          className='text-muted-foreground hover:text-foreground mb-4 gap-1 py-1 text-sm'
+          className='text-muted-foreground hover:text-foreground mb-4 gap-2 py-1 text-sm'
         >
           <ArrowLeft className='size-4.5' />
           {t('Back')}

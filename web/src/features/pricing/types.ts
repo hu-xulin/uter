@@ -152,6 +152,8 @@ export type PricingChannelPrice = {
   /** ②卡片原价 / ③渠道原价，只对 Uter-Claude / Uter-GPT 写入。 */
   card_original_price?: PricingSixPriceTier
   channel_original_price?: PricingSixPriceTier
+  /** ②优特原价的完整分档真值（每档来自上游表达式原文）。划线行按此逐档对齐显示。 */
+  card_original_tiers?: PricingOfficialTier[]
   /** Upstream identity of this price row; required for same-ID multi-region channels. */
   region?: string
   deployment_id?: string
@@ -256,6 +258,8 @@ export type PricingModel = {
   /** ②卡片原价 / ③渠道原价；与后端 channelPriceDisplayView 同源。 */
   card_original_price?: PricingSixPriceTier
   channel_original_price?: PricingSixPriceTier
+  /** ②优特原价完整分档，划线行逐档对齐显示；无值时回退单档 card_original_price。 */
+  card_original_tiers?: PricingOfficialTier[]
   /** Per-channel configured sale prices keyed by channel display name.
    * Legacy contract; prefer channel_prices_by_id for stable identity. */
   channel_prices?: Record<string, PricingChannelPrice>

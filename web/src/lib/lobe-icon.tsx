@@ -325,6 +325,23 @@ export function resolveModelIconKey(
 }
 
 /**
+ * 解析模型列表/卡片用的「透明」产品 logo 键。
+ *
+ * OpenAI 在 @lobehub/icons 只发布 Avatar / Mono / Text / Combine，没有 Color。
+ * `resolveModelIconKey` 会把裸 `OpenAI` 升级成带实心品牌背景的 `OpenAI.Avatar`，
+ * 在浅色表格里显示成黑块。定价卡片与模型设置列表都要求无背景字形，统一在
+ * 这里把 OpenAI 收敛到 `OpenAI.Mono`（transparent glyph），其余品牌保持原样。
+ */
+export function resolveModelIconKeyTransparent(
+  modelIcon: string | undefined | null,
+  modelName?: string | undefined | null
+): string {
+  const key = resolveModelIconKey(modelIcon, modelName)
+  const base = key.split('.')[0]?.trim().toLowerCase()
+  return base === 'openai' ? 'OpenAI.Mono' : key
+}
+
+/**
  * Get LobeHub icon component by name
  * @param iconName - Icon name/description (e.g., "OpenAI", "OpenAI.Color", "Claude.Avatar")
  * @param size - Icon size (default: 20)

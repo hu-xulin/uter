@@ -36,6 +36,7 @@ import {
   collectModelAnnotations,
   isModelAnnotated,
 } from '../../lib/model-annotation'
+import { formatChannelSettingId } from '../../lib/channel-setting-id'
 import { UpstreamModelSelection } from '../upstream-model-selection'
 
 type UpstreamUpdateDialogProps = {
@@ -107,7 +108,7 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
     props.upstream.removeModels.length > 0
   const isPreview =
     !props.upstream.detectLoading && !props.upstream.detectError && !result
-  const channelLabel = `#${props.upstream.channel?.id} ${props.upstream.channel?.name ?? ''}`
+  const channelLabel = `#${formatChannelSettingId(props.upstream.channel?.id ?? 0)} ${props.upstream.channel?.name ?? ''}`
   const summary = t('Add {{added}} models and remove {{removed}} models', {
     added: effectiveSelectedAdd.length,
     removed: selectedRemove.length,

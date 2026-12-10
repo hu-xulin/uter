@@ -17,13 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  AlertTriangle,
-  Loader2,
-  RefreshCw,
-  ServerCog,
-  Trash2,
-} from '@/components/ui/hugeicon-adapter'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -32,6 +25,13 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ErrorState } from '@/components/error-state'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  AlertTriangle,
+  Loader2,
+  RefreshCw,
+  ServerCog,
+  Trash2,
+} from '@/components/ui/hugeicon-adapter'
 import {
   Popover,
   PopoverContent,
@@ -327,7 +327,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                                   <div className='mb-1 font-medium'>
                                     {t('Example')}
                                   </div>
-                                  <code className='bg-muted text-mono block rounded-md px-2 py-1.5 font-mono break-all'>
+                                  <code className='bg-muted text-mono-base block rounded-md px-2 py-1.5 font-mono break-all'>
                                     NODE_NAME=uter-master-1
                                   </code>
                                 </div>

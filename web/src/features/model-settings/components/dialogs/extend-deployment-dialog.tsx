@@ -187,7 +187,7 @@ export function ExtendDeploymentDialog({
           </Button>
           <Button onClick={() => void onSubmit()} disabled={!canSubmit}>
             {isSubmitting ? (
-              <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+              <Loader2 className='h-4.5 w-4.5 animate-spin' />
             ) : null}
             {t('Extend')}
           </Button>
@@ -202,7 +202,7 @@ export function ExtendDeploymentDialog({
         <div className='space-y-4'>
           <div className='text-muted-foreground text-sm'>
             {t('Deployment ID')}:{' '}
-            <span className='text-mono font-mono'>{deploymentId}</span>
+            <span className='text-mono-base font-mono'>{deploymentId}</span>
           </div>
 
           <div className='space-y-2'>

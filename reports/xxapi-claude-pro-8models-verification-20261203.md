@@ -109,7 +109,7 @@
 
 ## 5. 证据与命令摘要
 
-- 任务与报告：`sqlite3 one-api.db "select ... from upstream_monitor_tasks where id=32"`；报告 `5410–5417`。
+- 任务与报告：`sqlite3 uter.db "select ... from upstream_monitor_tasks where id=32"`；报告 `5410–5417`。
 - 上游账单：xxapi.ai 控制台「使用日志」14:50–14:52 行；基线 `$2.1087/383` → `$2.4659/408`。
 - 冻结快照：`billing_price_snapshots` ID `991–996`，`price_contract` 完整，`usage_breakdown` 与上游逐条一致。
 - 部署态核验：`strings uter-bin | grep -c 'theoreticalQuotaFromRatioContract'` = **0**；`grep -c 'usage_anomaly'` = **0**；源码中两者均存在。当前 `VERSION=v1.9.48`，二进制 mtime 14:43。

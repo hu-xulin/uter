@@ -246,7 +246,7 @@ cd web && bun run typecheck                                              # exit 
 cd web && bun run lint                                                   # exit 0
 cd web && bun run lint:design:strict                                     # exit 0
 cd web && bun run i18n:sync                                              # 0/0；幂等
-sqlite3 one-api.db "select ... from channel_model_pricing ..."           # 只读统计
+sqlite3 uter.db "select ... from channel_model_pricing ..."           # 只读统计
 BAILIAN_LIVE=1 go test -tags bailian_live ./service -run TestPullBailianCatalogLive -v        # PASS
 UPSTREAM_LIVE=1 go test -tags upstream_live ./service -run TestPullUterRouteUpstreamLive -v # PASS
 UTER_TEST_MYSQL_DSN=... UTER_TEST_POSTGRES_DSN=... go test ./model -run TestChannelPricingTablesAcrossDatabases -v # PASS

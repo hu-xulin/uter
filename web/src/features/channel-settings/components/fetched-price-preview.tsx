@@ -30,7 +30,6 @@ import {
   filterPricingRowsToSelectedModels,
   remapPricingRowsForPreview,
 } from '../lib/model-mapping-validation'
-import { priceBasisI18nKey } from '../lib/router-price-labels'
 import {
   isPerUnitTier,
   officialUnavailableI18nKey,
@@ -38,6 +37,11 @@ import {
   resolveDisplayPerUnitUSD,
   resolveOfficialDisplayTier,
 } from '../lib/official-price-display'
+import { formatPurchaseCost } from '../lib/purchase-cost-display'
+import {
+  priceBasisI18nKey,
+  usesRouterPriceNames,
+} from '../lib/router-price-labels'
 import type {
   ChannelModelPricingRecord,
   ChannelOfficialPricingTier,
@@ -47,7 +51,7 @@ import type {
 
 type FetchedPricePreviewProps = {
   channelId: number
-  /** 1002/1003/1004 品牌渠道展示六价列；其它渠道保持原四列契约。 */
+  /** 1002/1003/1004/1005 品牌渠道展示多价列；优特-Router 专享五价顺序。 */
   channelType?: number
   modelMapping?: string
   models?: string[]
@@ -222,22 +226,31 @@ function expressionLabel(
 }
 
 /**
- * 折扣比例（折）：渠道销售价 / 优特官方价 × 10，保留两位小数。
- * 0.1390 → "1.39折"。任一维度缺失返回 '—'，不渲染 Infinity / NaN。
+ * 折扣比例：渠道销售价 / 优特官方价。中文界面沿用「折」（×10，两位小数，
+ * 0.1390 → "1.39折"）；其余语言用百分比（×100，一位小数，→ "13.9%"），
+ * 避免在非中文界面漏出中文折扣单位。任一维度缺失返回 '—'，不渲染 Infinity / NaN。
  * 优特官方价是计费表达式首档系数原值，与官网官方价无关。
  */
 function discountRateLabel(
   cardTier: ChannelOfficialPricingTier | undefined,
-  quote: ChannelUpstreamQuoteView | undefined
+  quote: ChannelUpstreamQuoteView | undefined,
+  isChinese: boolean
 ): string {
+  const formatRate = (value: string) => {
+    if (value === '—') return '—'
+    const rate = Number(value)
+    if (!Number.isFinite(rate)) return '—'
+    return isChinese
+      ? `${(rate * 10).toFixed(2)}折`
+      : `${(rate * 100).toFixed(1)}%`
+  }
   if (!cardTier || !quote) return '—'
   if (isPerUnitTier(cardTier) || isPerUnitTier(quote)) {
     const base = resolveDisplayPerUnitUSD(cardTier)
     const sale =
       resolveDisplayPerUnitUSD(quote) ??
       resolveDisplayPerUnitUSD(quote.tiers?.[0])
-    const ratio = formatRatio(sale, base)
-    return ratio === '—' ? '—' : `${(Number(ratio) * 10).toFixed(2)}折`
+    return formatRate(formatRatio(sale, base))
   }
   const inputRate = formatRatio(
     quote.input_per_million_usd,
@@ -247,27 +260,31 @@ function discountRateLabel(
     quote.output_per_million_usd,
     cardTier.output_per_million_usd
   )
-  const formatRate = (value: string) =>
-    value === '—' ? '—' : `${(Number(value) * 10).toFixed(2)}折`
   if (inputRate === '—' && outputRate === '—') return '—'
   if (outputRate === '—') return formatRate(inputRate)
   if (inputRate === '—') return formatRate(outputRate)
   return `${formatRate(inputRate)} / ${formatRate(outputRate)}`
 }
 
-/**
- * Uter-Claude / Uter-GPT 六价预览表：官网官方价 / 优特官方价 / 渠道原始价 /
- * 渠道销售价 / 折扣比例 / 计费表达式，逐维独立，表达式不参与任何价格判定。
- * 只用于新品牌渠道；存量渠道继续用 PricePreviewTable 保持原展示契约。
- */
-export function SixPricePreviewTable({
-  items,
-  channelType,
-}: {
+type SixPricePreviewTableProps = {
   items: ChannelModelPricingRecord[]
   channelType?: number | null
-}) {
-  const { t } = useTranslation()
+}
+
+/**
+ * 品牌渠道价格预览表。优特-Router 只需要官网原价、渠道原价、优特原价、
+ * 渠道售价、优特进价五类价格；其余品牌渠道继续展示原有的多价 + 折扣 + 表达式列。
+ */
+export function SixPricePreviewTable(props: SixPricePreviewTableProps) {
+  const { t, i18n } = useTranslation()
+  if (usesRouterPriceNames(props.channelType)) {
+    return (
+      <UterRoutePricePreviewTable
+        items={props.items}
+        channelType={props.channelType}
+      />
+    )
+  }
   const columns =
     'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.4fr)]'
   return (
@@ -276,14 +293,16 @@ export function SixPricePreviewTable({
         className={`${columns} bg-muted sticky top-0 z-10 gap-2 border-b px-3 py-2 font-medium`}
       >
         <span>{t('Model')}</span>
-        <span>{t(priceBasisI18nKey('official', channelType))}</span>
-        <span>{t(priceBasisI18nKey('uter_official', channelType))}</span>
-        <span>{t(priceBasisI18nKey('channel_original', channelType))}</span>
-        <span>{t(priceBasisI18nKey('channel', channelType))}</span>
+        <span>{t(priceBasisI18nKey('official', props.channelType))}</span>
+        <span>{t(priceBasisI18nKey('uter_official', props.channelType))}</span>
+        <span>
+          {t(priceBasisI18nKey('channel_original', props.channelType))}
+        </span>
+        <span>{t(priceBasisI18nKey('channel', props.channelType))}</span>
         <span>{t('Discount rate')}</span>
         <span>{t('Billing expression')}</span>
       </div>
-      {items.map((item) => {
+      {props.items.map((item) => {
         const officialTier = resolveOfficialDisplayTier(item.official)
         const cardTier = item.official?.card_original_price
         const channelOriginalTier = item.official?.channel_original_price
@@ -313,11 +332,78 @@ export function SixPricePreviewTable({
             </span>
             <span className='tabular-nums'>
               {canDisplayChannelPrice(item)
-                ? discountRateLabel(cardTier, item.upstream_quote)
+                ? discountRateLabel(
+                    cardTier,
+                    item.upstream_quote,
+                    Boolean(i18n.language?.startsWith('zh'))
+                  )
                 : '—'}
             </span>
             <span className='text-muted-foreground break-words'>
               {expressionLabel(item.official, t)}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/**
+ * 优特-Router 创建渠道预览专属五价表，按运营口径排列：
+ * 官网原价（①）、渠道原价（③）、优特原价（②）、渠道售价（④）、
+ * 优特进价（⑤）。折扣比例与计费表达式不属于用户要求的五类价格，
+ * 优特销售价（⑥）是定价规则产物，也不在本表展示，避免把规则产物
+ * 混成目录价。
+ */
+function UterRoutePricePreviewTable(props: SixPricePreviewTableProps) {
+  const { t } = useTranslation()
+  const columns =
+    'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]'
+  return (
+    <div className='max-h-80 overflow-y-auto rounded-md border text-sm'>
+      <div
+        className={`${columns} bg-muted sticky top-0 z-10 gap-2 border-b px-3 py-2 font-medium`}
+      >
+        <span>{t('Model')}</span>
+        <span>{t(priceBasisI18nKey('official', props.channelType))}</span>
+        <span>
+          {t(priceBasisI18nKey('channel_original', props.channelType))}
+        </span>
+        <span>{t(priceBasisI18nKey('uter_official', props.channelType))}</span>
+        <span>{t(priceBasisI18nKey('channel', props.channelType))}</span>
+        <span>{t(priceBasisI18nKey('purchase', props.channelType))}</span>
+      </div>
+      {props.items.map((item) => {
+        const officialTier = resolveOfficialDisplayTier(item.official)
+        const channelOriginalTier = item.official?.channel_original_price
+        const cardTier = item.official?.card_original_price
+        return (
+          <div
+            key={item.model_name}
+            className={`${columns} items-center gap-2 border-b px-3 py-2 last:border-b-0`}
+          >
+            <span className='font-mono break-words'>{item.model_name}</span>
+            <span className='tabular-nums'>
+              {officialTier
+                ? officialLabel(officialTier, t)
+                : t(officialUnavailableI18nKey(item.official))}
+            </span>
+            <span className='tabular-nums'>
+              {channelOriginalTier
+                ? officialLabel(channelOriginalTier, t)
+                : t('Not available')}
+            </span>
+            <span className='tabular-nums'>
+              {cardTier ? officialLabel(cardTier, t) : t('Not available')}
+            </span>
+            <span className='tabular-nums'>
+              {canDisplayChannelPrice(item)
+                ? quoteLabel(item.upstream_quote, t)
+                : t('Not available')}
+            </span>
+            <span className='tabular-nums'>
+              {formatPurchaseCost(item.purchase, t)}
             </span>
           </div>
         )
@@ -403,7 +489,11 @@ export function FetchedPricePreview(props: FetchedPricePreviewProps) {
     .sort()
     .join(',')
   const query = useQuery({
-    queryKey: ['channel-setting-channel-model-pricing', props.channelId, modelSignature],
+    queryKey: [
+      'channel-setting-channel-model-pricing',
+      props.channelId,
+      modelSignature,
+    ],
     queryFn: () => getChannelModelPricing(props.channelId),
     enabled: ready,
     retry: false,

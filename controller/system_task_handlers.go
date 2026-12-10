@@ -26,6 +26,24 @@ func RegisterScheduledSystemTasks() {
 	service.RegisterSystemTaskHandler(midjourneyRefundOutboxHandler{})
 	service.RegisterSystemTaskHandler(systemTaskCleanupHandler{})
 	service.RegisterSystemTaskHandler(upstreamMonitorHandler{})
+	service.RegisterSystemTaskHandler(channelBalanceHandler{})
+}
+
+// channelBalanceHandler runs an on-demand update of all channel balances
+// queued by the Channels page. It deliberately does NOT implement
+// Enabled/Interval: periodic refreshes stay with AutomaticallyUpdateChannels,
+// so registering this handler never starts a second schedule.
+type channelBalanceHandler struct{}
+
+func (channelBalanceHandler) Type() string { return model.SystemTaskTypeChannelBalance }
+
+func (channelBalanceHandler) Run(ctx context.Context, task *model.SystemTask, runnerID string) {
+	summary, err := updateAllChannelsBalance(ctx, service.NewSystemTaskProgressReporter(task, runnerID))
+	if err != nil {
+		finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusFailed, summary, err)
+		return
+	}
+	finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusSucceeded, summary, nil)
 }
 
 // upstreamMonitorHandler runs the scheduled probe sweep for all enabled

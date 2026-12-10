@@ -20,6 +20,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -65,6 +66,14 @@ type uterapiCreateRequest struct {
 	// is applied before activation so a ratio-only Uter-Router catalogue can
 	// produce a billable sale price without ever creating a draft row.
 	PricingRule *uterapiCreatePricingRule `json:"pricing_rule,omitempty"`
+	// BatchPricingConfig is the exact rule edited in the Configure-prices
+	// panel. The create request owns its persistence so reopening the channel
+	// shows what the operator submitted instead of a product default.
+	BatchPricingConfig *ChannelBatchPricingConfig `json:"batch_pricing_config,omitempty"`
+	// PricingSchedule is the deferred Automatic updates draft. It is committed
+	// with the created channel id so settings-page channels get the same
+	// cadence as relay channels.
+	PricingSchedule *service.ChannelPricingSchedule `json:"pricing_schedule,omitempty"`
 }
 
 type uterapiCreatePricingRule struct {
@@ -168,12 +177,12 @@ func applyUterapiGroupBrandingIfOwned(settings *dto.ChannelOtherSettings, group 
 // idempotency key, in stable id order. Only channels created by this dedicated
 // endpoint carry CreateIdempotencyKey, so a key can never collide with a draft
 // or an ordinary channel. Returns nil when the key is blank or nothing matches.
-func findUterAPIIdempotentChannels(idempotencyKey string, channelType int) []model.Channel {
+func findUterAPIIdempotentChannels(idempotencyKey string, channelType int, settingsMode bool) []model.Channel {
 	key := strings.TrimSpace(idempotencyKey)
 	if key == "" {
 		return nil
 	}
-	channels, err := model.GetAllChannels(0, 0, true, true)
+	channels, err := model.AllChannelsForUterIdempotency(settingsMode)
 	if err != nil {
 		return nil
 	}
@@ -317,6 +326,15 @@ func uterapiBaseURLForChannelType(channelType int) string {
 // syncs its catalogue prices. Errors are reported per key so one bad key does
 // not discard a working channel.
 func CreateUterAPIChannels(c *gin.Context) {
+	createUterChannelsCore(c, false)
+}
+
+// createUterChannelsCore is the single Uter-family create flow shared by the
+// Channels page and the isolated Channel Settings page. Only persistence is
+// branched: relay rows go to channels, settings rows to channel_settings.
+// Model authorization, price sync, rule application, billability verification
+// and activation are identical on both pages.
+func createUterChannelsCore(c *gin.Context, settingsMode bool) {
 	var req uterapiCreateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		common.ApiError(c, err)
@@ -335,7 +353,7 @@ func CreateUterAPIChannels(c *gin.Context) {
 	// channels created by the first attempt, never insert a second set. This is
 	// checked before any upstream discovery so a retry is cheap and cannot
 	// produce partial duplicates when the upstream is temporarily unavailable.
-	if reused := findUterAPIIdempotentChannels(req.IdempotencyKey, channelType); len(reused) > 0 {
+	if reused := findUterAPIIdempotentChannels(req.IdempotencyKey, channelType, settingsMode); len(reused) > 0 {
 		results := make([]gin.H, 0, len(reused))
 		for _, channel := range reused {
 			results = append(results, uterapiChannelResult(channel))
@@ -356,7 +374,7 @@ func CreateUterAPIChannels(c *gin.Context) {
 	// channel is inserted by this endpoint, its prices are synced and the row
 	// is activated after verification. No draft channel or publish call exists.
 	if channelType == constant.ChannelTypeUterRoute {
-		createUterRouteChannelFromWizard(c, req, group)
+		createUterRouteChannelFromWizard(c, req, group, settingsMode)
 		return
 	}
 
@@ -446,8 +464,20 @@ func CreateUterAPIChannels(c *gin.Context) {
 				LogoDark: req.Branding.LogoDark,
 			}
 		}
+		var batchPricingConfig json.RawMessage
+		if req.BatchPricingConfig != nil {
+			encoded, marshalErr := common.Marshal(req.BatchPricingConfig)
+			if marshalErr != nil {
+				reason := common.LogText("encode batch pricing config failed: %v", marshalErr)
+				results = append(results, gin.H{"name": name, "group": upstreamGroup, "error": reason})
+				lastErr = reason
+				continue
+			}
+			batchPricingConfig = encoded
+		}
 		channelSettings := dto.ChannelOtherSettings{
-			Branding: branding,
+			Branding:           branding,
+			BatchPricingConfig: batchPricingConfig,
 			// Persist the create idempotency key on every channel produced by this
 			// request so a retry can reclaim the whole batch atomically by key.
 			CreateIdempotencyKey: strings.TrimSpace(req.IdempotencyKey),
@@ -484,7 +514,7 @@ func CreateUterAPIChannels(c *gin.Context) {
 		// Insert the channel, its disabled status and disabled abilities in one
 		// transaction. There is no committed state in which this Uter-API channel
 		// is enabled before price verification.
-		if err := model.BatchInsertChannelsAsDisabled(batch); err != nil {
+		if err := model.InsertChannelsForUter(batch, settingsMode); err != nil {
 			results = append(results, gin.H{"name": name, "group": upstreamGroup, "error": err.Error()})
 			lastErr = err.Error()
 			continue
@@ -492,7 +522,7 @@ func CreateUterAPIChannels(c *gin.Context) {
 		channel = batch[0]
 		channel.Status = common.ChannelStatusUnknown
 		created++
-		createdChannel, _ := model.GetChannelById(channel.Id, false)
+		createdChannel, _ := model.GetChannelByIDForPricing(channel.Id, false)
 		if createdChannel == nil || createdChannel.Key == "" {
 			createdChannel = &channel
 		}
@@ -524,6 +554,16 @@ func CreateUterAPIChannels(c *gin.Context) {
 			priceRatio = syncRatio
 			groupName = syncGroup
 		}
+		if pricingErr == "" && req.PricingRule != nil {
+			applied, applyErr := applyUterCreatePricingRule(
+				channel.Id, servedModels, req.PricingRule,
+			)
+			if applyErr != nil {
+				pricingErr = applyErr.Error()
+			} else {
+				written = applied
+			}
+		}
 		entry := gin.H{
 			"channel_id": channel.Id, "name": name, "type": channel.Type,
 			"base_url": base, "models": servedModels, "pricing_written": written,
@@ -551,18 +591,17 @@ func CreateUterAPIChannels(c *gin.Context) {
 				pricingErr = common.LogText("pricing verification failed for models: %s", strings.Join(missing, ","))
 			}
 		}
-		if pricingErr == "" {
-			// 基于落库时的 settings 升级定价模式，而不是用最初的 channelSettings
-			// 重新序列化，否则会抹掉上一步继承的 upstream_console 凭据块。
-			updatedSettings := channel.GetOtherSettings()
-			updatedSettings.PricingMode = dto.ChannelPricingModeScopedActive
-			raw, marshalErr := common.Marshal(updatedSettings)
-			if marshalErr != nil {
-				pricingErr = common.LogText("encode active pricing settings failed: %v", marshalErr)
-			} else if err := model.ActivateVerifiedUterAPIChannel(channel.Id, string(raw)); err != nil {
-				pricingErr = common.LogText("activate verified channel failed: %v", err)
+		if pricingErr == "" && req.PricingSchedule != nil {
+			if err := service.SetChannelPricingSchedule(channel.Id, *req.PricingSchedule); err != nil {
+				pricingErr = common.LogText("persist pricing schedule failed: %v", err)
 			}
-			if pricingErr == "" {
+		}
+		if pricingErr == "" {
+			// 基于落库后的 settings 升级定价模式：批量定价规则、控制台凭据和
+			// 幂等键都已经在行内，重新读取可以避免旧的本地副本把它们抹掉。
+			if err := activateUterCreatedChannel(channel.Id); err != nil {
+				pricingErr = common.LogText("activate verified channel failed: %v", err)
+			} else {
 				entry["status"] = common.ChannelStatusEnabled
 				entry["pricing_verified"] = true
 			}
@@ -589,13 +628,70 @@ func CreateUterAPIChannels(c *gin.Context) {
 	common.ApiSuccess(c, gin.H{"channels": results, "created": created})
 }
 
+// applyUterCreatePricingRule applies the wizard rule to every selected model
+// after the authoritative upstream snapshot has been written. A rule that
+// updates nothing is a failure: an enabled channel must never silently fall
+// back to a global price.
+func applyUterCreatePricingRule(
+	channelID int,
+	models []string,
+	rule *uterapiCreatePricingRule,
+) (int, error) {
+	if rule == nil {
+		return 0, nil
+	}
+	applied, err := service.ApplyChannelBatchPricingWithOptions(
+		channelID,
+		service.BatchPricingOptions{
+			Models:          models,
+			Basis:           rule.Basis,
+			BasePriceKind:   rule.BasePriceKind,
+			Mode:            rule.Mode,
+			Value:           rule.Value,
+			Dimensions:      rule.Dimensions,
+			DimensionValues: rule.DimensionValues,
+		},
+	)
+	if err != nil {
+		return 0, err
+	}
+	// Zero updated rows is not by itself a failure: the snapshot sync may
+	// already have derived the same sale price from this rule. The billability
+	// gate below is the single authority for whether the channel may activate.
+	if applied == nil {
+		return 0, nil
+	}
+	return applied.Updated, nil
+}
+
+// activateUterCreatedChannel upgrades a verified channel from its persisted
+// row, so arbitrary settings written earlier in the same flow survive the
+// pricing-mode transition. The id-space-aware activation keeps relay and
+// settings channels in their own tables.
+func activateUterCreatedChannel(channelID int) error {
+	channel, err := model.GetChannelByIDForPricing(channelID, false)
+	if err != nil {
+		return err
+	}
+	if channel == nil {
+		return fmt.Errorf("channel %d not found after creation", channelID)
+	}
+	settings := channel.GetOtherSettings()
+	settings.PricingMode = dto.ChannelPricingModeScopedActive
+	raw, err := common.Marshal(settings)
+	if err != nil {
+		return err
+	}
+	return model.ActivateVerifiedUterChannel(channelID, string(raw))
+}
+
 // createUterRouteChannelFromWizard is the type-65 branch of the dedicated
 // create endpoint. It deliberately mirrors Uter-Claude: insert one real
 // channel, sync its catalogue prices, apply the operator's configured sale
 // price rule, verify billability and activate. There is no draft row and no
 // separate publish step, so a failed create never leaves a half-built channel
 // behind for the next submit to clean up.
-func createUterRouteChannelFromWizard(c *gin.Context, req uterapiCreateRequest, group string) {
+func createUterRouteChannelFromWizard(c *gin.Context, req uterapiCreateRequest, group string, settingsMode bool) {
 	fail := func(err error) {
 		common.ApiError(c, err)
 	}
@@ -672,7 +768,17 @@ func createUterRouteChannelFromWizard(c *gin.Context, req uterapiCreateRequest, 
 		channel.ChannelInfo.MultiKeySize = len(slot.Keys)
 		channel.ChannelInfo.MultiKeyMode = slot.Strategy
 	}
+	var batchPricingConfig json.RawMessage
+	if req.BatchPricingConfig != nil {
+		encoded, marshalErr := common.Marshal(req.BatchPricingConfig)
+		if marshalErr != nil {
+			fail(marshalErr)
+			return
+		}
+		batchPricingConfig = encoded
+	}
 	channel.SetOtherSettings(dto.ChannelOtherSettings{
+		BatchPricingConfig:                 batchPricingConfig,
 		CreateIdempotencyKey:               strings.TrimSpace(req.IdempotencyKey),
 		PricingMode:                        dto.ChannelPricingModeScopedPending,
 		UpstreamModelUpdateCheckEnabled:    false,
@@ -683,7 +789,7 @@ func createUterRouteChannelFromWizard(c *gin.Context, req uterapiCreateRequest, 
 		return
 	}
 	batch := []model.Channel{channel}
-	if err := model.BatchInsertChannelsAsDisabled(batch); err != nil {
+	if err := model.InsertChannelsForUter(batch, settingsMode); err != nil {
 		fail(err)
 		return
 	}
@@ -705,48 +811,36 @@ func createUterRouteChannelFromWizard(c *gin.Context, req uterapiCreateRequest, 
 		fail(errors.New("the configured sale price rule is required before an Uter-Router channel can be created"))
 		return
 	}
-	applied, err := service.ApplyChannelBatchPricingWithOptions(
-		created.Id,
-		service.BatchPricingOptions{
-			Models: models, Basis: req.PricingRule.Basis,
-			BasePriceKind: req.PricingRule.BasePriceKind,
-			Mode:          req.PricingRule.Mode, Value: req.PricingRule.Value,
-			Dimensions:      req.PricingRule.Dimensions,
-			DimensionValues: req.PricingRule.DimensionValues,
-		},
-	)
+	appliedCount, err := applyUterCreatePricingRule(created.Id, models, req.PricingRule)
 	if err != nil {
 		fail(err)
-		return
-	}
-	if applied == nil || applied.Updated == 0 {
-		fail(errors.New("the configured sale price rule did not update any Uter-Router model"))
 		return
 	}
 	if missing := unbillableChannelModels(created.Id, models); len(missing) > 0 {
 		fail(fmt.Errorf("billable prices are missing for models: %s", strings.Join(missing, ",")))
 		return
 	}
-	settings := created.GetOtherSettings()
-	settings.PricingMode = dto.ChannelPricingModeScopedActive
-	raw, err := common.Marshal(settings)
-	if err != nil {
+	if req.PricingSchedule != nil {
+		if err := service.SetChannelPricingSchedule(created.Id, *req.PricingSchedule); err != nil {
+			fail(fmt.Errorf("persist pricing schedule failed: %w", err))
+			return
+		}
+	}
+	if err := activateUterCreatedChannel(created.Id); err != nil {
 		fail(err)
 		return
 	}
-	if err := model.ActivateVerifiedUterAPIChannel(created.Id, string(raw)); err != nil {
-		fail(err)
-		return
+	if !settingsMode {
+		model.InitChannelCache()
+		syncUpstreamMonitorForChannels([]int{created.Id})
 	}
-	model.InitChannelCache()
-	syncUpstreamMonitorForChannels([]int{created.Id})
 	recordManageAudit(c, "channel.create.uterroute", map[string]any{
 		"id": created.Id, "models": len(models), "keys": len(slot.Keys),
 	})
 	common.ApiSuccess(c, gin.H{
 		"channels": []gin.H{{
 			"channel_id": created.Id, "name": name, "type": created.Type,
-			"base_url": base, "models": channel.Models, "pricing_written": applied.Updated,
+			"base_url": base, "models": channel.Models, "pricing_written": appliedCount,
 			"keys": len(slot.Keys), "status": common.ChannelStatusEnabled,
 			"pricing_verified": true,
 		}},

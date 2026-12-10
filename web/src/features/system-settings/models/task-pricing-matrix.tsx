@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle, ChevronDown, PaintBucket } from '@/components/ui/hugeicon-adapter'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -28,6 +27,29 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
 import { Field, FieldLabel } from '@/components/ui/field'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  AlertTriangle,
+  ChevronDown,
+  PaintBucket,
+} from '@/components/ui/hugeicon-adapter'
 import {
   Popover,
   PopoverContent,
@@ -155,7 +177,7 @@ function FillColumnPopover(props: FillColumnPopoverProps) {
               event.preventDefault()
               handleSubmit()
             }}
-            className='text-mono font-mono'
+            className='text-mono-base font-mono'
           />
           <Button type='button' size='sm' onClick={handleSubmit}>
             {t('Apply to all rows')}
@@ -325,7 +347,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                     onKeyDown={(event) =>
                       props.onPriceKeyDown(event, entry.index, field)
                     }
-                    className='text-mono min-w-28 font-mono'
+                    className='text-mono-base min-w-28 font-mono'
                   />
                 </TableCell>
               ))}
@@ -354,7 +376,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                   onKeyDown={(event) =>
                     props.onPriceKeyDown(event, entry.index, 'constant')
                   }
-                  className='text-mono min-w-28 font-mono'
+                  className='text-mono-base min-w-28 font-mono'
                 />
               </TableCell>
               <TableCell className='px-1 text-center'>

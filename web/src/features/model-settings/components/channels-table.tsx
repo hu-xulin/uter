@@ -19,7 +19,6 @@ For commercial licensing, please contact support@uter.ai
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-import { MoreHorizontal } from '@/components/ui/hugeicon-adapter'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -38,20 +37,22 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { ChannelTypeLogo } from '@/features/channel-settings/components/channel-type-badge'
-import { CHANNEL_TYPE_OPTIONS } from '@/features/channel-settings/constants'
-import { getChannelTypeLabel } from '@/features/channel-settings/lib/channel-utils'
+import { MoreHorizontal } from '@/components/ui/hugeicon-adapter'
+import {
+  CHANNEL_TYPE_OPTIONS,
+  getChannelTypeLabel,
+} from '@/features/shared/channel-presentation'
+import { ChannelTypeLogo } from '@/features/shared/channel-type-logo'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { formatTimestampToDate } from '@/lib/format'
-import {
-  createServerError,
-  getServerMessage,
-} from '@/lib/server-error-message'
+import { createServerError, getServerMessage } from '@/lib/server-error-message'
 
 import { searchModelSettingChannels } from '../api'
 import type { ModelSettingChannel } from '../types'
 
-const route = getRouteApi('/_authenticated/system-settings/model-settings/$section')
+const route = getRouteApi(
+  '/_authenticated/system-settings/model-settings/$section'
+)
 
 /**
  * Channel tab of Model Settings. Lists the channels configured in Channel
@@ -75,9 +76,7 @@ export function ChannelsTable() {
       defaultPageSize: 10,
     },
     globalFilter: { enabled: true, key: 'cFilter' },
-    columnFilters: [
-      { columnId: 'type', searchKey: 'cType', type: 'array' },
-    ],
+    columnFilters: [{ columnId: 'type', searchKey: 'cType', type: 'array' }],
   })
 
   const typeFilter = (
@@ -185,7 +184,11 @@ export function ChannelsTable() {
       header: t('Channel type'),
       size: 140,
       cell: ({ row }) => (
-        <StatusBadge label={t(getChannelTypeLabel(row.original.type))} variant='neutral' size='sm' />
+        <StatusBadge
+          label={t(getChannelTypeLabel(row.original.type))}
+          variant='neutral'
+          size='sm'
+        />
       ),
       meta: { mobileBadge: true },
     },
@@ -242,7 +245,9 @@ export function ChannelsTable() {
             <MoreHorizontal className='size-4.5' />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end'>
-            <DropdownMenuItem onClick={() => openChannelSettings(row.original.name)}>
+            <DropdownMenuItem
+              onClick={() => openChannelSettings(row.original.name)}
+            >
               {t('Edit in Channel Settings')}
             </DropdownMenuItem>
           </DropdownMenuContent>

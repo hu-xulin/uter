@@ -53,6 +53,15 @@ func TestChannelStatusRoutesRegisterWithoutConflict(t *testing.T) {
 	})
 }
 
+// The Channels page starts a bulk balance refresh and then polls its task id.
+// Both halves must exist together: the sync handler used to answer without a
+// task id, so the poll had nothing to read and the feature never finished.
+func TestChannelBalanceRefreshRoutesExist(t *testing.T) {
+	assertChannelRoutePermission(t, http.MethodGet, "/update_balance", authz.ChannelOperate, controller.UpdateAllChannelsBalance)
+	assertChannelRoutePermission(t, http.MethodGet, "/update_balance/:id", authz.ChannelOperate, controller.UpdateChannelBalance)
+	assertChannelRoutePermission(t, http.MethodGet, "/update_balance/task/:task_id", authz.ChannelOperate, controller.GetChannelBalanceTask)
+}
+
 func TestChannelCollectionRoutesMatchWithoutTrailingSlash(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()

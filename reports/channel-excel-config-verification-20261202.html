@@ -24,7 +24,7 @@
   <h1>9 个渠道与 Excel 配置一致性验证报告</h1>
   <div class="meta">
     核验时间：2026-12-02 11:15–11:20（GMT+8） · 期望值来源：<code>/Users/lincolnhu/Desktop/大模型渠道配置信息.xlsx</code>（Sheet1，A1:O14）<br>
-    实际值来源：运行实例 <code>uter-bin</code>（PID 73230，监听 3000）持有的 <code>/Users/lincolnhu/uter/one-api.db</code>，以只读模式 <code>file:...?mode=ro</code> 查询<br>
+    实际值来源：运行实例 <code>uter-bin</code>（PID 73230，监听 3000）持有的 <code>/Users/lincolnhu/uter/uter.db</code>，以只读模式 <code>file:...?mode=ro</code> 查询<br>
     初验结论：8 / 9 一致，1 个差异（1402 API Key） · <b>修复后终验结论：<span class="tag ok">9 / 9 全部一致</span></b>（见第 8 节）
   </div>
 
@@ -113,7 +113,7 @@
   <div class="card lead">
     经用户授权，<b>仅修复 1402「优特-精选」的第 3 个 Key</b>，替换为 Excel 中缺失的 <code>sk-2iYjgS7HD…fxzk</code>，并清除该索引遗留的 401 禁用状态。修复后 <b>9/9 渠道全部符合 Excel</b>。
     <ul>
-      <li><b>备份：</b><code>/tmp/one-api.db.pre-keyfix-1402-20261202-112409</code>（SQLite 在线备份，55 MB）。</li>
+      <li><b>备份：</b><code>/tmp/uter.db.pre-keyfix-1402-20261202-112409</code>（SQLite 在线备份，55 MB）。</li>
       <li><b>方式：</b>通过运行实例（端口 3000）管理 API 修改，避免内存渠道缓存覆盖；两步：① <code>PUT /api/channel/</code> 以 <code>key_mode=replace</code> 提交 3 个 Key；② <code>POST /api/channel/multi_key/manage</code> 的 <code>enable_key</code>（key_index=2）清除禁用状态。</li>
       <li><b>为何需第二步：</b><code>Channel.Update()</code> 在 Key 数量不变时不会清除索引 2 的禁用状态，且更新请求会保留原 <code>ChannelInfo</code>；若不清除，新 Key 仍会被轮询跳过。</li>
       <li><b>验证结果：</b>数据库 Key 集合与 Excel 3/3 一致；<code>multi_key_status_list={}</code>，禁用原因/时间字段已移除；名称/类型/用户组/状态/价格规则/自动更新/模型模式/间隔/BaseURL 全部未变；API 回读 <code>enabled_count=3, auto_disabled_count=0</code>，运行实例缓存已生效。</li>
@@ -125,8 +125,8 @@
   <div class="card">
     <table>
       <tr><th>项目</th><th>内容</th></tr>
-      <tr><td>数据库定位</td><td><code>lsof -p 73230</code> 显示进程持有 <code>/Users/lincolnhu/uter/one-api.db</code>（WAL 模式）；端口 3000 仅该进程监听</td></tr>
-      <tr><td>查询方式</td><td>SQLite 只读 URI <code>file:/Users/lincolnhu/uter/one-api.db?mode=ro</code>，未写入、未加锁冲突</td></tr>
+      <tr><td>数据库定位</td><td><code>lsof -p 73230</code> 显示进程持有 <code>/Users/lincolnhu/uter/uter.db</code>（WAL 模式）；端口 3000 仅该进程监听</td></tr>
+      <tr><td>查询方式</td><td>SQLite 只读 URI <code>file:/Users/lincolnhu/uter/uter.db?mode=ro</code>，未写入、未加锁冲突</td></tr>
       <tr><td>读取表</td><td><code>channels</code>、<code>options[ChannelPricingSchedule]</code>、<code>channel_model_pricing</code>、<code>BailianSyncStatus</code></td></tr>
       <tr><td>比对方法</td><td>Python 按 Excel 期望值逐渠道构造断言（名称、类型、group、status、Key 集合、basis、mode、value、enabled、model_list_mode、两个 interval），输出 PASS/FAIL 明细</td></tr>
       <tr><td>比对结果</td><td>8 行 PASS；1402 FAIL（仅 <code>keys</code> 项），无重名渠道、无范围外同名渠道</td></tr>

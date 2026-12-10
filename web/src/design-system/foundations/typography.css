@@ -130,8 +130,8 @@ For commercial licensing, please contact support@uter.ai
     font-size: var(--ds-text-mono);
     line-height: var(--ds-line-mono);
   }
-  /* 固定高度的等宽代码容器：13/20。与正文 mono（13/20）同值，
-   * 保留名字是为了语义（固定高度代码卡）与将来分档的余地。 */
+  /* 等宽代码块：14/22（2026-12-10 用户裁定，全站代码统一 14px；
+   * 仅首页 hero 演示区例外，用 13/20 的 mono 档）。 */
   .ds-text--code-block {
     font-family: var(--font-mono);
     font-size: var(--ds-text-mono-code);

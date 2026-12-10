@@ -20,7 +20,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import i18next from 'i18next'
 import { toast } from 'sonner'
 
-import { modelsQueryKeys } from '@/features/models/lib/query-keys'
+import { modelsQueryKeys } from '@/features/shared/query-keys'
 import { handleServerError } from '@/lib/handle-server-error'
 import { getServerMessage } from '@/lib/server-error-message'
 

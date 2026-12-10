@@ -16,7 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronDown, ChevronUp, GripVertical, X } from '@/components/ui/hugeicon-adapter'
+import { Reorder, useDragControls } from 'motion/react'
+import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { Button } from '@/components/ui/button'
 /*
 Copyright (C) 2023-2026 Uter.ai
 
@@ -35,11 +39,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Reorder, useDragControls } from 'motion/react'
-import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
-
-import { Button } from '@/components/ui/button'
+import {
+  ChevronDown,
+  ChevronUp,
+  GripVertical,
+  X,
+} from '@/components/ui/hugeicon-adapter'
 
 type AutoGroupOrderItemProps = {
   group: string

@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { ColumnDef } from '@tanstack/react-table'
-import { Eye } from '@/components/ui/hugeicon-adapter'
 /* eslint-disable react-refresh/only-export-components */
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { Eye } from '@/components/ui/hugeicon-adapter'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { formatTimestampToDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -56,7 +56,7 @@ function TaskDetailsCell(props: {
           type='button'
           variant='link'
           size='inline'
-          className='text-foreground gap-1'
+          className='text-foreground gap-2'
           onClick={() => setDialogOpen(true)}
         >
           <Eye className='size-4.5' aria-hidden='true' />

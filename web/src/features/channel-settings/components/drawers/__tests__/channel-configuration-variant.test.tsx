@@ -22,17 +22,17 @@ import { useState } from 'react'
 import { describe, expect, test } from 'vitest'
 
 import {
-  FOUR_STEP_SECTIONS,
-  toFourStepSection,
+  WIZARD_STEP_IDS,
+  toWizardStep,
   type ChannelConfigurationSection,
   type ChannelConfigurationStatus,
 } from '../../../lib/channel-configuration'
 import { ChannelConfiguration } from '../channel-configuration'
 
 /**
- * Every channel type renders the upstream new-api four-step configuration.
- * Channel-scoped pricing controls are composed into the `other` step by the
- * drawer; this component only owns the four-tab contract.
+ * Every channel type renders the same six-step configuration wizard. The
+ * drawer composes each channel's content into the matching step; this
+ * component only owns the six-tab contract.
  */
 
 const ALL_STATUSES = Object.fromEntries(
@@ -56,6 +56,7 @@ function renderConfiguration(props: {
   variant?: 'uter' | 'upstream'
   section?: ChannelConfigurationSection
   onSectionChange?: (section: ChannelConfigurationSection) => void
+  missingFields?: { connection?: string[] }
 }) {
   function Harness() {
     const [section, setSection] = useState<ChannelConfigurationSection>(
@@ -70,10 +71,10 @@ function renderConfiguration(props: {
           setSection(next)
         }}
         statuses={ALL_STATUSES}
+        missingFields={props.missingFields}
         connection={<div>connection-slot</div>}
         models={<div>models-slot</div>}
         pricing={<div>pricing-slot</div>}
-        pricingFetch={<div>pricing-fetch-slot</div>}
         autoUpdate={<div>auto-update-slot</div>}
         quickOptions={<div>quick-options-slot</div>}
         routing={<div>routing-slot</div>}
@@ -86,86 +87,118 @@ function renderConfiguration(props: {
   return render(<Harness />)
 }
 
-describe('渠道配置向导四步契约', () => {
-  test('upstream 变体展示 upstream 的四步，不出现 Uter 定价步骤', () => {
-    renderConfiguration({ variant: 'upstream' })
-    expect(screen.getAllByRole('tab')).toHaveLength(4)
-    expect(
-      screen.getByRole('tab', { name: /Connection & Models/ })
-    ).toBeVisible()
-    expect(screen.getByRole('tab', { name: /Routing & Mapping/ })).toBeVisible()
-    expect(
-      screen.getByRole('tab', { name: /Request & Response/ })
-    ).toBeVisible()
-    expect(screen.getByRole('tab', { name: /Other Settings/ })).toBeVisible()
-    expect(screen.queryByRole('tab', { name: /Fetch prices/ })).toBeNull()
-    expect(screen.queryByRole('tab', { name: /Configure prices/ })).toBeNull()
-    expect(screen.queryByRole('tab', { name: /Automatic updates/ })).toBeNull()
-  })
+const EXPECTED_TABS = [
+  'Connection & Models',
+  'Prices & Pricing',
+  'Detection & Updates',
+  'Routing & Mapping',
+  'Request & Response',
+  'Other & Confirm',
+] as const
 
-  test('uter 变体同样只展示四步（价格控件由 drawer 组合进 other）', () => {
-    renderConfiguration({ variant: 'uter' })
-    expect(screen.getAllByRole('tab')).toHaveLength(4)
-    expect(
-      screen.queryByRole('tab', { name: /Fetch prices/ })
-    ).toBeNull()
-    expect(screen.queryByRole('tab', { name: /Fetch models/ })).toBeNull()
-  })
+describe('渠道配置向导六步契约', () => {
+  test.each(['upstream', 'uter', undefined] as const)(
+    'variant=%s 展示相同的六步，无旧四步标签残留',
+    (variant) => {
+      renderConfiguration({ variant })
+      const tabs = screen.getAllByRole('tab')
+      expect(tabs).toHaveLength(6)
+      for (const label of EXPECTED_TABS) {
+        expect(
+          screen.getByRole('tab', { name: new RegExp(label) })
+        ).toBeVisible()
+      }
+      expect(screen.queryByRole('tab', { name: /Other Settings/ })).toBeNull()
+      expect(screen.queryByRole('tab', { name: /Fetch prices/ })).toBeNull()
+      expect(screen.queryByRole('tab', { name: /Configure prices/ })).toBeNull()
+      expect(
+        screen.queryByRole('tab', { name: /Automatic updates/ })
+      ).toBeNull()
+    }
+  )
 
-  test('未指定 variant 时默认走四步', () => {
-    renderConfiguration({})
-    expect(screen.getAllByRole('tab')).toHaveLength(4)
-    expect(
-      screen.queryByRole('tab', { name: /Connection & Models/ })
-    ).toBeVisible()
-  })
-
-  test('连接步骤同时展示连接、模型与快捷选项（各渠道专属面板在此承载）', () => {
+  test('连接步骤同时展示连接、模型与快捷选项', () => {
     renderConfiguration({ variant: 'uter', section: 'connection' })
     expect(screen.getByText('connection-slot')).toBeVisible()
     expect(screen.getByText('models-slot')).toBeVisible()
     expect(screen.getByText('quick-options-slot')).toBeVisible()
   })
 
-  test('其他设置步骤展示 other 与复核摘要，但不通过 legacy slot 渲染定价面板', async () => {
+  test('价格与定价步骤只展示定价内容，不含自动更新与复核', async () => {
+    const user = userEvent.setup()
+    renderConfiguration({ variant: 'upstream', section: 'connection' })
+    await user.click(screen.getByRole('tab', { name: /Prices & Pricing/ }))
+    expect(screen.getByText('pricing-slot')).toBeVisible()
+    expect(screen.queryByText('auto-update-slot')).toBeNull()
+    expect(screen.queryByText('review-slot')).toBeNull()
+  })
+
+  test('检测与更新步骤只展示自动更新内容', async () => {
+    const user = userEvent.setup()
+    renderConfiguration({ variant: 'upstream', section: 'connection' })
+    await user.click(screen.getByRole('tab', { name: /Detection & Updates/ }))
+    expect(screen.getByText('auto-update-slot')).toBeVisible()
+    expect(screen.queryByText('pricing-slot')).toBeNull()
+  })
+
+  test('其他与确认步骤展示 other 与复核摘要，不渲染定价面板', async () => {
     const user = userEvent.setup()
     renderConfiguration({ variant: 'uter', section: 'connection' })
-    await user.click(screen.getByRole('tab', { name: /Other Settings/ }))
+    await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
     expect(screen.getByText('other-slot')).toBeVisible()
     expect(screen.getByText('review-slot')).toBeVisible()
     expect(screen.queryByText('auto-update-slot')).toBeNull()
     expect(screen.queryByText('pricing-slot')).toBeNull()
-    expect(screen.queryByText('pricing-fetch-slot')).toBeNull()
   })
 
-  test('切换步骤时向外抛出四步 section id', async () => {
+  test.each([
+    ['Routing & Mapping', 'routing'],
+    ['Request & Response', 'request'],
+    ['Prices & Pricing', 'pricing'],
+    ['Detection & Updates', 'auto_update'],
+    ['Other & Confirm', 'other'],
+  ] as const)('点击 %s 抛出 section id %s', async (label, expected) => {
     const user = userEvent.setup()
     const changes: ChannelConfigurationSection[] = []
     renderConfiguration({
       variant: 'uter',
       onSectionChange: (section) => changes.push(section),
     })
-    await user.click(screen.getByRole('tab', { name: /Routing & Mapping/ }))
-    expect(changes).toContain('routing')
-    await user.click(screen.getByRole('tab', { name: /Request & Response/ }))
-    expect(changes).toContain('request')
+    await user.click(screen.getByRole('tab', { name: new RegExp(label) }))
+    expect(changes).toContain(expected)
   })
 
-  test('toFourStepSection 把内部 section 映射到对应四步', () => {
-    expect(FOUR_STEP_SECTIONS).toEqual([
+  test('connection 步骤状态指示在 tooltip 里点名缺失的必填字段', () => {
+    renderConfiguration({ missingFields: { connection: ['Name', 'Key'] } })
+    const status = screen.getByRole('img', {
+      name: /Incomplete.*Missing: Name, Key/,
+    })
+    expect(status).toBeTruthy()
+  })
+
+  test('没有缺失字段时状态指示不追加 Missing 文案', () => {
+    renderConfiguration({ missingFields: { connection: [] } })
+    expect(screen.queryByRole('img', { name: /Missing:/ })).toBeNull()
+  })
+
+  test('toWizardStep 把每个内部 section 映射到六步之一', () => {
+    expect(WIZARD_STEP_IDS).toEqual([
       'connection',
+      'pricing',
+      'auto_update',
       'routing',
       'request',
       'other',
     ])
-    expect(toFourStepSection('connection')).toBe('connection')
-    expect(toFourStepSection('models')).toBe('connection')
-    expect(toFourStepSection('routing')).toBe('routing')
-    expect(toFourStepSection('request')).toBe('request')
-    expect(toFourStepSection('other')).toBe('other')
-    expect(toFourStepSection('pricing_fetch')).toBe('other')
-    expect(toFourStepSection('pricing_config')).toBe('other')
-    expect(toFourStepSection('auto_update')).toBe('other')
-    expect(toFourStepSection('review')).toBe('other')
+    expect(toWizardStep('connection')).toBe('connection')
+    expect(toWizardStep('models')).toBe('connection')
+    expect(toWizardStep('pricing')).toBe('pricing')
+    expect(toWizardStep('pricing_fetch')).toBe('pricing')
+    expect(toWizardStep('pricing_config')).toBe('pricing')
+    expect(toWizardStep('auto_update')).toBe('auto_update')
+    expect(toWizardStep('routing')).toBe('routing')
+    expect(toWizardStep('request')).toBe('request')
+    expect(toWizardStep('other')).toBe('other')
+    expect(toWizardStep('review')).toBe('other')
   })
 })

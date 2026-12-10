@@ -16,20 +16,37 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import {
-  ArrowDownToLine,
-  CircleHelp,
-  Layers,
-  Pause,
-  Play,
-  RotateCcw,
-} from '@/components/ui/hugeicon-adapter'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DataTableViewMode } from '@/components/data-table'
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  ArrowDownToLine,
+  CircleHelp,
+  Layers,
+  Pause,
+  Play,
+} from '@/components/ui/hugeicon-adapter'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useMediaQuery } from '@/hooks/use-media-query'
 
@@ -90,7 +107,7 @@ export function ChannelPriorityGuide(props: {
                 setPlayback((value) => value + 1)
               }}
             >
-              <RotateCcw className='size-4.5' aria-hidden />
+              <Play className='size-4.5' aria-hidden />
               {t('Replay drag demo')}
             </Button>
             {!reduced && (

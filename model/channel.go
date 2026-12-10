@@ -510,6 +510,19 @@ func InsertDraftChannel(channel *Channel) error {
 // on INSERT, so the status is rewritten inside the same transaction before
 // abilities are created; the channel cache only sees the committed disabled
 // row. This is mandatory for Uter-API price-gated creation paths.
+// guardRelayChannelID keeps the relay channels id sequence strictly below the
+// Channel Settings id range. Only an AUTO-INCREMENTED id is checked: callers
+// that explicitly assign an id (imports, tests) own that choice and are left
+// alone. An auto id that reaches ChannelSettingIDBase would let a relay channel
+// collide with a settings channel in the shared per-channel tables, so it
+// fails closed instead of silently mixing the two pages' configuration.
+func guardRelayChannelID(id int, autoAssigned bool) error {
+	if autoAssigned && IsChannelSettingID(id) {
+		return fmt.Errorf("relay channel id %d reached the Channel Settings range (>= %d); refusing to create a channel that would share per-channel prices with the settings page", id, ChannelSettingIDBase)
+	}
+	return nil
+}
+
 func BatchInsertChannelsAsDisabled(channels []Channel) error {
 	defer BumpSyncTopic(SyncTopicChannels)
 	if len(channels) == 0 {
@@ -527,6 +540,10 @@ func BatchInsertChannelsAsDisabled(channels []Channel) error {
 	}()
 
 	for chunk := range slices.Chunk(channels, 50) {
+		autoAssigned := make([]bool, len(chunk))
+		for i := range chunk {
+			autoAssigned[i] = chunk[i].Id == 0
+		}
 		if err := tx.Create(&chunk).Error; err != nil {
 			tx.Rollback()
 			return err
@@ -535,6 +552,10 @@ func BatchInsertChannelsAsDisabled(channels []Channel) error {
 			if chunk[i].Id <= 0 {
 				tx.Rollback()
 				return fmt.Errorf("inserted channel has no id")
+			}
+			if err := guardRelayChannelID(chunk[i].Id, autoAssigned[i]); err != nil {
+				tx.Rollback()
+				return err
 			}
 			if err := tx.Model(&Channel{}).Where("id = ?", chunk[i].Id).
 				Update("status", common.ChannelStatusUnknown).Error; err != nil {
@@ -964,9 +985,17 @@ func (channel *Channel) GetStatusCodeMapping() string {
 
 func (channel *Channel) Insert() error {
 	defer BumpSyncTopic(SyncTopicChannels)
+	autoAssigned := channel.Id == 0
 	var err error
 	err = DB.Create(channel).Error
 	if err != nil {
+		return err
+	}
+	if err := guardRelayChannelID(channel.Id, autoAssigned); err != nil {
+		// The row was already written by Create; remove it so a rejected id
+		// never leaves a relay channel stranded in the settings range.
+		DB.Where("id = ?", channel.Id).Delete(&Channel{})
+		channel.Id = 0
 		return err
 	}
 	err = channel.AddAbilities(nil)

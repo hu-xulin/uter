@@ -59,13 +59,13 @@
 
 | 备份 | 模型数 | 明细 |
 | --- | --- | --- |
-| `one-api.db.pre-bailian-official-list-fix-20261129-170450` | 4 | `qwen4-max,qwen3.8-max,qwen3.8-max-0902,qwen3.8-flash` |
-| `one-api.db.pre-official-dimensions-20261129-223026` | 278 | 已是扩展后状态 |
+| `uter.db.pre-bailian-official-list-fix-20261129-170450` | 4 | `qwen4-max,qwen3.8-max,qwen3.8-max-0902,qwen3.8-flash` |
+| `uter.db.pre-official-dimensions-20261129-223026` | 278 | 已是扩展后状态 |
 | 其它早期备份 | 191 / 349 / 351 | 不同阶段的自动同步结果 |
 
 **未找到 31 个模型版本的可信备份**。可选方案：
 
-1. 用户提供当初手工选择的 31 个模型名，按备份纪律先备份 `one-api.db`，再小批量写回并核对；
+1. 用户提供当初手工选择的 31 个模型名，按备份纪律先备份 `uter.db`，再小批量写回并核对；
 2. 恢复 17:04 备份中的 4 个模型（仅当那正是用户想要的选择）；
 3. 保持现状，仅让修复生效，后续由用户在界面重新手工选择。
 

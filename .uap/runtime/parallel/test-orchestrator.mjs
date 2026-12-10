@@ -56,7 +56,7 @@ export function isPassStatus(status) {
  *
  * A file is SERIAL when it mutates the git worktree (git checkout canary),
  * spawns concurrent readers against the shared worktree fingerprint, or binds
- * a singleton resource (port 3000 / one-api.db / redis). Those suites change
+ * a singleton resource (port 3000 / uter.db / redis). Those suites change
  * the execution identity underneath unrelated tests, so they must not share a
  * concurrency window with other files. This is test ISOLATION, not a weaker
  * assertion: every file still runs.

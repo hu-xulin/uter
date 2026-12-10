@@ -248,12 +248,18 @@ type ChannelOfficialPricing struct {
 	// official list price stays auditable.
 	ChannelPrice      *ChannelPricingTier  `json:"channel_price,omitempty"`
 	ChannelPriceTiers []ChannelPricingTier `json:"channel_price_tiers,omitempty"`
-	// CardOriginalPrice 是②卡片原价：billing_expr 首档表达式系数原值，
-	// 不含分组倍率、充值成本率与汇率换算。ChannelOriginalPrice 是③渠道原价，
-	// 由②按充值成本率与汇率换算得到。两者与④ ChannelPrice 分层保存，
+	// CardOriginalPrice 是②渠道原价：billing_expr 首档表达式系数原值，
+	// 不含分组倍率、充值成本率与汇率换算。ChannelOriginalPrice 是③优特原价，
+	// 恒等于②（不乘充值成本率/汇率）。两者与④ ChannelPrice 分层保存，
 	// 只由新品牌 provider 写入，存量渠道保持原样。
 	CardOriginalPrice    *ChannelPricingTier `json:"card_original_price,omitempty"`
 	ChannelOriginalPrice *ChannelPricingTier `json:"channel_original_price,omitempty"`
+	// CardOriginalTiers 是②优特原价的完整分档真值：当上游 billing_expr 是
+	// 多档视频/分辨率表达式时，逐档记录 label 与该档的真实系数（factor=1，
+	// 不含分组倍率）。card_original_price 仍是首/末档标量，保留给只认单档的
+	// 旧客户端；本字段让定价页划线行按档对齐显示，零推算（每档数值都来自
+	// 上游表达式原文）。空表示上游不是分档表达式或无法解析，展示层回退单档。
+	CardOriginalTiers []PricingOfficialTier `json:"card_original_tiers,omitempty"`
 	// RawUpstream 保存 Dreamrouter /api/pricing 返回的该模型原始整行 JSON。
 	// 它是审计镜像，不是价格来源：任何价格身份仍然只能由各自的唯一链路生成，
 	// 禁止从这里二次推导金额。保留整行是为了上游新增字段时 Uter 不丢字段。

@@ -21,11 +21,11 @@ For commercial licensing, please contact support@uter.ai
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { PanelLeft } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { PanelLeft } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import {

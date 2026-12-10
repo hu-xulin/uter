@@ -37,6 +37,8 @@ func TestMirrorConfigAccessTokenScopes(t *testing.T) {
 		{"DELETE /api/ratio_sync/bailian/v2/override/:entry_id", "option:write"},
 		{"GET /api/ratio_sync/uterroute/mirror-mode", "option:read"},
 		{"POST /api/ratio_sync/uterroute/mirror-mode", "option:write"},
+		{"GET /api/ratio_sync/uter/mirror-mode", "option:read"},
+		{"POST /api/ratio_sync/uter/mirror-mode", "option:write"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.key, func(t *testing.T) {

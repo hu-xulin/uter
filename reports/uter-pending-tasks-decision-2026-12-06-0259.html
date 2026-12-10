@@ -195,7 +195,7 @@ const TASKS=[
 
 {g:'auth',id:'T05',t:'生产数据库迁移 + legacy 价格处理',s:'BLOCKED · 03:02 复核未通过',c:'red',
  d:'<b>【03:02 独立核查 · 未通过】schema_migrations 仅 2 条 11 月 top_ups 迁移，无定价 / 价格迁移记录；库仍 11 渠道 / 555 价格行 / 7 条 legacy。迁移实跑与受控写窗口无证据。</b> 迁移脚本与 fail-closed 门禁已就位，但生产写操作未获授权。更关键的是前提已变化：当前库为 11 渠道 / 555 条价格行，12-05 所说的「96 条 legacy 价格」数量需重新核实，不能沿用旧清单直接执行。',
- e:'实时只读查询：<code>sqlite3 one-api.db</code> → 11 channels / 555 channel_model_pricing · reports/uter-pending-tasks-decision-2026-12-05-1040.html T05',
+ e:'实时只读查询：<code>sqlite3 uter.db</code> → 11 channels / 555 channel_model_pricing · reports/uter-pending-tasks-decision-2026-12-05-1040.html T05',
  p:'你 12-05 决策「隔离库演练通过后申请受控生产写窗口」——未执行。',
  r:'先在隔离库演练幂等与回滚，再重新扫描 price_status 取真实数量，最后申请受控写窗口。',
  opts:[['隔离库演练 → 受控写窗口（推荐）','先验证回滚路径，再逐次申请生产写。',1],['仅隔离库演练','生产迁移继续挂起，不上线。',0],['立即授权生产写（跳过演练）','风险：未验证回滚与幂等。',0]],
@@ -281,7 +281,7 @@ const TASKS=[
 
 {g:'data',id:'T16',t:'历史 legacy 价格数量前提核实（T19 更新）',s:'前提变化',c:'amber',
  d:'你 12-05 偏离推荐选择「授权强制失效并批量重定价」，执行守卫为先隔离库演练 + 备份。但当前库已不是 12-05 的 3 渠道 / 96 条旧清单，而是 11 渠道 / 555 条价格行；旧渠道 1391/1393/1399/1400/1401 均不存在。继续执行原决策前必须重新扫描并确认对象。',
- e:'实时查询：<code>sqlite3 one-api.db</code> → channels=11（22/23/1442-1452）、channel_model_pricing=555 · reports/uter-decisions-2026-12-05.json T19',
+ e:'实时查询：<code>sqlite3 uter.db</code> → channels=11（22/23/1442-1452）、channel_model_pricing=555 · reports/uter-decisions-2026-12-05.json T19',
  p:'你 12-05 决策「授权强制失效并批量重定价」——偏离推荐，尚未执行。',
  r:'先只读重扫真实 legacy 数量；为 0 则关闭该项，非 0 则按隔离库演练 → 受控写窗口执行。',
  opts:[['先核实当前库，为 0 则关闭（推荐）','避免对不存在的对象执行写操作。',1],['维持原决策并立即演练','按隔离库 → 备份 → 受控写窗口推进。',0],['回退为不强制失效','靠 needs_review 与门禁逐步收敛。',0]],

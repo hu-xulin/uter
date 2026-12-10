@@ -25,6 +25,13 @@ const (
 	// pass runs, independent of how often the runner wakes to claim tasks.
 	systemTaskSchedulerInterval = 15 * time.Second
 	systemTaskStaleLockInterval = 30 * time.Second
+
+	// syncTaskFinishInterval throttles how often the master marks applied node
+	// sync tasks as succeeded. finishAppliedSyncTasks was defined but never
+	// called, so sync tasks stayed pending forever and the system_tasks table
+	// grew without bound (one row per topic write). It is master-only because
+	// the runner itself only starts on the master node.
+	syncTaskFinishInterval = 5 * time.Second
 )
 
 // SystemTaskHandler executes a claimed task of a specific type. Run owns the
@@ -135,6 +142,7 @@ func StartSystemTaskRunner() {
 
 			var lastScheduler time.Time
 			var lastStaleLockCleanup time.Time
+			var lastSyncTaskFinish time.Time
 			runPass := func() {
 				// The scheduler/stale-lock pass is throttled independently of the
 				// claim pass: wakeups (e.g. a manual log cleanup) should claim
@@ -149,6 +157,10 @@ func StartSystemTaskRunner() {
 				if now.Sub(lastScheduler) >= systemTaskSchedulerInterval {
 					lastScheduler = now
 					runSystemTaskScheduler()
+				}
+				if now.Sub(lastSyncTaskFinish) >= syncTaskFinishInterval {
+					lastSyncTaskFinish = now
+					finishAppliedSyncTasks()
 				}
 				runSystemTaskClaimPass(runnerID)
 			}

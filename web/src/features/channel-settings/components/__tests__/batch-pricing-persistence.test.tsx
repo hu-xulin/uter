@@ -565,17 +565,17 @@ test('中文界面基准价格类型下拉与两字段分工文案均显示真�
     renderPanel()
     // 分工文案：价格基准=选执行来源，基准价格类型=fail-closed 安全确认。
     expect(
-      screen.getByText(/选择实际用于计算优特销售价的价格来源/)
+      screen.getByText(/选择实际用于计算优特售价的价格来源/)
     ).toBeVisible()
     expect(screen.getByText(/仅作安全确认，不参与计算/)).toBeVisible()
     await screen.findByLabelText('基准价格类型')
     await user.click(screen.getByLabelText('基准价格类型'))
     for (const name of [
       '未指定 - 请选择基准',
-      '官网官方价',
-      '优特官方价',
-      '渠道销售价',
-      '优特采购价',
+      '官网原价',
+      '优特原价',
+      '渠道售价',
+      '优特进价',
       '手工基准价',
     ]) {
       expect(
@@ -609,10 +609,10 @@ test('选择折扣加点规则时基准与基准类型联动到渠道价，避�
   )
 })
 
-test('selecting Uter official price keeps basis=uter_official and is not degraded to official', async () => {
+test('selecting Uter original price keeps basis=uter_official and is not degraded to official', async () => {
   // 根因回归：normalizeConfig 曾把 uter_official / channel_original 静默降级为
-  // official，导致界面选「优特官方价」时落库 basis=official 而
-  // base_price_kind=UTER_OFFICIAL_PRICE。后端按官网官方价取基准失败，全部模型
+  // official，导致界面选「优特原价」时落库 basis=official 而
+  // base_price_kind=UTER_OFFICIAL_PRICE。后端按官网原价取基准失败，全部模型
   // RULE_BASE_PRICE_MISSING 被跳过、销售价算不出来。本用例锁住 basis 原样保留。
   renderPanel()
   await screen.findByLabelText('Base price kind')
@@ -620,7 +620,7 @@ test('selecting Uter official price keeps basis=uter_official and is not degrade
 
   await user.click(screen.getByLabelText('Price basis'))
   await user.click(
-    await screen.findByRole('option', { name: 'Uter official price' })
+    await screen.findByRole('option', { name: 'Uter original price' })
   )
 
   await waitFor(() => expect(storedConfig.basis).toBe('uter_official'))
@@ -628,13 +628,13 @@ test('selecting Uter official price keeps basis=uter_official and is not degrade
     expect(storedConfig.base_price_kind).toBe('UTER_OFFICIAL_PRICE')
   )
   expect(screen.getByLabelText('Price basis')).toHaveTextContent(
-    'Uter official price'
+    'Uter original price'
   )
 })
 
-test('reopening a saved uter_official config restores Uter official price without degradation', async () => {
+test('reopening a saved uter_official config restores Uter original price without degradation', async () => {
   // 回显路径同样不能被降级：saved config basis=uter_official 重开后必须显示
-  // 「优特官方价」，否则运营看到的是官网官方价、再次保存会写错基准。
+  // 「优特原价」，否则运营看到的是官网原价、再次保存会写错基准。
   storedConfig = {
     ...savedConfig,
     basis: 'uter_official',
@@ -644,10 +644,10 @@ test('reopening a saved uter_official config restores Uter official price withou
   await screen.findByLabelText('Base price kind')
   await waitFor(() =>
     expect(screen.getByLabelText('Price basis')).toHaveTextContent(
-      'Uter official price'
+      'Uter original price'
     )
   )
   expect(screen.getByLabelText('Base price kind')).toHaveTextContent(
-    'Uter official price'
+    'Uter original price'
   )
 })

@@ -56,7 +56,7 @@ export function ProviderTable(props: ProviderTableProps) {
           {t('Manage custom OAuth providers for user authentication')}
         </p>
         <Button size='sm' onClick={props.onCreate}>
-          <Plus className='mr-1.5 h-4.5 w-4.5' />
+          <Plus className='h-4.5 w-4.5' />
           {t('Add Provider')}
         </Button>
       </div>

@@ -17,6 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useNavigate } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 /*
 Copyright (C) 2023-2026 Uter.ai
 
@@ -35,12 +40,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertCircle, AlertTriangle, Settings } from '@/components/ui/hugeicon-adapter'
-import type { ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
-
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import {
+  AlertCircle,
+  AlertTriangle,
+  Settings,
+} from '@/components/ui/hugeicon-adapter'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
@@ -100,7 +104,7 @@ export function MessageError({
                 })
               }
             >
-              <Settings className='mr-1 h-4.5 w-4.5' />
+              <Settings className='h-4.5 w-4.5' />
               {t('Go to Settings')}
             </Button>
           )}

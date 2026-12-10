@@ -3,7 +3,7 @@
 > 审计时间：2026-11-28 12:15 GMT+8
 > 渠道：优特-精选（id=1262, type=65, provider=uterroute）
 > 性质：只读审计，未修改任何产品代码、未提交、未 rebuild。
-> 证据：真实 `/api/pricing` 接口数据、`one-api.db`（只读）channel_model_pricing 表、源码静态审查。
+> 证据：真实 `/api/pricing` 接口数据、`uter.db`（只读）channel_model_pricing 表、源码静态审查。
 
 ---
 
@@ -141,7 +141,7 @@
 
 ### 6.2 修复后数据复核
 
-只读查询 `one-api.db` 的渠道 1262：
+只读查询 `uter.db` 的渠道 1262：
 
 - 85 行价格，来源分布：`uterroute-expression` 45、`uterroute-ratio-reference` 32、`uterroute-official-api` 8，全部命中新的 UterRoute 豁免条件。
 - 修复前 43 行 `needs_review`，其中 **43/43** 都带 `official ... price disagrees with Uter synchronized pricing`，属于本次豁免消除的误标。
@@ -194,7 +194,7 @@
 | 事项 | 结果 | 证据 |
 |---|---|---|
 | controller 4 个 UterAPI 测试失败 | 已恢复全绿。单独运行、四例组合运行、全量 `go test ./controller/ -count=1 -v` 均通过（150.706s，退出码 0） | 失败在工作区并发改动期间出现，重跑后消失；未放宽或删除断言 |
-| 历史 `needs_review` 数据清理 | 备份 `one-api.db.pre-uterroute-review-fix-20261128-133814`（`integrity_check=ok`）后，按 10 行/批清理 43 行：移除 crosscheck 原因，保留 `DERIVED_FROM_RATIOS` 作为审计来源。最终 `needs_review=0`、crosscheck 原因=0 | 逐批校验；`internal_pricing / pricing_status / pricing_owner / pricing_source / purchase_pricing` 与备份逐行一致；`pricing_version` 已重算；`integrity_check=ok` |
+| 历史 `needs_review` 数据清理 | 备份 `uter.db.pre-uterroute-review-fix-20261128-133814`（`integrity_check=ok`）后，按 10 行/批清理 43 行：移除 crosscheck 原因，保留 `DERIVED_FROM_RATIOS` 作为审计来源。最终 `needs_review=0`、crosscheck 原因=0 | 逐批校验；`internal_pricing / pricing_status / pricing_owner / pricing_source / purchase_pricing` 与备份逐行一致；`pricing_version` 已重算；`integrity_check=ok` |
 | 前端与后端重建 | `bun run --cwd web build` 成功；`go build -o /tmp/uter-verify-bin .` 成功 | 前端构建退出码 0；后端二进制 206MB |
 | 隔离实例验证 | 在 `127.0.0.1:3001` 启动新二进制，未 kill/restart 3000；`/` 与 `/api/status` 返回 200，`/api/pricing` 按预期返回 401；数据库 85 行误标为 0 | 启动日志无异常；验证后已停止 3001；3000 原 PID 18605 仍在监听 |
 | 提交 | commit `72707ed86`，仅含本次 9 个明确文件 | `git show --stat` 已核对；工作区其他并发改动未纳入 |
