@@ -134,6 +134,10 @@ const AUTH_SECTIONS = [
         defaultValues={{
           AdminAccount: settings.AdminAccount,
           AdminPassword: settings.AdminPassword,
+          bailianAccessKeyId:
+            settings['channel_provider.uterbailian.access_key_id'],
+          bailianAccessKeySecret:
+            settings['channel_provider.uterbailian.access_key_secret'],
         }}
       />
     ),

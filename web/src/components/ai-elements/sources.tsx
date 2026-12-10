@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { BookIcon, ChevronDownIcon } from 'lucide-react'
+import { BookIcon, ChevronDownIcon } from '@/components/ui/hugeicon-adapter'
 import type { ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 

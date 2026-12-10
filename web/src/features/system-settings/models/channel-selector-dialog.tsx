@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { ColumnDef, RowSelectionState } from '@tanstack/react-table'
-import { Search } from 'lucide-react'
+import { Search } from '@/components/ui/hugeicon-adapter'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -332,6 +332,7 @@ export function ChannelSelectorDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      initialFocus={false}
       title={t('Select price sources')}
       contentClassName='flex max-h-[min(90dvh,var(--dialog-available-height))] max-w-[calc(100%-2rem)] flex-col sm:max-w-[90vw] xl:max-w-[1280px]'
       contentHeight='min(72vh, 720px)'

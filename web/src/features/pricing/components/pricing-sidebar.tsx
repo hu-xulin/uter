@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronDown, Combine, Layers, RotateCcw } from 'lucide-react'
+import { ChevronDown, Combine, Layers, RotateCcw } from '@/components/ui/hugeicon-adapter'
 import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -30,11 +30,11 @@ import {
 } from '@/components/ui/collapsible'
 import { useTheme } from '@/context/theme-provider'
 import { Heading } from '@/design-system'
-import { ChannelTypeLogo } from '@/features/channels/components/channel-type-badge'
+import { ChannelTypeLogo } from '@/features/channel-settings/components/channel-type-badge'
 import {
   UTER_FILTER_ICON_SIZE,
   isUterBrandIconType,
-} from '@/features/channels/lib/channel-utils'
+} from '@/features/channel-settings/lib/channel-utils'
 import { comparePinnedChannelOrder } from '@/lib/channel-order'
 import { getLobeIcon, monoIconName } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'

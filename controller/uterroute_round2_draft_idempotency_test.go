@@ -50,7 +50,7 @@ func round2CreateDraftRequest(t *testing.T, key, body string) int {
 // draft instead of leaving a duplicate abandoned channel row.
 func TestRound2CreateDraftReusesIdempotencyKey(t *testing.T) {
 	setupUterRouteFlowTestDB(t)
-	body := `{"type":65,"name":"idempotent draft","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-a","idempotency_key":"wizard-session-42"}`
+	body := `{"type":1002,"name":"idempotent draft","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-a","idempotency_key":"wizard-session-42"}`
 
 	first := round2CreateDraftRequest(t, "first", body)
 	second := round2CreateDraftRequest(t, "second", body)
@@ -65,9 +65,9 @@ func TestRound2CreateDraftReusesIdempotencyKey(t *testing.T) {
 func TestRound2CreateDraftDistinctKeysAreIndependent(t *testing.T) {
 	setupUterRouteFlowTestDB(t)
 	first := round2CreateDraftRequest(t, "first",
-		`{"type":65,"name":"draft one","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-a","idempotency_key":"key-one"}`)
+		`{"type":1002,"name":"draft one","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-a","idempotency_key":"key-one"}`)
 	second := round2CreateDraftRequest(t, "second",
-		`{"type":65,"name":"draft two","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-b","idempotency_key":"key-two"}`)
+		`{"type":1002,"name":"draft two","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-b","idempotency_key":"key-two"}`)
 	require.NotEqual(t, first, second)
 }
 
@@ -76,10 +76,10 @@ func TestRound2CreateDraftDistinctKeysAreIndependent(t *testing.T) {
 func TestRound2CreateDraftDoesNotReusePublishedChannel(t *testing.T) {
 	setupUterRouteFlowTestDB(t)
 	first := round2CreateDraftRequest(t, "first",
-		`{"type":65,"name":"published draft","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-a","idempotency_key":"key-published"}`)
+		`{"type":1002,"name":"published draft","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-a","idempotency_key":"key-published"}`)
 	require.NoError(t, model.DB.Model(&model.Channel{}).Where("id = ?", first).
 		Update("status", 1).Error)
 	second := round2CreateDraftRequest(t, "second",
-		fmt.Sprintf(`{"type":65,"name":"published draft","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-a","idempotency_key":"key-published"}`))
+		fmt.Sprintf(`{"type":1002,"name":"published draft","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-a","idempotency_key":"key-published"}`))
 	require.NotEqual(t, first, second, "a published channel must not be reused as a draft")
 }

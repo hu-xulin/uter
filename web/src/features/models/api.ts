@@ -30,6 +30,7 @@ import type {
   SyncUpstreamResponse,
   PreviewUpstreamDiffResponse,
   MissingModelsResponse,
+  ModelSquareUsageResponse,
   PrefillGroupsResponse,
   SyncLocale,
   SyncSource,
@@ -149,18 +150,8 @@ export async function searchVendors(params: {
   keyword?: string
   p?: number
   page_size?: number
-  includeDefault?: boolean
 }): Promise<GetVendorsResponse> {
-  const query: Record<string, unknown> = {
-    association: params.association,
-    keyword: params.keyword,
-    p: params.p,
-    page_size: params.page_size,
-  }
-  if (params.includeDefault) {
-    query.include_default = 'true'
-  }
-  const res = await api.get('/api/vendors/search', { params: query })
+  const res = await api.get('/api/vendors/search', { params })
   return res.data
 }
 
@@ -189,6 +180,16 @@ export async function updateVendor(
   data: Partial<Vendor> & { id: number }
 ): Promise<{ success: boolean; message?: string; data?: Vendor }> {
   const res = await api.put('/api/vendors/', data)
+  return res.data
+}
+
+/**
+ * Delete vendor
+ */
+export async function deleteVendor(
+  id: number
+): Promise<{ success: boolean; message?: string }> {
+  const res = await api.delete(`/api/vendors/${id}`)
   return res.data
 }
 
@@ -237,6 +238,17 @@ export async function previewUpstreamDiff(params?: {
  */
 export async function getMissingModels(): Promise<MissingModelsResponse> {
   const res = await api.get('/api/models/missing')
+  return res.data
+}
+
+/**
+ * Get every model square model with its usage over the last days, for the
+ * model square order
+ */
+export async function getModelSquareUsage(
+  days: number
+): Promise<ModelSquareUsageResponse> {
+  const res = await api.get('/api/models/square_usage', { params: { days } })
   return res.data
 }
 
@@ -384,27 +396,6 @@ export async function getDeployment(id: string | number): Promise<{
 }
 
 /**
- * 取回某个部署已保存的镜像仓库凭据明文。调用方必须先完成绑定到该部署 ID
- * 的二次验证；GET /api/deployments/:id 只返回掩码串。
- */
-export async function revealDeploymentRegistrySecret(
-  deploymentId: string | number,
-  proofToken: string,
-  signal?: AbortSignal
-): Promise<{
-  success: boolean
-  message?: string
-  data?: { deployment_id?: string; value?: string }
-}> {
-  const res = await api.post(
-    `/api/deployments/${encodeURIComponent(String(deploymentId))}/registry-secret/reveal`,
-    undefined,
-    { headers: { 'X-Security-Proof': proofToken }, signal }
-  )
-  return res.data
-}
-
-/**
  * List deployment containers
  */
 export async function listDeploymentContainers(
@@ -418,6 +409,23 @@ export async function listDeploymentContainers(
   }
 }> {
   const res = await api.get(`/api/deployments/${deploymentId}/containers`)
+  return res.data
+}
+
+/**
+ * Get single container details
+ */
+export async function getDeploymentContainerDetails(
+  deploymentId: string | number,
+  containerId: string
+): Promise<{
+  success: boolean
+  message?: string
+  data?: Record<string, unknown>
+}> {
+  const res = await api.get(
+    `/api/deployments/${deploymentId}/containers/${encodeURIComponent(containerId)}`
+  )
   return res.data
 }
 
@@ -459,6 +467,18 @@ export async function getHardwareTypes(): Promise<{
   data?: { hardware_types?: Array<Record<string, unknown>> }
 }> {
   const res = await api.get('/api/deployments/hardware-types')
+  return res.data
+}
+
+/**
+ * Get locations for deployment
+ */
+export async function getDeploymentLocations(): Promise<{
+  success: boolean
+  message?: string
+  data?: { locations?: Array<Record<string, unknown>>; total?: number }
+}> {
+  const res = await api.get('/api/deployments/locations')
   return res.data
 }
 

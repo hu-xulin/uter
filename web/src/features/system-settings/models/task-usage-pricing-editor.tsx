@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle } from '@/components/ui/hugeicon-adapter'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 

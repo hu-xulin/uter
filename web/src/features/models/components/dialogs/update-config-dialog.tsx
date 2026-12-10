@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { Loader2 } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useMemo } from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -43,12 +43,10 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
-import { isMaskedSecret } from '@/lib/secret'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getDeployment, updateDeployment } from '../../api'
 import { deploymentsQueryKeys } from '../../lib'
-import { VerifiedDeploymentSecretInput } from '../verified-deployment-secret-input'
 
 const schema = z.object({
   image_url: z.string().optional(),
@@ -151,10 +149,7 @@ export function UpdateConfigDialog({
       args: '',
       command: '',
       registry_username: '',
-      registry_secret:
-        typeof details.registry_secret_masked === 'string'
-          ? details.registry_secret_masked
-          : '',
+      registry_secret: '',
       env_json: Object.keys(envVars).length
         ? JSON.stringify(envVars, null, 2)
         : '',
@@ -195,11 +190,7 @@ export function UpdateConfigDialog({
             ? values.traffic_port
             : undefined,
         registry_username: values.registry_username?.trim() || undefined,
-        // 掩码串表示管理员没有修改凭据，后端会保留库中原值。
-        ...(values.registry_secret?.trim() &&
-        !isMaskedSecret(values.registry_secret.trim())
-          ? { registry_secret: values.registry_secret.trim() }
-          : {}),
+        registry_secret: values.registry_secret?.trim() || undefined,
         command: values.command?.trim() || undefined,
         ...(entrypoint?.length ? { entrypoint } : {}),
         ...(args?.length ? { args } : {}),
@@ -212,11 +203,7 @@ export function UpdateConfigDialog({
         queryClient.invalidateQueries({
           queryKey: deploymentsQueryKeys.lists(),
         })
-        // 本弹窗读取的 key 是 deployment-details-for-update；失效不匹配的
-        // deployment-details 不会刷新它，重开仍看到保存前的旧配置。
-        queryClient.invalidateQueries({
-          queryKey: ['deployment-details-for-update', deploymentId],
-        })
+        queryClient.invalidateQueries({ queryKey: ['deployment-details'] })
         onOpenChange(false)
         return
       }
@@ -251,7 +238,7 @@ export function UpdateConfigDialog({
               disabled={form.formState.isSubmitting}
             >
               {form.formState.isSubmitting ? (
-                <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
               ) : null}
               {t('Update')}
             </Button>
@@ -261,7 +248,7 @@ export function UpdateConfigDialog({
     >
       {isLoading ? (
         <div className='flex items-center justify-center py-10'>
-          <Loader2 className='text-muted-foreground size-8 animate-spin' />
+          <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
         </div>
       ) : (
         <div className='max-h-[calc(100dvh-8.5rem)] overflow-y-auto py-2 pr-1 sm:max-h-[72vh]'>
@@ -356,7 +343,7 @@ export function UpdateConfigDialog({
                   <FormItem>
                     <FormLabel>{t('Command')}</FormLabel>
                     <FormControl>
-                      <Input placeholder={t('Optional')} {...field} />
+                      <Input placeholder='Optional' {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -389,9 +376,9 @@ export function UpdateConfigDialog({
                         <FormItem>
                           <FormLabel>{t('Registry secret')}</FormLabel>
                           <FormControl>
-                            <VerifiedDeploymentSecretInput
+                            <Input
+                              type='password'
                               autoComplete='off'
-                              deploymentId={deploymentId}
                               {...field}
                             />
                           </FormControl>

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge, type StatusVariant } from '@/components/status-badge'
@@ -98,10 +98,10 @@ export function ModelSquareStatus(props: { model: Model; detail?: boolean }) {
         render={
           <Button
             variant='ghost'
-            size='inline'
+            size='sm'
             title={description}
             aria-description={description}
-            className='max-w-full min-w-0 cursor-pointer border-0'
+            className='h-auto max-w-full min-w-0 cursor-pointer border-0 p-0'
           />
         }
       >

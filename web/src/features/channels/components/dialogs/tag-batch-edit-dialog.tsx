@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, AlertCircle } from 'lucide-react'
+import { Loader2, AlertCircle } from '@/components/ui/hugeicon-adapter'
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -81,6 +81,13 @@ export function TagBatchEditDialog({
     }))
   }, [groupsData, groups])
 
+  useEffect(() => {
+    if (open && currentTag) {
+      loadTagData()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, currentTag])
+
   const loadTagData = async () => {
     if (!currentTag) return
 
@@ -107,15 +114,6 @@ export function TagBatchEditDialog({
       setIsLoading(false)
     }
   }
-
-  useEffect(() => {
-    if (open && currentTag) {
-      void (async () => {
-        await loadTagData()
-      })()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, currentTag])
 
   const handleSave = async () => {
     if (!currentTag) return
@@ -207,7 +205,7 @@ export function TagBatchEditDialog({
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
               {isSaving ? (
-                <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
               ) : null}
               {isSaving ? t('Saving...') : t('Save Changes')}
             </Button>
@@ -222,7 +220,7 @@ export function TagBatchEditDialog({
       ) : (
         <div className='space-y-4 py-4'>
           <Alert>
-            <AlertCircle className='h-4.5 w-4.5' />
+            <AlertCircle className='h-4 w-4' />
             <AlertDescription>
               {t(
                 'All edits are overwrite operations. Leave fields empty to keep current values unchanged.'

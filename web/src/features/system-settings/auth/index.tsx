@@ -76,6 +76,8 @@ const defaultAuthSettings: AuthSettings = {
   'passkey.attachment_preference': '',
   AdminAccount: '',
   AdminPassword: '',
+  'channel_provider.uterbailian.access_key_id': '',
+  'channel_provider.uterbailian.access_key_secret': '',
 }
 
 export function AuthSettings() {

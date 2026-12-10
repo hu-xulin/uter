@@ -75,6 +75,8 @@ func TestChannelTypeNumbersAreUnique(t *testing.T) {
 		ChannelTypeSGLang,
 		ChannelTypeUterAPI,
 		ChannelTypeUterRoute,
+		ChannelTypeUterClaude,
+		ChannelTypeUterGPT,
 		ChannelTypeUterBailian,
 	}
 
@@ -92,9 +94,16 @@ func TestChannelTypeNumbersAreUnique(t *testing.T) {
 		seen[channelType] = name
 	}
 	assert.Equal(t, 60, ChannelTypeUter)
-	assert.Equal(t, 64, ChannelTypeUterAPI)
+	assert.Equal(t, 1001, ChannelTypeUterAPI)
+	assert.Equal(t, 1002, ChannelTypeUterRoute)
+	assert.Equal(t, 1003, ChannelTypeUterClaude)
+	assert.Equal(t, 1004, ChannelTypeUterGPT)
+	assert.Equal(t, 1005, ChannelTypeUterBailian)
 	assert.Equal(t, maxType, ChannelTypeDummy)
-	require.Greater(t, len(ChannelBaseURLs), maxType)
+	// Branded channels are intentionally outside the built-in base-URL table;
+	// their effective base URL comes from configuration, so only the lookup
+	// helper (not the slice length) must be safe for the high-number block.
+	assert.Empty(t, GetChannelBaseURL(maxType))
 	assert.Equal(t, "Uter", GetChannelTypeName(ChannelTypeUter))
 	assert.Equal(t, "Uter-API", GetChannelTypeName(ChannelTypeUterAPI))
 }
@@ -128,7 +137,7 @@ func TestCustomPricingChannelTypesAreIndependentOfRelayProtocol(t *testing.T) {
 }
 
 func TestBailianFamilyChannelTypes(t *testing.T) {
-	// The independent Uter-Bailian brand (68) shares the Bailian sync/pricing
+	// The independent Uter-Bailian brand (1005) shares the Bailian sync/pricing
 	// kernel with the legacy Ali type (17), but must not be confused with the
 	// Uter relay family or other custom channels.
 	assert.True(t, IsBailianFamilyChannelType(ChannelTypeAli))
@@ -141,7 +150,7 @@ func TestBailianFamilyChannelTypes(t *testing.T) {
 	assert.False(t, IsBailianFamilyChannelType(ChannelTypeOpenAI))
 	assert.False(t, IsUterRelayProtocolChannelType(ChannelTypeUterBailian))
 	assert.False(t, IsUterAPIFamilyChannelType(ChannelTypeUterBailian))
-	assert.Equal(t, 68, ChannelTypeUterBailian)
+	assert.Equal(t, 1005, ChannelTypeUterBailian)
 	assert.Equal(t, "Uter-Bailian", GetChannelTypeName(ChannelTypeUterBailian))
 }
 

@@ -152,6 +152,16 @@ describe('分组容器', () => {
     expect(classes(label)).not.toContain('text-lg')
     expect(label.getAttribute('data-tier')).toBe('field')
   })
+
+  it('SettingsControlGroup 使用 UDS8 Card 圆角 xl（10px），不是 lg（8px）', async () => {
+    const { SettingsControlGroup } =
+      await import('@/features/system-settings/components/settings-form-layout')
+    render(<SettingsControlGroup data-testid='settings-group' />)
+    const group = screen.getByTestId('settings-group')
+    // UDS8-S07 §2 规则 3：Card / Table / Code Block = xl 10px。
+    expect(classes(group)).toContain('rounded-xl')
+    expect(classes(group)).not.toContain('rounded-lg')
+  })
 })
 
 describe('mono values', () => {

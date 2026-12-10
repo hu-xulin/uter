@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Code2, Copy, Eye, Plus, Trash2 } from 'lucide-react'
+import { Code2, Copy, Eye, Plus, Trash2 } from '@/components/ui/hugeicon-adapter'
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'

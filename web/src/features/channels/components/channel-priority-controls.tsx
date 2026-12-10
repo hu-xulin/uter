@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ArrowDown, ArrowUp, GripVertical, Undo2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, GripVertical, Undo2 } from '@/components/ui/hugeicon-adapter'
 import { useContext, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -76,7 +76,7 @@ export function ChannelPriorityHandle(props: { id: number }) {
           onPointerDown={(event) => controls.start(event, props.id)}
           onKeyDown={(event) => controls.keyDown(event, props.id)}
         >
-          <GripVertical className='size-4.5' aria-hidden />
+          <GripVertical className='size-4' aria-hidden />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{hint}</TooltipContent>
@@ -111,11 +111,7 @@ export function ChannelSortControl(props: {
       >
         <SelectTrigger
           aria-label={t('Sort channels by')}
-          // 与同一行的创建按钮、方向按钮、批量/标签开关组同高：
-          // 右侧操作区统一走紧凑档 --ds-button-height-sm（32px），下拉若吃
-          // default 档的 --ds-control-height-md（40px），整条工具栏就会参差 8px。
-          size='sm'
-          className='bg-background h-(--ds-button-height-sm)! min-w-24'
+          className='bg-background min-w-24'
         >
           <SelectValue />
         </SelectTrigger>
@@ -129,7 +125,7 @@ export function ChannelSortControl(props: {
       </Select>
       <Button
         type='button'
-        size='icon-sm'
+        size='icon'
         variant='outline'
         disabled={props.disabled}
         aria-label={props.desc ? t('Descending') : t('Ascending')}
@@ -137,9 +133,9 @@ export function ChannelSortControl(props: {
         onClick={() => props.onChange(props.field, !props.desc)}
       >
         {props.desc ? (
-          <ArrowDown aria-hidden className='size-4.5' />
+          <ArrowDown aria-hidden className='size-4' />
         ) : (
-          <ArrowUp aria-hidden className='size-4.5' />
+          <ArrowUp aria-hidden className='size-4' />
         )}
       </Button>
     </ButtonGroup>
@@ -192,9 +188,8 @@ export function ChannelPriorityModeToggle(props: {
         >
           <Button
             type='button'
-            size='sm'
             variant='outline'
-            className='text-muted-foreground aria-pressed:border-primary/30 aria-pressed:bg-primary-subtle aria-pressed:text-sidebar-active-foreground aria-pressed:hover:bg-primary-subtle-hover'
+            className='text-muted-foreground aria-pressed:border-primary aria-pressed:bg-primary-subtle aria-pressed:text-primary aria-pressed:hover:bg-primary-hover'
             aria-pressed={props.active}
             disabled={!!props.reason}
             onClick={() => {
@@ -204,7 +199,7 @@ export function ChannelPriorityModeToggle(props: {
               }
             }}
           >
-            <GripVertical className='size-4.5' aria-hidden />
+            <GripVertical className='size-4' aria-hidden />
             {props.active ? t('Finish reordering') : t('Drag mode')}
           </Button>
         </TooltipTrigger>
@@ -271,7 +266,7 @@ export function ChannelPriorityStatus(props: {
           disabled={order.active || order.saving}
           onClick={() => void order.restore()}
         >
-          <Undo2 className='size-4.5' aria-hidden />
+          <Undo2 className='size-4' aria-hidden />
           {t('Undo')}
         </Button>
       )}

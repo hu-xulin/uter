@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { OTPInput, OTPInputContext } from 'input-otp'
-import { Minus } from 'lucide-react'
+import { Minus } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 
 import { cn } from '@/lib/utils'

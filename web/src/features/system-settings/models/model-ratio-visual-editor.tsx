@@ -24,7 +24,7 @@ import type {
   VisibilityState,
   SortingState,
 } from '@tanstack/react-table'
-import { Copy, Plus } from 'lucide-react'
+import { Copy, Plus } from '@/components/ui/hugeicon-adapter'
 import {
   useState,
   useMemo,

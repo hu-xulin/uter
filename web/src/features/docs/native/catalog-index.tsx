@@ -35,6 +35,7 @@ import {
   MessageSquare,
   Puzzle,
   Radio,
+  ScrollText,
   Server,
   Settings2,
   ShieldCheck,
@@ -48,7 +49,7 @@ import {
   Webhook,
   ArrowDownUp,
   type LucideIcon,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { createElement } from 'react'
 
 import { IconBadge } from '@/components/ui/icon-badge'
@@ -136,7 +137,7 @@ const API_ICONS: Record<string, LucideIcon> = {
   pricing: Tags,
   ranking: Trophy,
   'usage-logs': ListChecks,
-  'audit-logs': ClipboardList,
+  'audit-logs': ScrollText,
 }
 
 /** AI-app icons, keyed by the integration slug. */

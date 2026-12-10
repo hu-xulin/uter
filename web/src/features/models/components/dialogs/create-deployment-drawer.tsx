@@ -19,7 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -33,7 +33,6 @@ import {
 } from '@/components/drawer-layout'
 import { JsonCodeEditor } from '@/components/json-code-editor'
 import { MultiSelect } from '@/components/multi-select'
-import { PasswordInput } from '@/components/password-input'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import {
@@ -135,27 +134,14 @@ export function CreateDeploymentDrawer({
     },
   })
 
-  const hardwareId = useWatch({ control: form.control, name: 'hardware_id' })
-  const gpusPerContainer = useWatch({
-    control: form.control,
-    name: 'gpus_per_container',
-  })
-  const gpuCount = toNumber(gpusPerContainer, 1)
-  const locationIds = useWatch({ control: form.control, name: 'location_ids' })
-  const durationRaw = useWatch({
-    control: form.control,
-    name: 'duration_hours',
-  })
-  const durationHours = toNumber(durationRaw, 1)
-  const replicaRaw = useWatch({ control: form.control, name: 'replica_count' })
-  const replicaCount = toNumber(replicaRaw, 1)
-  const trafficRaw = useWatch({ control: form.control, name: 'traffic_port' })
-  const trafficPort = toNumber(trafficRaw, DEFAULT_TRAFFIC_PORT)
-  const currency = useWatch({ control: form.control, name: 'currency' })
-  const resourceName = useWatch({
-    control: form.control,
-    name: 'resource_private_name',
-  })
+  const hardwareId = form.watch('hardware_id')
+  const gpuCount = toNumber(form.watch('gpus_per_container'), 1)
+  const locationIds = form.watch('location_ids')
+  const durationHours = toNumber(form.watch('duration_hours'), 1)
+  const replicaCount = toNumber(form.watch('replica_count'), 1)
+  const trafficPort = toNumber(form.watch('traffic_port'), DEFAULT_TRAFFIC_PORT)
+  const currency = form.watch('currency')
+  const resourceName = form.watch('resource_private_name')
 
   const { data: hardwareTypesData, isLoading: isLoadingHardware } = useQuery({
     queryKey: ['deployment-hardware-types'],
@@ -337,7 +323,7 @@ export function CreateDeploymentDrawer({
             ? { registry_username: values.registry_username.trim() }
             : {}),
           ...(values.registry_secret?.trim()
-            ? { registry_secret: values.registry_secret.trim() } // git-sec-allow: typed_form_field_no_secret,owner=lincolnhu,expires=2026-12-31
+            ? { registry_secret: values.registry_secret.trim() }
             : {}),
         },
       }
@@ -423,7 +409,7 @@ export function CreateDeploymentDrawer({
           >
             {/* Basic Configuration */}
             <SideDrawerSection>
-              <h3 className='text-lg font-semibold'>
+              <h3 className='text-base font-semibold font-medium'>
                 {t('Basic Configuration')}
               </h3>
 
@@ -431,7 +417,7 @@ export function CreateDeploymentDrawer({
                 control={form.control}
                 name='resource_private_name'
                 render={({ field }) => (
-                  <FormItem required>
+                  <FormItem>
                     <FormLabel>{t('Container name')}</FormLabel>
                     <FormControl>
                       <Input placeholder={t('Enter a name')} {...field} />
@@ -461,7 +447,7 @@ export function CreateDeploymentDrawer({
                 control={form.control}
                 name='image_url'
                 render={({ field }) => (
-                  <FormItem required>
+                  <FormItem>
                     <FormLabel>{t('Image')}</FormLabel>
                     <FormControl>
                       <Input {...field} />
@@ -474,7 +460,7 @@ export function CreateDeploymentDrawer({
 
             {/* Resource Configuration */}
             <SideDrawerSection>
-              <h3 className='text-lg font-semibold'>
+              <h3 className='text-base font-semibold font-medium'>
                 {t('Resource Configuration')}
               </h3>
 
@@ -483,7 +469,7 @@ export function CreateDeploymentDrawer({
                   control={form.control}
                   name='hardware_id'
                   render={({ field }) => (
-                    <FormItem required>
+                    <FormItem>
                       <FormLabel>{t('Hardware type')}</FormLabel>
                       <FormControl>
                         <Combobox
@@ -508,7 +494,7 @@ export function CreateDeploymentDrawer({
                 control={form.control}
                 name='location_ids'
                 render={({ field }) => (
-                  <FormItem required>
+                  <FormItem>
                     <FormLabel>{t('Deployment location')}</FormLabel>
                     <FormControl>
                       <MultiSelect
@@ -540,7 +526,7 @@ export function CreateDeploymentDrawer({
                   control={form.control}
                   name='gpus_per_container'
                   render={({ field }) => (
-                    <FormItem required>
+                    <FormItem>
                       <FormLabel>{t('GPU count')}</FormLabel>
                       <FormControl>
                         <Input
@@ -562,7 +548,7 @@ export function CreateDeploymentDrawer({
                   control={form.control}
                   name='replica_count'
                   render={({ field }) => (
-                    <FormItem required>
+                    <FormItem>
                       <FormLabel>{t('Replica count')}</FormLabel>
                       <FormControl>
                         <Input
@@ -586,7 +572,7 @@ export function CreateDeploymentDrawer({
                   control={form.control}
                   name='duration_hours'
                   render={({ field }) => (
-                    <FormItem required>
+                    <FormItem>
                       <FormLabel>{t('Duration (hours)')}</FormLabel>
                       <FormControl>
                         <Input
@@ -608,7 +594,7 @@ export function CreateDeploymentDrawer({
                   control={form.control}
                   name='traffic_port'
                   render={({ field }) => (
-                    <FormItem required>
+                    <FormItem>
                       <FormLabel>{t('Port')}</FormLabel>
                       <FormControl>
                         <Input
@@ -630,7 +616,7 @@ export function CreateDeploymentDrawer({
 
             {/* Price Estimation */}
             <SideDrawerSection>
-              <h3 className='text-lg font-semibold'>{t('Price estimation')}</h3>
+              <h3 className='text-base font-semibold font-medium'>{t('Price estimation')}</h3>
               <p className='text-muted-foreground text-sm'>
                 {t('Price estimation description')}
               </p>
@@ -668,7 +654,7 @@ export function CreateDeploymentDrawer({
 
             {/* Advanced Configuration */}
             <SideDrawerSection>
-              <h3 className='text-lg font-semibold'>
+              <h3 className='text-base font-semibold font-medium'>
                 {t('Advanced Configuration')}
               </h3>
               <p className='text-muted-foreground text-sm'>
@@ -776,7 +762,11 @@ export function CreateDeploymentDrawer({
                       <FormItem>
                         <FormLabel>{t('Registry secret')}</FormLabel>
                         <FormControl>
-                          <PasswordInput autoComplete='off' {...field} />
+                          <Input
+                            type='password'
+                            autoComplete='off'
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

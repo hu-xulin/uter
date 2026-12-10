@@ -18,11 +18,9 @@ For commercial licensing, please contact support@uter.ai
 */
 import type { TaskPluginOption } from '../api'
 import {
-  CHANNEL_TYPE_UTER,
-  CHANNEL_TYPE_UTER_API,
+  CHANNEL_TYPE_NEW_API,
   CHANNEL_TYPE_OPTIONS,
   CHANNEL_TYPE_TASK_PLUGIN,
-  UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES,
 } from '../constants'
 import type { ChannelSettings } from '../types'
 
@@ -46,10 +44,9 @@ export function supportsChannelPluginExtensions(channelType: number): boolean {
   )
 }
 
-// An Uter relay channel (60/64/65) proxies an upstream gateway that may host
-// many task plugins, so the administrator lists the plugins the channel is
-// extended with. These are Uter-owned custom channels, NOT New API catalogue
-// channels. The single task_plugin_key stays valid and is shown with the list.
+// A New API channel proxies an upstream gateway that may host many plugins,
+// so the administrator lists the plugins the channel is extended with. The
+// single task_plugin_key stays valid there and is shown together with the list.
 export function readTaskExtendPluginKeys(
   channelType: number,
   setting:
@@ -57,9 +54,7 @@ export function readTaskExtendPluginKeys(
     | null
     | undefined
 ): string[] {
-  if (!UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES.has(channelType) || !setting) {
-    return []
-  }
+  if (channelType !== CHANNEL_TYPE_NEW_API || !setting) return []
   const keys = Array.isArray(setting.task_extend_plugin_keys)
     ? setting.task_extend_plugin_keys.filter(
         (key): key is string => typeof key === 'string' && key.trim() !== ''
@@ -87,10 +82,7 @@ export function getChannelPluginExtensions(
   extendPluginKeys: readonly string[] = []
 ): TaskPluginOption[] {
   if (!supportsChannelPluginExtensions(channelType)) return []
-  if (
-    channelType === CHANNEL_TYPE_UTER ||
-    channelType === CHANNEL_TYPE_UTER_API
-  ) {
+  if (channelType === CHANNEL_TYPE_NEW_API) {
     return plugins.filter((plugin) => extendPluginKeys.includes(plugin.key))
   }
   return plugins.filter((plugin) => plugin.channelTypes?.includes(channelType))

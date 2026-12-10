@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { CircleAlert, CircleCheck } from 'lucide-react'
+import { CircleAlert, CircleCheck } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'

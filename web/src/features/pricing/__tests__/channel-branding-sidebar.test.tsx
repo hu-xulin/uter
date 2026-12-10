@@ -47,7 +47,7 @@ function renderSidebar(
 ) {
   mockUseTheme.mockReturnValue({ resolvedTheme: theme })
   const channelName = options.channelName ?? 'Claude-Basic'
-  const channelType = options.channelType ?? 64
+  const channelType = options.channelType ?? 1001
   const models = [model('claude-3', [channelName])]
   const facetModels: PricingFacetModels = {
     channel: models,
@@ -95,7 +95,7 @@ describe('PricingSidebar channel branding', () => {
     renderSidebar({
       'Claude-Basic': {
         name: 'Claude-Basic',
-        type: 64,
+        type: 1001,
         display_name: 'Claude 基础版',
         logo: 'data:image/png;base64,LIGHT',
         logo_dark: 'data:image/png;base64,DARK',
@@ -111,7 +111,7 @@ describe('PricingSidebar channel branding', () => {
       {
         'Claude-Basic': {
           name: 'Claude-Basic',
-          type: 64,
+          type: 1001,
           logo: 'data:image/png;base64,LIGHT',
           logo_dark: 'https://cdn.example.com/dark.svg',
         },
@@ -127,7 +127,7 @@ describe('PricingSidebar channel branding', () => {
       {
         'Claude-Basic': {
           name: 'Claude-Basic',
-          type: 64,
+          type: 1001,
           logo: 'data:image/png;base64,LIGHT',
         },
       },
@@ -140,7 +140,7 @@ describe('PricingSidebar channel branding', () => {
 
   it('falls back to the type icon when no branding logo is configured', () => {
     renderSidebar(
-      { 'Claude-Basic': { name: 'Claude-Basic', type: 64 } },
+      { 'Claude-Basic': { name: 'Claude-Basic', type: 1001 } },
       'light'
     )
     expect(chipImage('Claude-Basic')).toBeNull()
@@ -153,8 +153,8 @@ describe('PricingSidebar channel logo size', () => {
   // 渠道筛选栏的 Uter 品牌 logo 用 23px 盒子（23 × 0.707 ≈ 16.3px）与
   // Google 图标视觉等高；尺寸走 inline style 以免被按钮兜底吞掉，母版不变形。
   it.each([
-    { type: 65, name: '优特-Router' },
-    { type: 64, name: 'Uter-API' },
+    { type: 1002, name: '优特-Router' },
+    { type: 1001, name: 'Uter-API' },
     { type: 60, name: 'Uter.ai relay' },
     { type: 58, name: 'Advanced Custom' },
   ])('type=$type ($name) renders Uter logo at the visual-height-matched 23px size', ({

@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQueryClient } from '@tanstack/react-query'
 import type { Row } from '@tanstack/react-table'
-import { Eye, EyeOff, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Trash2 } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -93,11 +93,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           <DropdownMenuItem onClick={handleToggleStatus}>
             {toggleLabel}
             <DropdownMenuShortcut>
-              {isEnabled ? (
-                <EyeOff className='size-4' />
-              ) : (
-                <Eye className='size-4' />
-              )}
+              {isEnabled ? <EyeOff className='size-4' /> : <Eye className='size-4' />}
             </DropdownMenuShortcut>
           </DropdownMenuItem>
           <DropdownMenuItem

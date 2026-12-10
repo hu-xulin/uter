@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle, CheckCircle2, ChevronDown, Info } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, Info } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'

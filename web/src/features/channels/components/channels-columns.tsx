@@ -26,7 +26,7 @@ import {
   ListOrdered,
   Shuffle,
   SlidersHorizontal,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useState, useMemo, useContext, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -46,7 +46,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { useTheme } from '@/context/theme-provider'
 import { toIntlLocale } from '@/i18n/languages'
 import {
   formatCurrencyFromUSD,
@@ -67,13 +66,16 @@ import {
   CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
-  MODEL_FETCHABLE_TYPES,
 } from '../constants'
+import {
+  useChannelBalanceQueryable,
+  useChannelModelFetchable,
+} from '../hooks/use-task-plugin-option'
 import {
   formatRelativeTime,
   formatResponseTime,
   getBalanceVariant,
-  getChannelDisplayBranding,
+  getChannelTypeIcon,
   getChannelTypeLabel,
   getResponseTimeConfig,
   isMultiKeyChannel,
@@ -87,10 +89,15 @@ import {
   isTagAggregateRow,
   type TagRow,
 } from '../lib'
+import {
+  formatChannelBalanceSummary,
+  getChannelBalanceUsedPercent,
+} from '../lib/channel-balance'
 import { parseUpstreamUpdateMeta } from '../lib/upstream-update-utils'
 import type { Channel } from '../types'
+import { ChannelBalanceDetails } from './channel-balance-details'
 import { ChannelRowActionsLayoutContext } from './channel-row-actions-context'
-import { ChannelTypeLogo, TaskPluginChannelBadge } from './channel-type-badge'
+import { TaskPluginChannelBadge } from './channel-type-badge'
 import { useChannels } from './channels-provider'
 import { DataTableRowActions } from './data-table-row-actions'
 import { DataTableTagRowActions } from './data-table-tag-row-actions'
@@ -124,7 +131,8 @@ function parseIonetMeta(otherInfo: string | null | undefined): null | {
  */
 function UpstreamUpdateTags({ channel }: { channel: Channel }) {
   const { upstream, setCurrentRow } = useChannels()
-  if (!MODEL_FETCHABLE_TYPES.has(channel.type)) {
+  const modelFetchable = useChannelModelFetchable(channel)
+  if (!modelFetchable) {
     return null
   }
 
@@ -347,6 +355,13 @@ export function BalanceCell({ channel }: { channel: Channel }) {
   const isTagRow = isTagAggregateRow(channel)
   const balance = channel.balance || 0
   const usedQuota = channel.used_quota || 0
+  const balanceQueryable = useChannelBalanceQueryable(channel)
+  const detail = channel.balance_detail
+  const usedPercent = getChannelBalanceUsedPercent(detail?.windows)
+  const ownCurrency =
+    detail?.amount != null &&
+    Boolean(detail.currency?.trim()) &&
+    detail.currency?.trim().toUpperCase() !== 'USD'
   const [isUpdating, setIsUpdating] = useState(false)
   const [rawBalanceResponse, setRawBalanceResponse] = useState<string | null>(
     null
@@ -375,9 +390,6 @@ export function BalanceCell({ channel }: { channel: Channel }) {
       showSymbol: layout !== 'card',
     })
   )
-  const remainingFull = withSuffix(
-    formatCurrencyFromUSD(balance, balanceFormatOptions)
-  )
   const usedDisplay =
     usedFull.length > MAX_INLINE_BALANCE_CHARS
       ? withSuffix(
@@ -388,7 +400,10 @@ export function BalanceCell({ channel }: { channel: Channel }) {
           })
         )
       : usedFull
-  const remainingDisplay =
+  let remainingFull = withSuffix(
+    formatCurrencyFromUSD(balance, balanceFormatOptions)
+  )
+  let remainingDisplay =
     remainingFull.length > MAX_INLINE_BALANCE_CHARS
       ? withSuffix(
           formatCurrencyFromUSD(balance, {
@@ -398,6 +413,28 @@ export function BalanceCell({ channel }: { channel: Channel }) {
           })
         )
       : remainingFull
+  if (!balanceQueryable) {
+    remainingFull = '-'
+    remainingDisplay = '-'
+  } else if (
+    detail?.unlimited ||
+    ownCurrency ||
+    (detail?.amount == null && usedPercent !== null)
+  ) {
+    // The upstream's own currency, an unlimited balance or its limits
+    // replace the USD amount when the upstream reports them.
+    remainingFull = formatChannelBalanceSummary(detail, balance, {
+      ...balanceFormatOptions,
+      locale,
+    })
+    remainingDisplay =
+      remainingFull.length > MAX_INLINE_BALANCE_CHARS
+        ? formatChannelBalanceSummary(detail, balance, {
+            compact: true,
+            locale,
+          })
+        : remainingFull
+  }
   const usedLabel = `${t('Used:')} ${usedFull}`
   const remainingLabel = `${t('Remaining:')} ${remainingFull}`
   const maskedUsedLabel = `${t('Used:')} ${SENSITIVE_MASK}`
@@ -471,11 +508,11 @@ export function BalanceCell({ channel }: { channel: Channel }) {
       if (response.success && response.balance !== undefined) {
         toast.success(
           t('Balance updated: {{balance}}', {
-            balance: formatCurrencyFromUSD(response.balance, {
-              digitsLarge: 2,
-              digitsSmall: 4,
-              abbreviate: false,
-            }),
+            balance: formatChannelBalanceSummary(
+              response.balance_detail,
+              response.balance,
+              { digitsLarge: 2, digitsSmall: 4, abbreviate: false, locale }
+            ),
           })
         )
         void queryClient.invalidateQueries({
@@ -512,20 +549,29 @@ export function BalanceCell({ channel }: { channel: Channel }) {
   let remainingBadgeVariant: StatusBadgeProps['variant'] = variant
   if (channel.type === 57 || isInferenceChannel) {
     remainingBadgeVariant = 'info'
-  } else if (isUpdating) {
+  } else if (isUpdating || !balanceQueryable) {
     remainingBadgeVariant = 'neutral'
+  } else if (detail?.unlimited) {
+    remainingBadgeVariant = 'success'
+  } else if (detail?.amount == null && usedPercent !== null) {
+    remainingBadgeVariant = 'success'
+    if (usedPercent >= 70) remainingBadgeVariant = 'warning'
+    if (usedPercent >= 90) remainingBadgeVariant = 'danger'
   }
+  const balanceClickable = !isInferenceChannel && balanceQueryable
   const remainingBadge = (
     <StatusBadge
       label={remainingBadgeLabel}
       variant={remainingBadgeVariant}
+      icon={sensitiveVisible && detail?.error ? AlertTriangle : undefined}
       size='sm'
       copyable={false}
       showDot={false}
-      className='cursor-pointer'
-      onClick={isInferenceChannel ? undefined : handleClickUpdate}
+      className={balanceClickable ? 'cursor-pointer' : 'cursor-help'}
+      onClick={balanceClickable ? handleClickUpdate : undefined}
     />
   )
+  const balanceQueryHint = balanceClickable && channel.type !== 57
 
   return (
     <TooltipProvider>
@@ -565,11 +611,15 @@ export function BalanceCell({ channel }: { channel: Channel }) {
               )
             }
           />
-          <TooltipContent>
+          <TooltipContent className='flex-col items-start'>
             <p>{remainingTooltipLabel}</p>
-            {channel.type !== 57 && !isInferenceChannel && (
-              <p>{t('Click to update balance')}</p>
+            {sensitiveVisible && balanceQueryHint && (
+              <ChannelBalanceDetails
+                result={detail}
+                updatedTime={channel.balance_updated_time}
+              />
             )}
+            {balanceQueryHint && <p>{t('Click to update balance')}</p>}
           </TooltipContent>
         </Tooltip>
       </div>
@@ -626,10 +676,6 @@ export function useChannelsColumns(
 ): ColumnDef<Channel>[] {
   const { t, i18n } = useTranslation()
   const { sensitiveVisible } = useChannels()
-  // 主题必须在组件/Hook 顶层读取：Type 列的 cell 渲染回调里按 tag 行提前 return，
-  // 若在回调内调用 useTheme 会构成条件 Hook 调用（rules-of-hooks 违规），
-  // 不同行会打乱 Hook 顺序。resolvedTheme 只影响 logo 选型，放到依赖里即可。
-  const { resolvedTheme } = useTheme()
   const enableSelection = options.enableSelection ?? true
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   // The column definitions only depend on the translation function, the active
@@ -707,8 +753,8 @@ export function useChannelsColumns(
               <div className='flex items-center gap-2'>
                 <Button
                   variant='ghost'
-                  size='icon-xs'
-                  className='p-0'
+                  size='sm'
+                  className='h-(--ds-icon-md) w-(--ds-icon-md) p-0'
                   onClick={row.getToggleExpandedHandler()}
                 >
                   {row.getIsExpanded() ? (
@@ -749,7 +795,7 @@ export function useChannelsColumns(
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <AlertTriangle className='text-warning h-4 w-4 flex-shrink-0' />
+                            <AlertTriangle className='size-4 flex-shrink-0 text-warning' />
                           }
                         />
                         <TooltipContent side='top'>
@@ -765,7 +811,7 @@ export function useChannelsColumns(
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <SlidersHorizontal className='text-info h-4 w-4 flex-shrink-0' />
+                            <SlidersHorizontal className='text-info size-4 flex-shrink-0' />
                           }
                         />
                         <TooltipContent side='top'>
@@ -781,7 +827,7 @@ export function useChannelsColumns(
                     <Tooltip>
                       <TooltipTrigger
                         render={
-                          <span className='text-muted-foreground text-sm' />
+                          <span className='text-muted-foreground text-xs' />
                         }
                       >
                         {truncateText(channel.remark, 40)}
@@ -821,14 +867,9 @@ export function useChannelsColumns(
 
           const type = row.getValue('type') as number
           const typeNameKey = getChannelTypeLabel(type)
+          const typeName = t(typeNameKey)
+          const iconName = getChannelTypeIcon(type)
           const channel = row.original as Channel
-          // A per-channel display name / logo may override the built-in type
-          // label/icon. Both the generic branding editor (all types) and the
-          // Advanced Custom editor (type 58) are consumed by this helper.
-          const isDark = resolvedTheme === 'dark'
-          const { displayName: customDisplayName, logo: customLogo } =
-            getChannelDisplayBranding(channel.settings, isDark)
-          const typeName = customDisplayName || t(typeNameKey)
           const isMultiKey = isMultiKeyChannel(channel)
           const multiKeyMode = channel.channel_info?.multi_key_mode ?? 'random'
           const MultiKeyModeIcon =
@@ -852,10 +893,10 @@ export function useChannelsColumns(
                   <Tooltip>
                     <TooltipTrigger
                       render={
-                        <span className='border-border bg-muted text-fg-link inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border' />
+                        <span className='border-border bg-muted text-primary inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border' />
                       }
                     >
-                      <MultiKeyModeIcon className='size-4' />
+                      <MultiKeyModeIcon className='h-3 w-3' />
                     </TooltipTrigger>
                     <TooltipContent side='top'>
                       {multiKeyTooltip}
@@ -868,8 +909,6 @@ export function useChannelsColumns(
                   pluginKey={
                     parseChannelSettings(channel.setting)?.task_plugin_key
                   }
-                  customLogo={customLogo}
-                  customDisplayName={customDisplayName}
                 />
               ) : (
                 <TooltipProvider delay={300}>
@@ -880,19 +919,7 @@ export function useChannelsColumns(
                       }
                     >
                       <ProviderBadge
-                        iconNode={
-                          customLogo ? (
-                            <img
-                              src={customLogo}
-                              alt=''
-                              aria-hidden='true'
-                              className='size-4 rounded-full object-cover'
-                            />
-                          ) : (
-                            <ChannelTypeLogo type={type} size={18} />
-                          )
-                        }
-                        iconKey={null}
+                        iconKey={`${iconName}.Color`}
                         iconSize={18}
                         label={typeName}
                         colorText={false}
@@ -937,7 +964,7 @@ export function useChannelsColumns(
                           {t('From IO.NET deployment')}
                         </div>
                         {deploymentId && (
-                          <div className='text-muted-foreground text-mono font-mono'>
+                          <div className='text-muted-foreground font-mono text-xs'>
                             {t('Deployment ID')}: {deploymentId}
                           </div>
                         )}
@@ -1110,7 +1137,7 @@ export function useChannelsColumns(
                   label={model}
                   autoColor={model}
                   size='sm'
-                  className='text-mono font-mono'
+                  className='font-mono'
                 />
               ))}
             />
@@ -1258,7 +1285,7 @@ export function useChannelsColumns(
                   }
                 />
                 <TooltipContent side='top'>
-                  <p className='text-mono font-mono'>{fullDate}</p>
+                  <p className='font-mono text-sm'>{fullDate}</p>
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -1292,6 +1319,6 @@ export function useChannelsColumns(
         meta: { pinned: 'right' as const },
       },
     ],
-    [enableSelection, t, locale, sensitiveVisible, resolvedTheme]
+    [enableSelection, t, locale, sensitiveVisible]
   )
 }

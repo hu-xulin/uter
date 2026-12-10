@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Puzzle } from 'lucide-react'
+import { Puzzle } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -34,7 +34,6 @@ import {
   CommandList,
 } from '@/components/ui/command'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useTheme } from '@/context/theme-provider'
 import { AutoGroupFlowBorder } from '@/features/keys/components/auto-group-visuals'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
 import { useMediaQuery } from '@/hooks/use-media-query'
@@ -43,24 +42,14 @@ import { resolveLocalizedText } from '@/lib/localized-text'
 import type { TaskPluginOption } from '../../api'
 import {
   CHANNEL_PROVIDER_PRESENTATION,
-  CHANNEL_TYPE_UTER,
-  CHANNEL_TYPE_OPTIONS,
-  CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_NEW_API,
-  CHANNEL_TYPE_UTER_ROUTE,
-  CHANNEL_TYPE_UTER_CLAUDE,
-  CHANNEL_TYPE_UTER_GPT,
-  CHANNEL_TYPE_UTER_BAILIAN,
+  CHANNEL_TYPE_OPTIONS,
+  CHANNEL_TYPE_SUB2API,
+  CHANNEL_TYPE_TASK_PLUGIN,
   type ChannelProviderPresentation,
 } from '../../constants'
-import {
-  CHANNEL_TYPE_ADVANCED_CUSTOM,
-  isAdvancedCustomLikeChannelType,
-} from '../../lib/advanced-custom'
-import {
-  channelTypeForProviderTarget,
-  type ChannelProviderTarget,
-} from '../../lib/channel-configuration'
+import { CHANNEL_TYPE_ADVANCED_CUSTOM } from '../../lib/advanced-custom'
+import type { ChannelProviderTarget } from '../../lib/channel-configuration'
 import {
   getChannelPluginExtensions,
   LEGACY_TASK_PLUGIN_KEYS,
@@ -79,72 +68,8 @@ type ChannelProviderPickerProps = {
   onSelect: (target: ChannelProviderTarget) => void
 }
 
-function providerLogoChannelType(target: ChannelProviderTarget): number {
-  if (target.kind === 'builtin') return target.type
-  // Uter-Claude (66) / Uter-GPT (67) are branded siblings of the Uter-API
-  // family. They share the `uterapi` target kind but must show their own
-  // default logo; only the plain Uter-API card (no explicit type) falls back
-  // to the Advanced Custom Uter mark.
-  if (target.kind === 'uterapi') {
-    return target.type ?? CHANNEL_TYPE_ADVANCED_CUSTOM
-  }
-  if (target.kind === 'uterroute') return CHANNEL_TYPE_UTER_ROUTE
-  return CHANNEL_TYPE_TASK_PLUGIN
-}
-
-function providerChannelType(target: ChannelProviderTarget): number | null {
-  return channelTypeForProviderTarget(target)
-}
-
-// Types shown under the Custom tab. Only Uter-Bailian (68) is a Uter-owned
-// independent channel that belongs here. Alibaba Bailian (17) and Advanced
-// Custom (58) are ordinary built-in channel types: the picker lists them under
-// Built-in and badges them "Built-in". Their dedicated configuration panel and
-// protocol-conversion behaviour are unchanged — only the picker category and
-// badge classification follow the built-in/custom split.
-const CUSTOM_BUILTIN_TYPES: ReadonlySet<number> = new Set([
-  CHANNEL_TYPE_UTER_BAILIAN,
-])
-
-function isCustomProviderTarget(target: ChannelProviderTarget): boolean {
-  return (
-    target.kind === 'uterapi' ||
-    target.kind === 'uterroute' ||
-    (target.kind === 'builtin' && CUSTOM_BUILTIN_TYPES.has(target.type))
-  )
-}
-
-function providerBadgeLabel(
-  isCurrent: boolean,
-  hasPlugin: boolean,
-  target: ChannelProviderTarget,
-  translate: (key: string) => string
-): string {
-  if (isCurrent) return translate('Current')
-  if (hasPlugin) return translate('Plugin')
-  if (isCustomProviderTarget(target)) return translate('Custom')
-  return translate('Built-in')
-}
-
-function providerOptionAriaLabel(
-  option: { label: string; target: ChannelProviderTarget },
-  translate: (key: string) => string
-): string {
-  const target = option.target
-  const channelType = providerChannelType(target)
-  if (channelType !== null) {
-    return `${option.label} ${translate('Type')} #${channelType}`
-  }
-  if (target.kind === 'plugin') {
-    return `${option.label} ${translate('Plugin')} ${target.key}`
-  }
-  return option.label
-}
-
 export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
   const { t, i18n } = useTranslation()
-  const language = i18n.language
-  const { resolvedTheme } = useTheme()
   const shouldReduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [search, setSearch] = useState('')
   const [selectedFilter, setSelectedFilter] = useState('all')
@@ -187,8 +112,6 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
       extensionNames?: string
       extensionSummary?: string
       badge?: ChannelProviderPresentation['badge']
-      logo?: string
-      logoDark?: string
       searchText: string
     }> = []
     for (const option of CHANNEL_TYPE_OPTIONS) {
@@ -202,7 +125,10 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
             label: plugin.name,
             target: { kind: 'plugin', key: plugin.key },
             plugin,
-            description: resolveLocalizedText(plugin.description, language),
+            description: resolveLocalizedText(
+              plugin.description,
+              i18n.language
+            ),
             searchText: `${plugin.name} ${plugin.key} ${pluginAliases.get(plugin.key) ?? ''}`,
           })
         }
@@ -210,19 +136,12 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         // Keep legacy Zhipu available when editing existing channels.
         if (props.isCreating && option.value === 16) continue
         if (props.isCreating && option.value === 7) continue
-        // Uter-API / Uter-Router / Uter-Claude / Uter-GPT have dedicated cards.
-        // Keep the plain built-in entries hidden in both create and edit so the
-        // provider list is identical on both paths; otherwise editing would
-        // expose a duplicate built-in card that can overwrite the managed
-        // target.
-        if (option.value === CHANNEL_TYPE_NEW_API) continue
-        if (option.value === CHANNEL_TYPE_UTER_ROUTE) continue
-        if (option.value === CHANNEL_TYPE_UTER_CLAUDE) continue
-        if (option.value === CHANNEL_TYPE_UTER_GPT) continue
         if (replacedTypes.has(option.value)) continue
-        const isCustom = CUSTOM_BUILTIN_TYPES.has(option.value)
+        const isCustom =
+          option.value === 8 || option.value === CHANNEL_TYPE_ADVANCED_CUSTOM
         const isGateway =
-          option.value === CHANNEL_TYPE_UTER || option.value === 59
+          option.value === CHANNEL_TYPE_NEW_API ||
+          option.value === CHANNEL_TYPE_SUB2API
         if (filter === 'gateway' && !isGateway) continue
         if (filter === 'custom' && !isCustom) continue
         if (filter === 'builtin' && isCustom) continue
@@ -233,7 +152,10 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         )
         const extensionSummary = extensions
           .map((plugin) =>
-            [plugin.name, resolveLocalizedText(plugin.description, language)]
+            [
+              plugin.name,
+              resolveLocalizedText(plugin.description, i18n.language),
+            ]
               .filter(Boolean)
               .join(' · ')
           )
@@ -255,66 +177,12 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
         })
       }
     }
-    // Uter-API / Uter-Router / Uter-Claude / Uter-GPT cards are shown on both
-    // create and edit so the provider step is identical. On edit, selecting
-    // the already-current card just advances the wizard; switching to a
-    // different provider is blocked by selectProvider. They are custom
-    // Uter-managed channels (type 64/65/66/67), not built-in provider types,
-    // so they belong to the Custom tab.
-    if (filter !== 'plugin' && filter !== 'builtin' && filter !== 'gateway') {
-      entries.push({
-        id: 'uterapi',
-        // Localized: zh shows 优特-API, en shows Uter-API. Never hard-code the
-        // English label here, otherwise the Chinese console drifts again.
-        label: t('Uter-API'),
-        target: { kind: 'uterapi' },
-        description: t(
-          'Uter-API gateway: pick one group per channel and paste its key'
-        ),
-        // Keep the numeric type searchable: the plain built-in entries for
-        // 64/65 are hidden above, so without the type number here the
-        // "type numbers" placeholder would lead to a dead end for exactly
-        // the two Uter-managed channel types.
-        searchText: `${CHANNEL_TYPE_NEW_API} ${CHANNEL_TYPE_UTER_ROUTE} uterapi claude gpt ${t('Uter-API')} ${t('Uter-API gateway: pick one group per channel and paste its key')}`,
-      })
-      entries.push({
-        id: 'uterclaude',
-        label: t('Uter-Claude'),
-        target: { kind: 'uterapi', type: CHANNEL_TYPE_UTER_CLAUDE },
-        description: t(
-          'Uter-Claude gateway: pick one group per channel and paste its key'
-        ),
-        // 搜索必须同时命中本地化显示名。这里曾经只拼了类型编号、provider
-        // ID 与英文描述，于是中文控制台搜「优特-Claude」得到「未找到匹配的
-        // 提供商」——运营唯一会输入的就是界面上看到的名字。凡是出现在列表
-        // 里的 label，都必须出现在 searchText 里。
-        searchText: `${CHANNEL_TYPE_UTER_CLAUDE} uterclaude claude ${t('Uter-Claude')} ${t('Uter-Claude gateway: pick one group per channel and paste its key')}`,
-      })
-      entries.push({
-        id: 'utergpt',
-        label: t('Uter-GPT'),
-        target: { kind: 'uterapi', type: CHANNEL_TYPE_UTER_GPT },
-        description: t(
-          'Uter-GPT gateway: pick one group per channel and paste its key'
-        ),
-        searchText: `${CHANNEL_TYPE_UTER_GPT} utergpt gpt ${t('Uter-GPT')} ${t('Uter-GPT gateway: pick one group per channel and paste its key')}`,
-      })
-      entries.push({
-        id: 'uterroute',
-        label: t('Uter-Router'),
-        target: { kind: 'uterroute' },
-        description: t(
-          'Uter-Router gateway: connect with one key and the configured endpoint'
-        ),
-        searchText: `${CHANNEL_TYPE_UTER_ROUTE} ${CHANNEL_TYPE_NEW_API} uterroute route ${t('Uter-Router')} ${t('Uter-Router gateway: connect with one key and the configured endpoint')}`,
-      })
-    }
     return entries.filter((entry) =>
       entry.searchText.toLocaleLowerCase().includes(keyword)
     )
   }, [
     filter,
-    language,
+    i18n.language,
     keyword,
     props.isCreating,
     props.canBindPlugin,
@@ -339,16 +207,6 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
     currentProviderId = `builtin:${props.currentProvider.type}`
   } else if (props.currentProvider?.kind === 'plugin') {
     currentProviderId = `plugin:${props.currentProvider.key}`
-  } else if (props.currentProvider?.kind === 'uterapi') {
-    if (props.currentProvider.type === CHANNEL_TYPE_UTER_CLAUDE) {
-      currentProviderId = 'uterclaude'
-    } else if (props.currentProvider.type === CHANNEL_TYPE_UTER_GPT) {
-      currentProviderId = 'utergpt'
-    } else {
-      currentProviderId = 'uterapi'
-    }
-  } else if (props.currentProvider?.kind === 'uterroute') {
-    currentProviderId = 'uterroute'
   }
 
   return (
@@ -402,158 +260,141 @@ export function ChannelProviderPicker(props: ChannelProviderPickerProps) {
           <CommandList className='mt-3 max-h-none min-h-0 flex-1'>
             <CommandEmpty>{t('No matching provider')}</CommandEmpty>
             <CommandGroup className='p-1 [&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:gap-2.5 md:[&_[cmdk-group-items]]:grid-cols-2 xl:[&_[cmdk-group-items]]:grid-cols-3'>
-              {options.map((option) => {
-                const leadingIcon = (() => {
-                  if (option.logo) {
-                    // Use the theme-matched logo when available: dark-themed
-                    // (white) variant in dark mode, otherwise the light variant.
-                    const logoSrc =
-                      resolvedTheme === 'dark' && option.logoDark
-                        ? option.logoDark
-                        : option.logo
-                    return (
-                      <img
-                        src={logoSrc}
-                        alt={option.label}
-                        className='border-border/60 bg-background size-5 rounded-md border object-contain'
+              {options.map((option) => (
+                <CommandItem
+                  key={option.id}
+                  value={option.id}
+                  aria-current={
+                    option.id === currentProviderId ? true : undefined
+                  }
+                  data-checked={option.id === currentProviderId}
+                  aria-label={
+                    option.target.kind === 'builtin'
+                      ? `${option.label} ${t('Built-in')} #${option.target.type}`
+                      : `${option.label} ${t('Plugin')} ${option.target.key}`
+                  }
+                  aria-description={
+                    [
+                      option.badge && t(option.badge.labelKey),
+                      option.detail || option.description,
+                      option.extensionSummary &&
+                        t('Supports plugin extensions'),
+                      option.extensionSummary,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || undefined
+                  }
+                  disabled={props.disabled}
+                  onSelect={() => props.onSelect(option.target)}
+                  className='data-selected:border-primary/50 data-selected:bg-primary-subtle min-h-24 flex-col items-stretch justify-between gap-2.5 rounded-lg border p-3 md:min-h-32 [&>svg]:hidden'
+                >
+                  {option.target.kind === 'builtin' &&
+                    option.target.type === CHANNEL_TYPE_ADVANCED_CUSTOM && (
+                      <AutoGroupFlowBorder
+                        shouldReduceMotion={
+                          shouldReduceMotion || props.disabled
+                        }
                       />
-                    )
-                  }
-                  if (option.plugin) {
-                    return <PluginIcon plugin={option.plugin} size={20} />
-                  }
-                  return (
-                    <ChannelTypeLogo
-                      type={providerLogoChannelType(option.target)}
-                      size={20}
-                    />
-                  )
-                })()
-                return (
-                  <CommandItem
-                    key={option.id}
-                    value={option.id}
-                    aria-current={
-                      option.id === currentProviderId ? true : undefined
-                    }
-                    data-checked={option.id === currentProviderId}
-                    aria-label={providerOptionAriaLabel(option, t)}
-                    aria-description={
-                      [
-                        option.badge && t(option.badge.labelKey),
-                        option.detail || option.description,
-                        option.extensionSummary &&
-                          t('Supports plugin extensions'),
-                        option.extensionSummary,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') || undefined
-                    }
-                    disabled={props.disabled}
-                    onSelect={() => props.onSelect(option.target)}
-                    className='data-selected:border-primary/50 data-selected:bg-primary-subtle min-h-24 flex-col items-stretch justify-between gap-2.5 rounded-lg border p-3 md:min-h-32 [&>svg]:hidden'
-                  >
-                    {option.target.kind === 'builtin' &&
-                      isAdvancedCustomLikeChannelType(option.target.type) && (
-                        <AutoGroupFlowBorder
-                          shouldReduceMotion={
-                            shouldReduceMotion || props.disabled
+                    )}
+                  <span className='flex min-w-0 items-start gap-2.5'>
+                    <span className='shrink-0'>
+                      {option.plugin ? (
+                        <PluginIcon plugin={option.plugin} size={20} />
+                      ) : (
+                        <ChannelTypeLogo
+                          type={
+                            option.target.kind === 'builtin'
+                              ? option.target.type
+                              : CHANNEL_TYPE_TASK_PLUGIN
                           }
+                          size={20}
                         />
                       )}
-                    <span className='flex min-w-0 items-start gap-2.5'>
-                      <span className='shrink-0'>{leadingIcon}</span>
-                      <span className='min-w-0 flex-1'>
-                        <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-                          <span
-                            className='max-w-full truncate font-medium'
-                            title={option.label}
-                          >
-                            {option.label}
-                          </span>
-                          {option.badge && (
-                            <StatusBadge
-                              label={t(option.badge.labelKey)}
-                              variant={
-                                option.badge.tone === 'warning'
-                                  ? 'warning'
-                                  : 'info'
-                              }
-                              copyable={false}
-                              size='sm'
-                              className={
-                                // 徽标文字用语义色，不写 color-mix 硬编码：
-                                // warning 走已登记的 soft-foreground 档，
-                                // primary 直接用品牌色（浅底上对比度足够）。
-                                option.badge.tone === 'warning'
-                                  ? 'bg-warning-soft text-warning-soft-foreground text-xs'
-                                  : 'bg-primary-subtle text-primary-subtle-foreground text-xs'
-                              }
-                            />
-                          )}
+                    </span>
+                    <span className='min-w-0 flex-1'>
+                      <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+                        <span
+                          className='max-w-full truncate font-medium'
+                          title={option.label}
+                        >
+                          {option.label}
                         </span>
-                        {option.description && (
-                          <span
-                            className='text-muted-foreground mt-1 line-clamp-2 text-xs break-words'
-                            title={option.detail || option.description}
-                          >
-                            {option.description}
-                          </span>
+                        {option.badge && (
+                          <StatusBadge
+                            label={t(option.badge.labelKey)}
+                            variant={
+                              option.badge.tone === 'warning'
+                                ? 'warning'
+                                : 'info'
+                            }
+                            copyable={false}
+                            size='sm'
+                            className={
+                              option.badge.tone === 'warning'
+                                ? 'bg-warning-soft text-xs text-[color-mix(in_oklab,var(--warning)_50%,var(--foreground))]'
+                                : 'bg-primary-subtle text-xs text-[color-mix(in_oklab,var(--primary)_50%,var(--foreground))]'
+                            }
+                          />
                         )}
                       </span>
+                      {option.description && (
+                        <span
+                          className='text-muted-foreground mt-1 line-clamp-2 text-xs break-words'
+                          title={option.detail || option.description}
+                        >
+                          {option.description}
+                        </span>
+                      )}
                     </span>
-                    <span className='flex min-w-0 items-center gap-2'>
-                      <Badge
-                        variant={
-                          option.id === currentProviderId
-                            ? 'default'
-                            : 'secondary'
-                        }
-                        className='shrink-0 rounded-md px-1.5 py-0 text-xs font-normal'
+                  </span>
+                  <span className='flex min-w-0 items-center gap-2'>
+                    <Badge
+                      variant={
+                        option.id === currentProviderId
+                          ? 'default'
+                          : 'secondary'
+                      }
+                      className='shrink-0 rounded-md px-1.5 py-0 text-xs font-normal'
+                    >
+                      {option.id === currentProviderId && t('Current')}
+                      {option.id !== currentProviderId &&
+                        (option.plugin ? t('Plugin') : t('Built-in'))}
+                    </Badge>
+                    {option.extensionNames && (
+                      <span
+                        aria-label={t('Plugin extensions')}
+                        title={option.extensionSummary}
+                        className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'
                       >
-                        {providerBadgeLabel(
-                          option.id === currentProviderId,
-                          Boolean(option.plugin),
-                          option.target,
-                          t
-                        )}
-                      </Badge>
-                      {option.extensionNames && (
-                        <span
-                          aria-label={t('Plugin extensions')}
-                          title={option.extensionSummary}
-                          className='text-muted-foreground flex min-w-0 items-center gap-1 text-xs'
-                        >
-                          <Puzzle className='size-4' aria-hidden='true' />
-                          <span className='truncate'>
-                            {option.extensionNames}
-                          </span>
+                        <Puzzle className='size-4' aria-hidden='true' />
+                        <span className='truncate'>
+                          {option.extensionNames}
                         </span>
-                      )}
-                      {option.plugin && (
-                        <span
-                          className='text-muted-foreground min-w-0 truncate text-xs'
-                          title={option.plugin.key}
-                        >
-                          {option.plugin.key}
-                        </span>
-                      )}
-                      {providerChannelType(option.target) !== null && (
-                        <span className='text-muted-foreground ml-auto shrink-0 text-xs tabular-nums'>
-                          {`${t('Type')} #${providerChannelType(option.target)}`}
-                        </span>
-                      )}
-                      {option.plugin && (
-                        <span className='text-muted-foreground ml-auto shrink-0 text-xs'>
-                          {t('{{count}} models', {
-                            count: option.plugin.models.length,
-                          })}
-                        </span>
-                      )}
-                    </span>
-                  </CommandItem>
-                )
-              })}
+                      </span>
+                    )}
+                    {option.plugin && (
+                      <span
+                        className='text-muted-foreground min-w-0 truncate text-xs'
+                        title={option.plugin.key}
+                      >
+                        {option.plugin.key}
+                      </span>
+                    )}
+                    {option.target.kind === 'builtin' && (
+                      <span className='text-muted-foreground ml-auto shrink-0 text-xs tabular-nums'>
+                        #{option.target.type}
+                      </span>
+                    )}
+                    {option.plugin && (
+                      <span className='text-muted-foreground ml-auto shrink-0 text-xs'>
+                        {t('{{count}} models', {
+                          count: option.plugin.models.length,
+                        })}
+                      </span>
+                    )}
+                  </span>
+                </CommandItem>
+              ))}
               {canUseCustomType && (
                 <CommandItem
                   value={`custom:${customType}`}

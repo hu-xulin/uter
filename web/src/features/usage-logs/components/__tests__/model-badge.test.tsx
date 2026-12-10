@@ -23,7 +23,7 @@ import { expect, it, vi } from 'vitest'
 import {
   categorizeModels,
   getModelCategory,
-} from '@/features/channels/lib/model-categories'
+} from '@/features/channel-settings/lib/model-categories'
 import { getLobeIconNames } from '@/lib/lobe-icon'
 
 import { ModelBadge } from '../model-badge'

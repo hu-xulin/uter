@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { StaticDataTable } from '@/components/data-table'
@@ -37,7 +37,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Heading } from '@/design-system'
 import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 
@@ -59,12 +58,6 @@ const FIELD_LABELS: Record<MetadataSyncField, string> = {
   endpoints: 'Custom endpoints',
   name_rule: 'Match Type',
   status: 'Model square visibility',
-  context_length: 'Context window',
-  max_output_tokens: 'Max output tokens',
-  knowledge_cutoff: 'Knowledge cutoff',
-  release_date: 'Release date',
-  input_modalities: 'Input modalities',
-  output_modalities: 'Output modalities',
 }
 const REASON_LABELS = {
   create: 'New metadata',
@@ -146,11 +139,7 @@ export function SyncWizardDialog(props: {
     onError: (error) => handleServerError(error),
   })
 
-  // Reset the wizard as the dialog opens. Adjusting during render avoids an
-  // effect that would immediately trigger another render.
-  const [prevOpen, setPrevOpen] = useState(props.open)
-  if (prevOpen !== props.open) {
-    setPrevOpen(props.open)
+  useEffect(() => {
     if (props.open) {
       setPreview(null)
       setSelection({})
@@ -162,7 +151,9 @@ export function SyncWizardDialog(props: {
       load.reset()
       apply.reset()
     }
-  }
+    // Reset only when the dialog opens; mutation objects change on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.open])
 
   const filteredCandidates = useMemo(() => {
     const keyword = search.trim().toLowerCase()
@@ -318,17 +309,6 @@ export function SyncWizardDialog(props: {
         String(value)
       )
     }
-    // Token counts as raw digits are unreadable at this width (200000 vs 1M),
-    // so both sides of the diff get the same compact formatting. Empty stays
-    // an em dash: the diff row already shows "unknown upstream", printing 0
-    // would read like a real fact.
-    if (field === 'context_length' || field === 'max_output_tokens') {
-      const count = Number(value)
-      if (!count) return '—'
-      if (count >= 1_000_000) return `${count / 1_000_000}M`
-      if (count >= 1_000) return `${Math.round(count / 1_000)}K`
-      return String(count)
-    }
     return String(value || '—')
   }
 
@@ -434,7 +414,7 @@ export function SyncWizardDialog(props: {
                 }}
               >
                 <SelectTrigger
-                  className='min-w-44'
+                  className='w-44'
                   aria-label={t('Metadata language')}
                 >
                   <SelectValue />
@@ -476,25 +456,6 @@ export function SyncWizardDialog(props: {
                 <p>
                   {t('Vendors source')}: {preview.source.vendors_url}
                 </p>
-                {preview.source.models_dev_url && (
-                  <p>
-                    {t('Spec source')}: {preview.source.models_dev_url}
-                    {preview.source.spec_match_count > 0 && (
-                      <>
-                        {' · '}
-                        {t('{{count}} models matched', {
-                          count: preview.source.spec_match_count,
-                        })}
-                      </>
-                    )}
-                  </p>
-                )}
-                {preview.source.models_dev_error && (
-                  <p className='text-warning break-words'>
-                    {t('Spec source unavailable')}:{' '}
-                    {preview.source.models_dev_error}
-                  </p>
-                )}
                 <p>
                   {t('Metadata language')}: {preview.source.locale}
                 </p>
@@ -513,7 +474,7 @@ export function SyncWizardDialog(props: {
                 >
                   <SelectTrigger
                     aria-label={t('Sync scope')}
-                    className='w-full sm:w-fit sm:min-w-64'
+                    className='w-full sm:w-64'
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -566,8 +527,8 @@ export function SyncWizardDialog(props: {
                 <div className='flex flex-wrap gap-2'>
                   <Button
                     variant='outline'
-                    size='wrap'
-                    className='max-w-full'
+                    size='sm'
+                    className='h-auto min-h-(--ds-control-md) max-w-full py-1.5 whitespace-normal'
                     disabled={busy || syncableCandidates.length === 0}
                     onClick={() => chooseModels(syncableCandidates, true)}
                   >
@@ -648,7 +609,7 @@ export function SyncWizardDialog(props: {
                     id: 'name',
                     header: t('Model'),
                     cell: (item) => (
-                      <span className='text-mono block max-w-64 font-mono break-all whitespace-normal'>
+                      <span className='block max-w-64 font-mono text-sm break-all whitespace-normal'>
                         {item.model_name}
                       </span>
                     ),
@@ -713,8 +674,8 @@ export function SyncWizardDialog(props: {
                 <div className='flex flex-wrap items-center gap-2'>
                   <Button
                     variant='outline'
-                    size='wrap'
-                    className='max-w-full'
+                    size='sm'
+                    className='h-auto min-h-(--ds-control-md) max-w-full py-1.5 whitespace-normal'
                     disabled={busy || selectedFieldCount === changedFieldCount}
                     onClick={() => chooseAllFields(true)}
                   >
@@ -722,8 +683,8 @@ export function SyncWizardDialog(props: {
                   </Button>
                   <Button
                     variant='ghost'
-                    size='wrap'
-                    className='max-w-full'
+                    size='sm'
+                    className='h-auto min-h-(--ds-control-md) max-w-full py-1.5 whitespace-normal'
                     disabled={busy || selectedFieldCount === 0}
                     onClick={() => chooseAllFields(false)}
                   >
@@ -741,12 +702,9 @@ export function SyncWizardDialog(props: {
           </div>
           {selected.map((item) => (
             <section key={item.model_name} className='space-y-2'>
-              {/* 这是弹窗内部的「模型 · 原因」分组标题，属第 4 层
-                  group-title（15/600/22）。此前写成 text-mono（14/600），
-                  比正文还小一档，分组感全靠字重撑着。等宽字形保留。 */}
-              <Heading variant='group-title' className='font-mono break-all'>
+              <h3 className='font-mono text-sm font-semibold break-all'>
                 {item.model_name} · {t(REASON_LABELS[item.kind])}
-              </Heading>
+              </h3>
               <StaticDataTable
                 data={item.fields}
                 columns={[
@@ -792,7 +750,7 @@ export function SyncWizardDialog(props: {
                     id: 'local',
                     header: t('Current value'),
                     cell: (field) => (
-                      <pre className='text-mono max-h-32 max-w-64 overflow-auto break-words whitespace-pre-wrap'>
+                      <pre className='max-h-32 max-w-64 overflow-auto text-xs break-words whitespace-pre-wrap'>
                         {item.kind === 'create'
                           ? '—'
                           : display(field.field, field.local)}
@@ -803,7 +761,7 @@ export function SyncWizardDialog(props: {
                     id: 'upstream',
                     header: t('Change To'),
                     cell: (field) => (
-                      <pre className='text-mono max-h-32 max-w-64 overflow-auto break-words whitespace-pre-wrap'>
+                      <pre className='max-h-32 max-w-64 overflow-auto text-xs break-words whitespace-pre-wrap'>
                         {display(field.field, field.upstream)}
                       </pre>
                     ),
@@ -828,7 +786,7 @@ export function SyncWizardDialog(props: {
                 id: 'model',
                 header: t('Model'),
                 cell: (item) => (
-                  <span className='text-mono font-mono'>{item.model_name}</span>
+                  <span className='font-mono text-sm'>{item.model_name}</span>
                 ),
               },
               {
@@ -881,9 +839,7 @@ export function SyncWizardDialog(props: {
       )}
       {step === 3 && apply.data && (
         <div className='space-y-4' role='status'>
-          <Heading variant='dialog-title' level={3}>
-            {t('Metadata sync completed')}
-          </Heading>
+          <h3 className='font-semibold'>{t('Metadata sync completed')}</h3>
           <p>
             {t(
               '{{created}} models created, {{updated}} models updated, {{vendors}} vendors created.',

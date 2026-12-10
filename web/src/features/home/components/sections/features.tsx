@@ -25,7 +25,7 @@ import {
   DollarSign,
   Users,
   HeartHandshake,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'

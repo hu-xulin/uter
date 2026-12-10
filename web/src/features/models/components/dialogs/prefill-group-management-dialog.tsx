@@ -24,8 +24,8 @@ import {
   Plus,
   RefreshCcw,
   Trash2,
-} from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+} from '@/components/ui/hugeicon-adapter'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -128,15 +128,12 @@ export function PrefillGroupManagementDialog({
     [sortedGroups]
   )
 
-  const [lastOpen, setLastOpen] = useState(open)
-  // 关闭抽屉时复位删除确认状态，渲染期按 open 变化调整即可。
-  if (open !== lastOpen) {
-    setLastOpen(open)
+  useEffect(() => {
     if (!open) {
       setDeleteState({ open: false, group: null })
       setIsDeleting(false)
     }
-  }
+  }, [open])
 
   const handleDeleteClick = (group: PrefillGroup) => {
     setDeleteState({ open: true, group })
@@ -167,7 +164,7 @@ export function PrefillGroupManagementDialog({
   if (isLoading) {
     groupsContent = (
       <div className='flex flex-col items-center justify-center gap-2 py-12 text-center'>
-        <Loader2 className='text-muted-foreground size-8 animate-spin' />
+        <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
         <p className='text-muted-foreground text-sm'>
           {t('Fetching prefill groups...')}
         </p>
@@ -177,7 +174,7 @@ export function PrefillGroupManagementDialog({
     groupsContent = (
       <Empty className='border border-dashed py-10'>
         <EmptyMedia variant='icon'>
-          <Layers3 />
+          <Layers3 className='h-6 w-6' />
         </EmptyMedia>
         <EmptyHeader>
           <EmptyTitle>{t('No prefill groups yet')}</EmptyTitle>
@@ -202,9 +199,9 @@ export function PrefillGroupManagementDialog({
                 <CardTitle className='flex flex-wrap items-center gap-2'>
                   {group.name}
                   <StatusBadge variant={meta.badge} size='sm' copyable={false}>
-                    {t(meta.label)}
-                    <span className='text-muted-foreground'>·</span>
-                    <span className='text-muted-foreground text-mono font-mono'>
+                    {meta.label}
+                    <span className='text-muted-foreground/30'>·</span>
+                    <span className='text-muted-foreground font-mono'>
                       #{group.id}
                     </span>
                   </StatusBadge>
@@ -215,7 +212,7 @@ export function PrefillGroupManagementDialog({
                   </CardDescription>
                 ) : (
                   <CardDescription className='text-muted-foreground italic'>
-                    {t('No description provided')}
+                    No description provided
                   </CardDescription>
                 )}
               </div>
@@ -226,7 +223,7 @@ export function PrefillGroupManagementDialog({
                   variant='outline'
                   onClick={() => onEditGroup(group)}
                 >
-                  <Pencil className='h-4.5 w-4.5' />
+                  <Pencil className='h-4 w-4' />
                   <span className='sr-only'>{t('Edit group')}</span>
                 </Button>
                 <Button
@@ -235,16 +232,16 @@ export function PrefillGroupManagementDialog({
                   className='text-destructive hover:text-destructive'
                   onClick={() => handleDeleteClick(group)}
                 >
-                  <Trash2 className='h-4.5 w-4.5' />
+                  <Trash2 className='h-4 w-4' />
                   <span className='sr-only'>{t('Delete group')}</span>
                 </Button>
               </div>
             </CardHeader>
             <CardContent className='space-y-3'>
               <div className='text-muted-foreground flex flex-wrap items-center gap-2 text-sm font-medium'>
-                <span>{t('Items')}</span>
+                <span>Items</span>
                 <StatusBadge
-                  label={t('{{count}} item(s)', { count: parsedItems.length })}
+                  label={`${parsedItems.length} item${parsedItems.length === 1 ? '' : 's'}`}
                   variant='neutral'
                   size='sm'
                   copyable={false}
@@ -262,9 +259,7 @@ export function PrefillGroupManagementDialog({
                   ))}
                   {parsedItems.length > 6 && (
                     <StatusBadge
-                      label={t('+{{count}} more', {
-                        count: parsedItems.length - 6,
-                      })}
+                      label={`+${parsedItems.length - 6} more`}
                       variant='neutral'
                       size='sm'
                       copyable={false}
@@ -274,8 +269,8 @@ export function PrefillGroupManagementDialog({
               ) : (
                 <p className='text-muted-foreground text-sm'>
                   {group.type === 'endpoint'
-                    ? t('No endpoint mappings configured.')
-                    : t('No items configured yet.')}
+                    ? 'No endpoint mappings configured.'
+                    : 'No items configured yet.'}
                 </p>
               )}
             </CardContent>
@@ -306,7 +301,7 @@ export function PrefillGroupManagementDialog({
                   </p>
                 ) : (
                   <p className='text-muted-foreground text-sm italic'>
-                    {t('No description provided')}
+                    No description provided
                   </p>
                 )}
               </div>
@@ -318,7 +313,7 @@ export function PrefillGroupManagementDialog({
             cellClassName: 'align-top',
             cell: ({ meta }) => (
               <StatusBadge
-                label={t(meta.label)}
+                label={meta.label}
                 variant={meta.badge}
                 size='sm'
                 copyable={false}
@@ -394,7 +389,7 @@ export function PrefillGroupManagementDialog({
         onOpenChange={onOpenChange}
         title={
           <>
-            <Layers3 className='text-muted-foreground h-4 w-4' />
+            <Layers3 className='size-4.5 text-fg-secondary' />
             {t('Prefill Group Management')}
           </>
         }
@@ -416,7 +411,7 @@ export function PrefillGroupManagementDialog({
         <div className='bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-md border p-2 text-sm'>
           <div className='flex flex-wrap items-center gap-2'>
             <Button size='sm' onClick={onCreateGroup}>
-              <Plus className='mr-2 h-4.5 w-4.5' />
+              <Plus className='mr-2 h-4 w-4' />
               {t('New Group')}
             </Button>
             <Button
@@ -426,9 +421,9 @@ export function PrefillGroupManagementDialog({
               disabled={isFetching}
             >
               {isFetching ? (
-                <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
               ) : (
-                <RefreshCcw className='mr-2 h-4.5 w-4.5' />
+                <RefreshCcw className='mr-2 h-4 w-4' />
               )}
               {t('Refresh')}
             </Button>

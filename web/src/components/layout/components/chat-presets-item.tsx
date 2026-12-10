@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import { Loader2, ChevronRight, CircleHelp } from 'lucide-react'
+import { Loader2, ChevronRight, CircleHelp } from '@/components/ui/hugeicon-adapter'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'

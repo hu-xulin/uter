@@ -21,7 +21,7 @@ For commercial licensing, please contact support@uter.ai
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { PanelLeft } from 'lucide-react'
+import { PanelLeft } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 

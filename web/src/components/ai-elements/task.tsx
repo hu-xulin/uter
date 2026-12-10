@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { ChevronDownIcon, SearchIcon } from 'lucide-react'
+import { ChevronDownIcon, SearchIcon } from '@/components/ui/hugeicon-adapter'
 import type { ComponentProps } from 'react'
 
 import {

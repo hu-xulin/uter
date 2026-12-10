@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Loader2, QrCode, Smartphone, XCircle } from 'lucide-react'
+import { Loader2, QrCode, Smartphone, XCircle } from '@/components/ui/hugeicon-adapter'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'

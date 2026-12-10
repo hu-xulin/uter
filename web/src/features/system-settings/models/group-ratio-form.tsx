@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Code2, Eye, HelpCircle } from 'lucide-react'
+import { Code2, Eye, HelpCircle } from '@/components/ui/hugeicon-adapter'
 import { memo, useCallback, useState, type ReactNode } from 'react'
 import { useWatch, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'

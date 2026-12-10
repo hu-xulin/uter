@@ -367,3 +367,59 @@ describe('card header summary', () => {
     ).toEqual([])
   })
 })
+
+/* ── 单选 / 复选项标签的档位 ──────────────────────────────────────────── */
+
+/**
+ * `Label` 未显式声明 `tier` 时会继承外层容器下发的档位。设置页的
+ * `SettingsForm` 下发的是 field（16/600），于是**单选项文字**会被撑成
+ * 16px 加粗，比它旁边的说明（14/400）和普通标签（14/500）都大一号。
+ *
+ * 「邮件与通知」的两个供应商卡（SMTP / Resend API）正是这么来的：卡片
+ * 外层是 `SettingsForm`，`<Label>` 没写 tier，读起来像两个小标题而不是
+ * 可选项。单选项/复选项文字必须显式 `tier='default'`，这条守卫锁住它。
+ *
+ * 判据：`<Label>` 开标签内没有 `tier=`，且标签体内出现 `RadioGroupItem`
+ * 或 `Checkbox`。
+ */
+const CHOICE_CONTROL_RE = /\b(?:RadioGroupItem|Checkbox)\b/
+
+function collectChoiceLabelTier(): Violation[] {
+  const violations: Violation[] = []
+  for (const file of walk(join(ROOT, 'features', 'system-settings'))) {
+    const source = readFileSync(file, 'utf8')
+    for (const match of source.matchAll(/<Label\b/g)) {
+      const start = match.index ?? 0
+      const openEnd = source.indexOf('>', start)
+      if (openEnd < 0) continue
+      const openTag = source.slice(start, openEnd + 1)
+      if (/\btier=/.test(openTag)) continue
+      const close = source.indexOf('</Label>', openEnd)
+      if (close < 0) continue
+      if (!CHOICE_CONTROL_RE.test(source.slice(openEnd, close))) continue
+      violations.push({
+        file: file
+          .slice(ROOT.length + 1)
+          .split('\\')
+          .join('/'),
+        line: source.slice(0, start).split('\n').length,
+        tag: 'Label',
+      })
+    }
+  }
+  return violations
+}
+
+describe('choice label tier', () => {
+  it('never lets a radio/checkbox label inherit the settings field tier', () => {
+    const violations = collectChoiceLabelTier()
+    const summary = violations
+      .slice(0, 20)
+      .map((item) => `${item.file}:${item.line} <${item.tag}>`)
+      .join('\n')
+    expect(
+      violations,
+      `单选项/复选项文字必须显式声明 tier='default'（14/500），否则会继承设置页 field 档（16/600）：\n${summary}`
+    ).toEqual([])
+  })
+})

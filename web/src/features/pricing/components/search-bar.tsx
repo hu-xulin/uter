@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Search, X } from 'lucide-react'
+import { Search, X } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 

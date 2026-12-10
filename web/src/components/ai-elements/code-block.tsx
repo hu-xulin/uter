@@ -56,7 +56,7 @@ import {
   ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import {
   type ComponentProps,
   createContext,

@@ -22,7 +22,7 @@ import {
   ImageIcon,
   ScreenShareIcon,
   type LucideIcon,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 
 type AttachmentAction = {
   action: string

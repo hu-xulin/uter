@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertCircle, Braces, CheckCircle2, Code2, Copy } from 'lucide-react'
+import { AlertCircle, Braces, CheckCircle2, Code2, Copy } from '@/components/ui/hugeicon-adapter'
 import {
   useEffect,
   useMemo,

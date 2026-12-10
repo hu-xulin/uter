@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Boxes } from 'lucide-react'
-import { type ReactNode, useId } from 'react'
+import { Boxes } from '@/components/ui/hugeicon-adapter'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -27,22 +27,16 @@ import {
 
 type ChannelModelsSectionProps = {
   children: ReactNode
-  description?: string
 }
 
 export function ChannelModelsSection(props: ChannelModelsSectionProps) {
   const { t } = useTranslation()
-  const headingId = useId()
 
   return (
-    <SideDrawerSection ariaLabelledBy={headingId} className='gap-6'>
+    <SideDrawerSection>
       <SideDrawerSectionHeader
-        headingId={headingId}
         title={t('Models & Groups')}
-        description={
-          props.description ??
-          t('Published models, groups, and model remapping rules.')
-        }
+        description={t('Published models, groups, and model remapping rules.')}
         icon={<Boxes className='h-4 w-4' aria-hidden='true' />}
         iconTone='chart-4'
       />

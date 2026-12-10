@@ -32,13 +32,41 @@ export const channelInfoSchema = z.object({
   multi_key_mode: z.enum(['random', 'polling']).default('random'),
 })
 
+export type ChannelInfo = z.infer<typeof channelInfoSchema>
+
+/** One limit of a balance, such as a usage window that resets. */
+const channelBalanceWindowSchema = z.object({
+  name: z.union([z.string(), z.record(z.string(), z.string())]),
+  used: z.number(),
+  limit: z.number(),
+  unit: z.string().nullish(),
+  /** Unix seconds. */
+  resetAt: z.number().nullish(),
+})
+
+const channelBalanceResultSchema = z.object({
+  /** In `currency`; null when the upstream reports only windows. */
+  amount: z.number().nullish(),
+  currency: z.string().nullish(),
+  unlimited: z.boolean().nullish(),
+  windows: z.array(channelBalanceWindowSchema).nullish(),
+  /** The last failed query, kept beside the last good result. */
+  error: z.string().nullish(),
+})
+
+export const channelBalanceDetailSchema = channelBalanceResultSchema.extend({
+  /** The balance of each key of a multi-key channel, by key index. */
+  keys: z.record(z.string(), channelBalanceResultSchema).nullish(),
+})
+
+export type ChannelBalanceWindow = z.infer<typeof channelBalanceWindowSchema>
+export type ChannelBalanceResult = z.infer<typeof channelBalanceResultSchema>
+export type ChannelBalanceDetail = z.infer<typeof channelBalanceDetailSchema>
+
 export const channelSchema = z.object({
   id: z.number(),
   type: z.number(),
   key: z.string(),
-  // Display-only redacted key (one masked line per credential). The plaintext
-  // key is never returned here; revealing it requires separate verification.
-  masked_key: z.string().optional().default(''),
   openai_organization: z.string().nullish(),
   test_model: z.string().nullish(),
   status: z.number(), // 1: enabled, 0: manual disabled, 2: auto disabled
@@ -51,6 +79,7 @@ export const channelSchema = z.object({
   other: z.string().default(''),
   balance: z.number().default(0), // in USD
   balance_updated_time: z.number(),
+  balance_detail: channelBalanceDetailSchema.nullish(),
   models: z.string().default(''),
   group: z.string().default('default'),
   used_quota: z.number().default(0),
@@ -81,9 +110,10 @@ export type Channel = z.infer<typeof channelSchema>
 // ============================================================================
 
 export interface ChannelSettings {
-  pricing_engine?: 'uter' | 'upstream' | ''
   task_plugin_key?: string
   task_extend_plugin_keys?: string[]
+  /** Request processing instance ids, in the order they run. */
+  request_plugins?: string[]
   force_format?: boolean
   thinking_to_content?: boolean
   proxy?: string
@@ -94,12 +124,6 @@ export interface ChannelSettings {
   http_protocol?: 'auto' | 'http1' | string
   http2_connection_shards?: number
   tls_insecure_skip_verify?: boolean
-}
-
-export interface ChannelBranding {
-  display_name?: string
-  logo?: string
-  logo_dark?: string
 }
 
 export interface ChannelOtherSettings {
@@ -125,29 +149,12 @@ export interface ChannelOtherSettings {
   upstream_model_update_last_check_time?: number
   upstream_model_update_last_detected_models?: string[]
   advanced_custom?: AdvancedCustomConfig
-  branding?: ChannelBranding
+  /** The values of the bound plugin's channel settings (type 61). */
   plugin_config?: Record<string, unknown>
 }
 
 export interface AdvancedCustomConfig {
   advanced_routes?: AdvancedCustomRoute[]
-  /**
-   * Optional display name shown on channel cards instead of the default
-   * "Advanced Custom" type label. Empty = use the default label.
-   */
-  display_name?: string
-  /**
-   * Optional logo (image URL or data URL) rendered before the display name.
-   * Empty = use the default type icon.
-   */
-  logo?: string
-  /**
-   * Optional dark-theme logo. When set, it is rendered instead of `logo` in
-   * dark mode so the mark stays visible (e.g. a white-stroke SVG on a dark
-   * surface). Empty = fall back to `logo`. We store it explicitly rather than
-   * recoloring at render time so the exact SVG the user provided is used.
-   */
-  logo_dark?: string
 }
 
 export interface AdvancedCustomRoute {
@@ -172,6 +179,7 @@ export type AdvancedCustomConverter =
   | 'openai_chat_completions_to_openai_responses'
   | 'openai_responses_to_openai_chat_completions'
   | 'openai_responses_to_gemini_generate_content'
+  | 'openai_responses_to_claude_messages'
   | 'gemini_generate_content_to_openai_chat_completions'
   | 'openai_chat_completions_to_gemini_generate_content'
   | 'claude_messages_to_openai_responses'
@@ -238,6 +246,7 @@ export interface ChannelBalanceResponse {
   success: boolean
   message?: string
   balance?: number
+  balance_detail?: ChannelBalanceDetail | null
   currency?: string
   raw_response?: string
 }
@@ -246,284 +255,6 @@ export interface FetchModelsResponse {
   success: boolean
   message?: string
   data?: string[]
-}
-
-export interface ChannelPricingRawComponent {
-  type: string
-  name?: string
-  raw_amount: number
-  raw_currency: string
-  raw_unit: string
-  normalized_usd: number
-  fx_rate?: number
-  fx_source?: string
-  fx_timestamp?: number
-  currency_inferred: boolean
-  price_source: string
-  effective_at?: number
-}
-
-export interface ChannelOfficialPricingTier {
-  range_name: string
-  time_band?: string
-  min_input_tokens?: number
-  max_input_tokens?: number
-  input_per_million_usd?: number
-  output_per_million_usd?: number
-  cache_per_million_usd?: number
-  create_cache_per_million_usd?: number
-  create_cache_1h_per_million_usd?: number
-  create_cache_12h_per_million_usd?: number
-  audio_input_per_million_usd?: number
-  audio_output_per_million_usd?: number
-  image_input_per_million_usd?: number
-  image_output_per_million_usd?: number
-  image_cache_per_million_usd?: number
-  thinking_input_per_million_usd?: number
-  thinking_output_per_million_usd?: number
-  thinking_cache_per_million_usd?: number
-  thinking_create_cache_per_million_usd?: number
-  thinking_image_input_per_million_usd?: number
-  multi_input_output_per_million_usd?: number
-  thinking_multi_input_output_per_million_usd?: number
-  per_unit_usd?: number
-  unit: string
-  raw_price_types?: string[]
-  raw_components?: ChannelPricingRawComponent[]
-}
-
-export interface ChannelPricingComponentView {
-  name?: string
-  type?: string
-  unit: string
-  usd: number
-}
-
-export interface ChannelOfficialPricingView {
-  currency: string
-  fx_rate_to_usd?: number
-  unit: string
-  tiers: ChannelOfficialPricingTier[]
-  /** 优特官方价：billing_expr 首档系数原值（Uter-Claude / Uter-GPT 六价）。 */
-  card_original_price?: ChannelOfficialPricingTier
-  /** 渠道原始价：优特官方价 × 充值成本率 ÷ USD 汇率（六价）。 */
-  channel_original_price?: ChannelOfficialPricingTier
-  channel_price?: ChannelOfficialPricingTier
-  channel_price_tiers?: ChannelOfficialPricingTier[]
-  component_prices?: ChannelPricingComponentView[]
-  discount_group?: string
-  discount_model_group?: string
-  discount_ratio?: number
-  source: string
-  fetched_at: number
-  needs_review?: boolean
-  review_reasons?: string[]
-  billing_mode?: string
-  billing_expr?: string
-  expression_hash?: string
-  expression_status?: string
-  expression_error?: string
-  price_kind?: string
-  verification_status?: string
-  freshness_state?: string
-  source_url?: string
-  official_reference?: {
-    origin?: string
-    source_id?: string
-    source_url?: string
-    content_hash?: string
-    fetched_at?: number
-    absolute_amounts?: boolean
-  }
-}
-
-export interface ChannelUpstreamQuoteTier {
-  range_name: string
-  time_band?: string
-  min_input_tokens?: number
-  max_input_tokens?: number
-  unit: string
-  input_per_million_usd?: number
-  output_per_million_usd?: number
-  cache_per_million_usd?: number
-  create_cache_per_million_usd?: number
-  create_cache_1h_per_million_usd?: number
-  create_cache_12h_per_million_usd?: number
-  image_input_per_million_usd?: number
-  image_output_per_million_usd?: number
-  image_cache_per_million_usd?: number
-  thinking_input_per_million_usd?: number
-  thinking_output_per_million_usd?: number
-  thinking_cache_per_million_usd?: number
-  thinking_create_cache_per_million_usd?: number
-  thinking_image_input_per_million_usd?: number
-  multi_input_output_per_million_usd?: number
-  thinking_multi_input_output_per_million_usd?: number
-  audio_input_per_million_usd?: number
-  audio_output_per_million_usd?: number
-  per_unit_usd?: number
-  per_call_usd?: number
-  raw_components?: ChannelPricingRawComponent[]
-}
-
-export interface ChannelUpstreamQuoteView {
-  price_basis: string
-  currency: string
-  unit: string
-  input_per_million_usd?: number
-  output_per_million_usd?: number
-  cache_per_million_usd?: number
-  create_cache_per_million_usd?: number
-  create_cache_1h_per_million_usd?: number
-  create_cache_12h_per_million_usd?: number
-  image_input_per_million_usd?: number
-  image_output_per_million_usd?: number
-  image_cache_per_million_usd?: number
-  thinking_input_per_million_usd?: number
-  thinking_output_per_million_usd?: number
-  thinking_cache_per_million_usd?: number
-  thinking_create_cache_per_million_usd?: number
-  thinking_image_input_per_million_usd?: number
-  multi_input_output_per_million_usd?: number
-  thinking_multi_input_output_per_million_usd?: number
-  audio_input_per_million_usd?: number
-  audio_output_per_million_usd?: number
-  per_unit_usd?: number
-  per_call_usd?: number
-  source: string
-  discount_group?: string
-  discount_ratio?: number
-  tiers?: ChannelUpstreamQuoteTier[]
-}
-
-export interface ChannelInternalPricingTierView {
-  range_name: string
-  time_band?: string
-  min_input_tokens?: number
-  max_input_tokens?: number
-  input_per_million_usd?: number
-  output_per_million_usd?: number
-  cache_per_million_usd?: number
-  create_cache_per_million_usd?: number
-  per_unit_usd?: number
-  unit: string
-}
-
-export interface ChannelInternalPricingView {
-  mode:
-    | 'per_1m_token'
-    | 'per_call'
-    | 'per_second'
-    | 'per_minute'
-    | 'tiered_table'
-    | 'tiered_expr'
-  billing_expr?: string
-  tiers?: ChannelInternalPricingTierView[]
-  input_per_million_usd?: number
-  output_per_million_usd?: number
-  cache_per_million_usd?: number
-  create_cache_per_million_usd?: number
-  audio_input_per_million_usd?: number
-  audio_output_per_million_usd?: number
-  image_input_per_million_usd?: number
-  thinking_input_per_million_usd?: number
-  thinking_output_per_million_usd?: number
-  thinking_cache_per_million_usd?: number
-  thinking_create_cache_per_million_usd?: number
-  thinking_image_input_per_million_usd?: number
-  multi_input_output_per_million_usd?: number
-  thinking_multi_input_output_per_million_usd?: number
-  per_call_usd?: number
-  per_second_usd?: number
-  per_minute_usd?: number
-  note?: string
-  source?: string
-  discount_group?: string
-  discount_model_group?: string
-  discount_ratio?: number
-  updated_at: number
-}
-
-export interface ChannelPurchaseCostView {
-  pricing: ChannelInternalPricingView
-  verified: boolean
-  source?: string
-  note?: string
-  updated_at?: number
-  status?: string
-  evidence_id?: string
-  evidence_hash?: string
-  source_reference?: string
-  verified_at?: number
-  effective_from?: number
-  effective_until?: number
-}
-
-/** 第 11 章采购成本真实性展示契约（后端 purchase_truth 投影，只读）。 */
-export interface ChannelPurchaseTruthView {
-  status: string
-  status_label: string
-  eligible_for_profit: boolean
-  can_auto_update: boolean
-  legacy_unverified: boolean
-  evidence_id?: string
-  evidence_hash?: string
-  source_reference?: string
-  verified_at?: number
-  effective_from?: number
-  effective_until?: number
-  reason?: string
-}
-
-export interface ChannelModelPricingRecord {
-  channel_id: number
-  model_name: string
-  provider: string
-  model_provider?: string
-  region: string
-  deployment_id: string
-  currency: string
-  pricing_source: string
-  pricing_status: 'official_only' | 'configured' | 'needs_review' | string
-  pricing_version: string
-  price_shape?: string
-  price_supported: boolean
-  fetched_at: number
-  updated_at: number
-  stale: boolean
-  fetched_age_hours: number
-  lifecycle_status?:
-    | 'ACTIVE'
-    | 'UPDATED'
-    | 'DEPRECATED'
-    | 'DISABLED'
-    | 'NOT_FOUND'
-    | 'SYNC_FAILED'
-    | string
-  lifecycle_reason?: string
-  last_seen_at?: number
-  missing_sync_count?: number
-  official?: ChannelOfficialPricingView
-  upstream_quote?: ChannelUpstreamQuoteView
-  internal?: ChannelInternalPricingView
-  purchase?: ChannelPurchaseCostView
-  purchase_truth?: ChannelPurchaseTruthView
-  price_anomalies?: string[]
-}
-
-export interface ChannelModelPricingListResponse {
-  success: boolean
-  message?: string
-  data?: {
-    channel_id: number
-    items: ChannelModelPricingRecord[]
-  }
-}
-
-export interface ChannelModelPricingUpdateResponse {
-  success: boolean
-  message?: string
-  data?: ChannelModelPricingRecord
 }
 
 export interface CopyChannelResponse {
@@ -612,6 +343,10 @@ export interface SearchChannelsParams {
   page_size?: number
 }
 
+export interface ChannelTestParams {
+  test_model?: string
+}
+
 export interface CopyChannelParams {
   suffix?: string
   reset_balance?: boolean
@@ -655,6 +390,34 @@ export interface TagOperationParams {
 // ============================================================================
 // Form Data Types
 // ============================================================================
+
+export interface ChannelFormData {
+  name: string
+  type: number
+  base_url: string
+  key: string
+  openai_organization?: string
+  models: string
+  group: string
+  model_mapping?: string
+  priority?: number
+  weight?: number
+  test_model?: string
+  auto_ban?: number
+  status: number
+  status_code_mapping?: string
+  tag?: string
+  remark?: string
+  setting?: string
+  param_override?: string
+  header_override?: string
+  settings?: string
+  other?: string
+  // Multi-key specific
+  multi_key_mode?: 'single' | 'batch' | 'multi_to_single'
+  multi_key_type?: 'random' | 'polling'
+  batch_add_set_key_prefix_2_name?: boolean
+}
 
 // ============================================================================
 // Add Channel Request (special structure)

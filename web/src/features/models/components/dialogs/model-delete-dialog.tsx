@@ -138,7 +138,9 @@ export function ModelDeleteDialog(props: ModelDeleteDialogProps) {
             disabled={mutation.isPending || !canEditPricing}
             onCheckedChange={(checked) => setRemovePricing(checked === true)}
           />
-          <Label htmlFor={pricingCheckboxId}>{t('Also remove pricing')}</Label>
+          <Label htmlFor={pricingCheckboxId} className=''>
+            {t('Also remove pricing')}
+          </Label>
         </div>
         {(removePricing || !canEditPricing) && (
           <p className='text-muted-foreground text-sm'>

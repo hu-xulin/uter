@@ -26,7 +26,7 @@ import {
   Loader2,
   Eye,
   EyeOff,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'

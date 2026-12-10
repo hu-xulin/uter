@@ -55,7 +55,7 @@ func round2DraftGovDB(t *testing.T) *gorm.DB {
 func round2OldDraft(t *testing.T, db *gorm.DB, name string) Channel {
 	t.Helper()
 	ch := Channel{
-		Type: 65, Name: name, Key: "sk-audit", Status: 0,
+		Type: 1002, Name: name, Key: "sk-audit", Status: 0,
 		CreatedTime:   time.Now().Add(-72 * time.Hour).Unix(),
 		OtherSettings: `{"draft":true}`,
 	}

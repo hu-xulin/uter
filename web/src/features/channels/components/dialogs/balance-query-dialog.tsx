@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw, DollarSign } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { Loader2, RefreshCw, DollarSign } from '@/components/ui/hugeicon-adapter'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -30,13 +30,15 @@ import { Dialog } from '@/components/dialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { IconBadge } from '@/components/ui/icon-badge'
-import { formatCurrencyFromUSD } from '@/lib/currency'
+import { toIntlLocale } from '@/i18n/languages'
 import { formatTimestampToDate } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
 
 import { getCodexUsage, updateChannelBalance } from '../../api'
 import { channelsQueryKeys } from '../../lib'
+import { formatChannelBalanceSummary } from '../../lib/channel-balance'
+import { ChannelBalanceDetails } from '../channel-balance-details'
 import { useChannels } from '../channels-provider'
 import {
   CodexUsageDialog,
@@ -50,7 +52,7 @@ type BalanceQueryDialogProps = {
 }
 
 export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { currentRow, setCurrentRow } = useChannels()
   const queryClient = useQueryClient()
   const [isQuerying, setIsQuerying] = useState(false)
@@ -65,23 +67,17 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
     useState<CodexUsageDialogData | null>(null)
 
   const isCodex = currentRow?.type === 57
-  const codexChannelId = currentRow?.id
-
-  const queryCodexUsage = useCallback(async () => {
-    if (!codexChannelId) return null
-    const res = await getCodexUsage(codexChannelId)
-    if (!res.success) {
-      throw createServerError(res, t('Failed to fetch usage'))
-    }
-    return res
-  }, [codexChannelId, t])
 
   const handleQueryCodexUsage = async () => {
-    if (!currentRow) return
+    const row = currentRow
+    if (!row) return
     setIsQuerying(true)
     try {
-      const res = await queryCodexUsage()
-      if (res) setCodexUsageResponse(res)
+      const res = await getCodexUsage(row.id)
+      if (!res.success) {
+        throw createServerError(res, t('Failed to fetch usage'))
+      }
+      setCodexUsageResponse(res)
     } catch (error: unknown) {
       handleServerError(error, t('Failed to fetch usage'))
     } finally {
@@ -89,32 +85,12 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
     }
   }
 
-  const shouldQueryCodex = props.open && isCodex
-  const [prevShouldQuery, setPrevShouldQuery] = useState(shouldQueryCodex)
-
-  if (shouldQueryCodex !== prevShouldQuery) {
-    setPrevShouldQuery(shouldQueryCodex)
-    if (shouldQueryCodex) setIsQuerying(true)
-  }
-
   useEffect(() => {
-    if (!shouldQueryCodex) return
-    let alive = true
-    void queryCodexUsage()
-      .then((res) => {
-        if (!alive) return
-        if (res) setCodexUsageResponse(res)
-        setIsQuerying(false)
-      })
-      .catch((error: unknown) => {
-        if (!alive) return
-        handleServerError(error, t('Failed to fetch usage'))
-        setIsQuerying(false)
-      })
-    return () => {
-      alive = false
-    }
-  }, [shouldQueryCodex, queryCodexUsage, t])
+    if (!isCodex) return
+    if (!props.open) return
+    handleQueryCodexUsage()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.open, isCodex])
 
   if (!currentRow) return null
 
@@ -135,6 +111,7 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
           ...currentRow,
           balance: newBalance,
           balance_updated_time: now,
+          balance_detail: response.balance_detail ?? currentRow.balance_detail,
         })
 
         // Invalidate queries to refresh the table
@@ -162,11 +139,13 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
     props.onOpenChange(false)
   }
 
+  // The detail is the upstream's own currency and limits, kept on the row.
   const formatBalance = (bal: number) =>
-    formatCurrencyFromUSD(bal, {
+    formatChannelBalanceSummary(currentRow.balance_detail, bal, {
       digitsLarge: 2,
       digitsSmall: 4,
       abbreviate: false,
+      locale: toIntlLocale(i18n.resolvedLanguage || i18n.language),
     })
 
   const formatDate = (timestamp: number) => {
@@ -233,7 +212,7 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
         ) : (
           <>
             {/* Current Balance Display */}
-            <div className='bg-muted/50 rounded-lg border p-4'>
+            <div className='bg-muted-hover rounded-lg border p-4'>
               <div className='text-muted-foreground mb-2 flex items-center gap-2 text-sm'>
                 <IconBadge tone='success' size='xs'>
                   <DollarSign />
@@ -245,6 +224,10 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
                   ? formatBalance(balance)
                   : formatBalance(currentRow.balance)}
               </div>
+              <ChannelBalanceDetails
+                result={currentRow.balance_detail}
+                className='mt-2'
+              />
               <div className='text-muted-foreground mt-2 text-xs'>
                 {t('Last updated:')}{' '}
                 {formatDate(
@@ -261,8 +244,8 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
           onClick={handleQueryBalance}
           disabled={isQuerying}
         >
-          {isQuerying && <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />}
-          {!isQuerying && <RefreshCw className='mr-2 h-4.5 w-4.5' />}
+          {isQuerying && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
+          {!isQuerying && <RefreshCw className='mr-2 h-4 w-4' />}
           {isQuerying ? t('Querying...') : t('Update Balance')}
         </Button>
       </div>

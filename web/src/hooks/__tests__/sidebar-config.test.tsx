@@ -23,6 +23,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { checkIsActive } from '@/components/layout/lib/url-utils'
 import {
+  History,
+  ScrollText,
+} from '@/components/ui/hugeicon-adapter'
+import {
   parseSidebarModulesAdmin,
   serializeSidebarModulesAdmin,
 } from '@/features/system-settings/maintenance/config'
@@ -278,6 +282,20 @@ describe('audit log sidebar entry', () => {
       .map((item) => item.title)
     expect(titles).not.toContain('Usage Logs')
     expect(titles).toContain('Audit Logs')
+  })
+})
+
+describe('日志菜单图标语义区分', () => {
+  it('审计日志用卷宗、任务日志用历史，二者不是同一底层图标', () => {
+    const { result } = renderHook(() => useSidebarData())
+    const general = result.current.navGroups.find(
+      (group) => group.id === 'general'
+    )
+    const audit = general?.items.find((item) => item.title === 'Audit Logs')
+    const task = general?.items.find((item) => item.title === 'Task Logs')
+    expect(audit?.icon).toBe(ScrollText)
+    expect(task?.icon).toBe(History)
+    expect(audit?.icon).not.toBe(task?.icon)
   })
 })
 

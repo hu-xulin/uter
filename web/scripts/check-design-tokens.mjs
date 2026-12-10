@@ -99,6 +99,8 @@ const OVERLAY_ALLOWLIST = [
   /^features\/keys\/components\/api-key-group-combobox\.tsx$/,
   // 渠道优先级拖拽的浮层落点提示。
   /^features\/channels\/components\/channel-priority-drop-hint\.tsx$/,
+  // 渠道设置是从渠道管理复制出的独立页面，含同一浮层落点提示组件。
+  /^features\/channel-settings\/components\/channel-priority-drop-hint\.tsx$/,
   // 投影 Token 的定义本身。
   /^design-system\/tokens\/elevation\.css$/,
 ]

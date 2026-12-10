@@ -49,7 +49,7 @@ import {
   UserCog,
   Info,
   LogIn,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'

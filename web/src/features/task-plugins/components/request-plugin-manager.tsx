@@ -35,7 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { getTaskPluginOptions } from '@/features/channels/api'
+import { getTaskPluginOptions } from '@/features/channel-settings/api'
 
 import {
   dryRunRequestPlugins,

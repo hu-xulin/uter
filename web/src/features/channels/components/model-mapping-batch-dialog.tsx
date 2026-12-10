@@ -16,25 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronRight } from 'lucide-react'
-/*
-Copyright (C) 2023-2026 Uter.ai
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@uter.ai
-*/
+import { ArrowRight } from '@/components/ui/hugeicon-adapter'
 import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -83,7 +65,6 @@ type ModelMappingBatchDialogProps = {
   upstreamModels?: string[]
   channelModels: string[]
   initialSource?: ModelMappingBatchSource
-  substitutedModels?: Record<string, string>
   onApply: (result: ModelMappingBatchResult) => void
 }
 
@@ -144,7 +125,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
         'Users call the model on the left. The platform forwards the request to the upstream model on the right.'
       )}
       contentClassName='sm:max-w-4xl'
-      bodyClassName='flex flex-col gap-6'
+      bodyClassName='flex flex-col gap-5'
       footer={
         <>
           <Button
@@ -232,7 +213,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
           aria-labelledby={`${id}-models`}
           className='flex min-w-0 flex-col gap-3'
         >
-          <h3 id={`${id}-models`} className='text-lg font-semibold'>
+          <h3 id={`${id}-models`} className='text-base font-semibold font-semibold'>
             {direction === 'upstream'
               ? t('1. Select upstream models')
               : t('1. Select models users call')}
@@ -277,7 +258,6 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
             existingModels={candidates}
             onChange={setSelected}
             showChanges={false}
-            substitutedModels={props.substitutedModels}
             summaryText={
               source === 'channel'
                 ? t('Current models: {{count}}', { count: candidates.length })
@@ -289,7 +269,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
           aria-labelledby={`${id}-naming`}
           className='flex min-w-0 flex-col gap-3'
         >
-          <h3 id={`${id}-naming`} className='text-lg font-semibold'>
+          <h3 id={`${id}-naming`} className='text-base font-semibold font-semibold'>
             {direction === 'upstream'
               ? t('2. Set names users call')
               : t('2. Set upstream model names')}
@@ -368,7 +348,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
             aria-labelledby={`${id}-preview`}
             className='mt-2 flex min-w-0 flex-col gap-3 rounded-lg border p-3'
           >
-            <h3 id={`${id}-preview`} className='text-lg font-semibold'>
+            <h3 id={`${id}-preview`} className='text-base font-semibold font-semibold'>
               {t('3. Review mappings')}
             </h3>
             <div className='text-muted-foreground grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 text-xs'>
@@ -379,7 +359,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
             {derivation.pairs.length > 0 && hasRule && (
               <ul
                 aria-label={t('Preview')}
-                className='text-mono flex max-h-56 flex-col gap-2 overflow-y-auto font-mono'
+                className='flex max-h-56 flex-col gap-2 overflow-y-auto font-mono text-xs'
               >
                 {derivation.pairs.map((pair) => (
                   <li
@@ -387,10 +367,7 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
                     className='grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2'
                   >
                     <span className='min-w-0 wrap-anywhere'>{pair.from}</span>
-                    <ChevronRight
-                      className='size-4 shrink-0'
-                      aria-hidden='true'
-                    />
+                    <ArrowRight className='size-4 shrink-0' aria-hidden='true' />
                     <span className='min-w-0 wrap-anywhere'>{pair.to}</span>
                   </li>
                 ))}
@@ -431,7 +408,10 @@ export function ModelMappingBatchDialog(props: ModelMappingBatchDialogProps) {
                 checked={syncModels}
                 onCheckedChange={(checked) => setSyncModels(checked === true)}
               />
-              <FieldLabel htmlFor={`${id}-sync`} className='font-normal'>
+              <FieldLabel
+                htmlFor={`${id}-sync`}
+                className='font-normal'
+              >
                 {t(
                   'Publish the request names and remove the raw upstream names from the model list'
                 )}

@@ -32,12 +32,20 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { Form } from '@/components/ui/form'
 import { api } from '@/lib/api'
 
-import { CHANNEL_TYPE_SUB2API, CHANNEL_TYPE_TASK_PLUGIN } from '../../constants'
+import {
+  CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_SUB2API,
+  CHANNEL_TYPE_TASK_PLUGIN,
+} from '../../constants'
 import { CHANNEL_TYPE_ADVANCED_CUSTOM } from '../../lib/advanced-custom'
 import {
   CHANNEL_FORM_DEFAULT_VALUES,
+  transformChannelToFormDefaults,
+  transformFormDataToCreatePayload,
+  transformFormDataToUpdatePayload,
   type ChannelFormValues,
 } from '../../lib/channel-form'
+import { channelSchema } from '../../types'
 import { ChannelQuickOptions } from '../channel-quick-options'
 import type { PassthroughKind } from '../dialogs/passthrough-warning-dialog'
 
@@ -216,6 +224,43 @@ describe('header passthrough quick option', () => {
 })
 
 describe('body passthrough quick option', () => {
+  test.each([
+    { channelType: 1, enabled: true },
+    { channelType: CHANNEL_TYPE_ADVANCED_CUSTOM, enabled: true },
+    { channelType: CHANNEL_TYPE_ADVANCED_CUSTOM, enabled: false },
+    { channelType: CHANNEL_TYPE_ADVANCED_CUSTOM, enabled: undefined },
+  ])(
+    'channel type $channelType preserves body passthrough $enabled through create, update and reload',
+    ({ channelType, enabled }) => {
+      const channel = channelSchema.parse({
+        id: 42,
+        name: 'Body passthrough channel',
+        type: channelType,
+        key: '',
+        status: 1,
+        created_time: 0,
+        test_time: 0,
+        response_time: 0,
+        balance_updated_time: 0,
+        setting: JSON.stringify({ pass_through_body_enabled: enabled }),
+      })
+      const values = transformChannelToFormDefaults(channel)
+      const payloads = [
+        transformFormDataToCreatePayload(values).channel,
+        transformFormDataToUpdatePayload(values, channel.id),
+      ]
+      for (const payload of payloads) {
+        expect(
+          JSON.parse(payload.setting ?? '{}').pass_through_body_enabled
+        ).toBe(enabled === true)
+        expect(
+          transformChannelToFormDefaults({ ...channel, ...payload })
+            .pass_through_body_enabled
+        ).toBe(enabled === true)
+      }
+    }
+  )
+
   test('enabling asks for confirmation and disabling does not', async () => {
     const user = userEvent.setup()
     const confirm = vi.fn(() => Promise.resolve(true))
@@ -274,18 +319,21 @@ test('task plugin channels hide both passthrough switches', () => {
 describe('responses websocket quick option', () => {
   const WEBSOCKET_SWITCH = { name: 'Responses WebSocket' }
 
-  test.each([1, 57, CHANNEL_TYPE_ADVANCED_CUSTOM, CHANNEL_TYPE_SUB2API])(
-    'is offered for channel type %s',
-    (channelType) => {
-      render(
-        <QuickOptionsHarness
-          channelType={channelType}
-          confirm={() => Promise.resolve(true)}
-        />
-      )
-      expect(screen.getByRole('switch', WEBSOCKET_SWITCH)).toBeInTheDocument()
-    }
-  )
+  test.each([
+    1,
+    57,
+    CHANNEL_TYPE_ADVANCED_CUSTOM,
+    CHANNEL_TYPE_SUB2API,
+    CHANNEL_TYPE_NEW_API,
+  ])('is offered for channel type %s', (channelType) => {
+    render(
+      <QuickOptionsHarness
+        channelType={channelType}
+        confirm={() => Promise.resolve(true)}
+      />
+    )
+    expect(screen.getByRole('switch', WEBSOCKET_SWITCH)).toBeInTheDocument()
+  })
 
   test.each([14, CHANNEL_TYPE_TASK_PLUGIN])(
     'is hidden for channel type %s',

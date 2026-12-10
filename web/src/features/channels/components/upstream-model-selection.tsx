@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ArrowRightLeft, ChevronDown, Info } from 'lucide-react'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { ArrowRightLeft, ChevronDown, Info } from '@/components/ui/hugeicon-adapter'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
@@ -38,23 +38,18 @@ import {
 } from '@/components/ui/tooltip'
 
 import {
-  MODEL_ANNOTATION_NO_CHANNEL_PRICE,
-  MODEL_ANNOTATION_NO_OFFICIAL_PRICE,
-  MODEL_ANNOTATION_SUBSTITUTED,
-  categorizeModelsBySection,
+  categorizeModels,
   categorizeModelsWithRedirect,
-  collectModelAnnotations,
-  isModelAnnotated,
-  type ModelAnnotations,
-  type ModelSectionGroup,
   normalizeModelName,
-  selectableModels,
 } from '../lib'
 
-// 模型列表固定展示约 10 行，其余内容在列表内滚动，避免一次展开几十个
-// 模型把抽屉整体撑长、需要多次滚动页面才能看到底部。
-const MODEL_LIST_SCROLL_CLASS =
-  'max-h-[17.5rem] space-y-2 overflow-y-auto overscroll-contain'
+function sortedModelCategories(models: string[]): [string, string[]][] {
+  return Object.entries(categorizeModels(models)).sort(([a], [b]) => {
+    if (a === 'Other') return 1
+    if (b === 'Other') return -1
+    return a.localeCompare(b, undefined, { sensitivity: 'base' })
+  })
+}
 
 type ModelCategoryProps = {
   name: string
@@ -64,9 +59,6 @@ type ModelCategoryProps = {
   onChange: (models: string[]) => void
   onRedirectModel?: (model: string) => void
   aliases?: Record<string, string>
-  priceAnomalies?: Record<string, string[]>
-  /** 价格标注（无官方价/无渠道价）的统一视图，标注模型只允许取消勾选。 */
-  annotations?: ModelAnnotations
 }
 
 function ModelCategory(props: ModelCategoryProps) {
@@ -74,15 +66,10 @@ function ModelCategory(props: ModelCategoryProps) {
   const categoryName = props.name === 'Other' ? t('Other') : props.name
   const id = useId()
   const selected = new Set(props.selected)
-  // 三类标注模型（被替换/无官方价/无渠道价）恒禁选：既不能被新勾选，也不能
-  // 保持选中。上层 UpstreamModelSelection 会在渲染时把已选中的标注模型剔除，
-  // 这里再做一层防御，确保任何入口都不会让标注模型进入选中集合。
-  const selectable = props.annotations
-    ? selectableModels(props.models, props.annotations)
-    : props.models
-  const selectedCount = selectable.filter((model) => selected.has(model)).length
-  const allSelected =
-    selectable.length > 0 && selectable.every((model) => selected.has(model))
+  const selectedCount = props.models.filter((model) =>
+    selected.has(model)
+  ).length
+  const allSelected = selectedCount === props.models.length
 
   return (
     <Collapsible defaultOpen className='@container rounded-lg border'>
@@ -95,7 +82,7 @@ function ModelCategory(props: ModelCategoryProps) {
           indeterminate={selectedCount > 0 && !allSelected}
           onCheckedChange={(checked) => {
             if (checked) {
-              props.onChange([...new Set([...props.selected, ...selectable])])
+              props.onChange([...new Set([...props.selected, ...props.models])])
             } else {
               props.onChange(
                 props.selected.filter((model) => !props.models.includes(model))
@@ -118,171 +105,76 @@ function ModelCategory(props: ModelCategoryProps) {
           <span className='text-muted-foreground ml-auto text-xs'>
             {selectedCount} / {props.models.length}
           </span>
-          <ChevronDown className='size-4.5' aria-hidden='true' />
+          <ChevronDown className='size-4' aria-hidden='true' />
         </CollapsibleTrigger>
       </div>
       <CollapsibleContent className='border-t px-3 py-2'>
         <div className='grid gap-2 @lg:grid-cols-2'>
-          {props.models.map((model) => {
-            // 标注模型恒禁选：不允许新勾选，也不允许保持选中。
-            const annotationLocked =
-              !!props.annotations && isModelAnnotated(model, props.annotations)
-            return (
-              <div key={model} className='flex min-w-0 items-start gap-2'>
-                <Checkbox
-                  id={`${id}-${model}`}
-                  className='mt-0.5 shrink-0'
-                  checked={selected.has(model)}
-                  disabled={annotationLocked}
-                  onCheckedChange={(checked) =>
-                    props.onChange(
-                      checked
-                        ? [...props.selected, model]
-                        : props.selected.filter((item) => item !== model)
-                    )
-                  }
-                />
-                <Label
-                  htmlFor={`${id}-${model}`}
-                  className={`min-w-0 text-sm font-normal break-all ${
-                    annotationLocked
-                      ? 'cursor-not-allowed opacity-60'
-                      : 'cursor-pointer'
-                  }`}
+          {props.models.map((model) => (
+            <div key={model} className='flex min-w-0 items-start gap-2'>
+              <Checkbox
+                id={`${id}-${model}`}
+                className='mt-0.5 shrink-0'
+                checked={selected.has(model)}
+                onCheckedChange={(checked) =>
+                  props.onChange(
+                    checked
+                      ? [...props.selected, model]
+                      : props.selected.filter((item) => item !== model)
+                  )
+                }
+              />
+              <Label
+                htmlFor={`${id}-${model}`}
+                className='min-w-0 cursor-pointer text-sm font-normal break-all'
+              >
+                {model}
+              </Label>
+              {props.aliases?.[model] && (
+                <Badge
+                  variant='outline'
+                  aria-label={t('Published as {{model}}', {
+                    model: props.aliases[model],
+                  })}
+                  title={t('Published as {{model}}', {
+                    model: props.aliases[model],
+                  })}
+                  className='max-w-40 shrink-0 truncate font-normal'
                 >
-                  {model}
-                </Label>
-                {props.aliases?.[model] && (
-                  <Badge
-                    variant='outline'
-                    aria-label={t('Published as {{model}}', {
-                      model: props.aliases[model],
-                    })}
-                    title={t('Published as {{model}}', {
-                      model: props.aliases[model],
-                    })}
-                    className='max-w-40 shrink-0 truncate font-normal'
-                  >
-                    {props.aliases[model]}
-                  </Badge>
-                )}
-                {(props.annotations?.[normalizeModelName(model)] ?? []).map(
-                  (code) => {
-                    let label = ''
-                    if (code === MODEL_ANNOTATION_SUBSTITUTED) {
-                      label = t('Substituted (confirmed)')
-                    } else if (code === MODEL_ANNOTATION_NO_OFFICIAL_PRICE) {
-                      label = t('No official price (confirmed)')
-                    } else if (code === MODEL_ANNOTATION_NO_CHANNEL_PRICE) {
-                      label = t('No channel price (confirmed)')
+                  {props.aliases[model]}
+                </Badge>
+              )}
+              {props.redirectOnly.has(normalizeModelName(model)) && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Info className='size-4 shrink-0 text-warning' />
                     }
-                    if (!label) return null
-                    return (
-                      <Badge
-                        key={code}
-                        variant='outline'
-                        aria-label={label}
-                        title={label}
-                        className='max-w-40 shrink-0 truncate font-normal'
-                      >
-                        {label}
-                      </Badge>
-                    )
-                  }
-                )}
-                {props.redirectOnly.has(normalizeModelName(model)) && (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={<Info className='text-warning size-4 shrink-0' />}
-                    />
-                    <TooltipContent>
-                      {t('From model redirect, not yet added to models list')}
-                    </TooltipContent>
-                  </Tooltip>
-                )}
-                {props.onRedirectModel && (
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='icon-xs'
-                    className='text-muted-foreground hover:text-foreground -my-1 ml-auto shrink-0'
-                    aria-label={t('Redirect {{model}}', { model })}
-                    title={t('Set up redirect')}
-                    onClick={() => props.onRedirectModel?.(model)}
-                  >
-                    <ArrowRightLeft aria-hidden='true' />
-                  </Button>
-                )}
-              </div>
-            )
-          })}
+                  />
+                  <TooltipContent>
+                    {t('From model redirect, not yet added to models list')}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+              {props.onRedirectModel && (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
+                  className='text-muted-foreground hover:text-foreground -my-1 ml-auto shrink-0'
+                  aria-label={t('Redirect {{model}}', { model })}
+                  title={t('Set up redirect')}
+                  onClick={() => props.onRedirectModel?.(model)}
+                >
+                  <ArrowRightLeft aria-hidden='true' />
+                </Button>
+              )}
+            </div>
+          ))}
         </div>
       </CollapsibleContent>
     </Collapsible>
   )
-}
-
-type ModelGroupsProps = {
-  models: string[]
-  selected: string[]
-  redirectOnly: Set<string>
-  onChange: (models: string[]) => void
-  onRedirectModel?: (model: string) => void
-  aliases?: Record<string, string>
-  priceAnomalies?: Record<string, string[]>
-  providerByModel?: Record<string, string>
-  annotations?: ModelAnnotations
-}
-
-function ModelGroups(props: ModelGroupsProps) {
-  const groups = categorizeModelsBySection(props.models, props.providerByModel)
-  const hasSections = groups.some((group) => group.secondary)
-
-  if (!hasSections) {
-    return groups.map((group) => (
-      <ModelCategory
-        key={group.primary}
-        name={group.primary}
-        models={group.models}
-        selected={props.selected}
-        redirectOnly={props.redirectOnly}
-        onChange={props.onChange}
-        onRedirectModel={props.onRedirectModel}
-        aliases={props.aliases}
-        priceAnomalies={props.priceAnomalies}
-        annotations={props.annotations}
-      />
-    ))
-  }
-
-  const primaryGroups = new Map<string, ModelSectionGroup[]>()
-  for (const group of groups) {
-    const children = primaryGroups.get(group.primary) ?? []
-    children.push(group)
-    primaryGroups.set(group.primary, children)
-  }
-
-  return [...primaryGroups.entries()].map(([primary, children]) => (
-    <div key={primary} className='space-y-2'>
-      <div className='text-muted-foreground px-1 font-medium'>{primary}</div>
-      <div className='border-border ml-1 space-y-2 border-l pl-3'>
-        {children.map((group) => (
-          <ModelCategory
-            key={`${group.primary}/${group.secondary ?? ''}`}
-            name={group.secondary ?? group.primary}
-            models={group.models}
-            selected={props.selected}
-            redirectOnly={props.redirectOnly}
-            onChange={props.onChange}
-            onRedirectModel={props.onRedirectModel}
-            aliases={props.aliases}
-            priceAnomalies={props.priceAnomalies}
-            annotations={props.annotations}
-          />
-        ))}
-      </div>
-    </div>
-  ))
 }
 
 type ChangeTab = 'new' | 'existing' | 'removed'
@@ -300,40 +192,16 @@ type UpstreamModelSelectionProps = {
   onRedirectModel?: (model: string) => void
   /** Upstream model name to the request name it is published under. */
   aliases?: Record<string, string>
-  /** Confirmed price absences by normalized model name. */
-  priceAnomalies?: Record<string, string[]>
-  /** Upstream model family from the catalog, keyed by normalized model name. */
-  providerByModel?: Record<string, string>
-  /** 被替换事实：requested model -> returned model，用于「被替换」标注与禁选。 */
-  substitutedModels?: Record<string, string>
 }
 
 export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
   const { t } = useTranslation()
-  const { onChange } = props
   const [search, setSearch] = useState('')
-  const annotations = useMemo(
-    () =>
-      collectModelAnnotations(props.priceAnomalies, props.substitutedModels),
-    [props.priceAnomalies, props.substitutedModels]
-  )
-  // 标准：带任一标注（被替换/无官方价/无渠道价）的模型必须自动取消选中。
-  // 这里计算净化后的选中集合供展示与计数；并通过 effect 把剔除结果上报给
-  // 受控父组件，使标注模型真正从选中集合移除（而非仅视觉隐藏）。effect 幂等：
-  // 剔除后 props.selected 不再含标注模型，不会再次触发。
-  const effectiveSelected = useMemo(
-    () => selectableModels(props.selected, annotations),
-    [props.selected, annotations]
-  )
-  useEffect(() => {
-    if (effectiveSelected.length === props.selected.length) return
-    onChange(effectiveSelected)
-  }, [effectiveSelected, props.selected, onChange])
   // Keep models seen in this picker session available even after deselection.
-  const [candidateModels, setCandidateModels] = useState(effectiveSelected)
+  const [candidateModels, setCandidateModels] = useState(props.selected)
   const candidateSet = new Set(candidateModels)
-  if (effectiveSelected.some((model) => !candidateSet.has(model))) {
-    setCandidateModels([...new Set([...candidateModels, ...effectiveSelected])])
+  if (props.selected.some((model) => !candidateSet.has(model))) {
+    setCandidateModels([...new Set([...candidateModels, ...props.selected])])
   }
   const categorized = useMemo(() => {
     const classification = categorizeModelsWithRedirect(
@@ -366,9 +234,6 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
         model.toLowerCase().includes(keyword)
     )
     return {
-      // `models` is the normalized, de-duplicated full set and is NOT affected
-      // by the search keyword — it backs the global select-all action.
-      models,
       filtered,
       existing,
       added,
@@ -385,11 +250,6 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
   ])
 
   const showChanges = props.showChanges ?? true
-  const selectedSet = new Set(effectiveSelected)
-  const selectableAll = selectableModels(categorized.models, annotations)
-  const allSelected =
-    selectableAll.length > 0 &&
-    selectableAll.every((model) => selectedSet.has(model))
   const counts = {
     new: categorized.added.length,
     existing: categorized.existing.length,
@@ -423,45 +283,25 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
       />
       {!showChanges && (
         <div className='flex items-center justify-between gap-2'>
-          <span className='text-muted-foreground min-w-0 truncate text-xs'>
+          <span className='text-muted-foreground text-xs'>
             {props.summaryText ??
               t('Fetched {{count}} models', { count: props.models.length })}
           </span>
-          <span className='flex shrink-0 items-center gap-2'>
-            {search.trim().length > 0 && (
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                disabled={!categorized.filtered.length}
-                onClick={() =>
-                  props.onChange([
-                    ...new Set([
-                      ...effectiveSelected,
-                      ...selectableModels(categorized.filtered, annotations),
-                    ]),
-                  ])
-                }
-              >
-                {t('Select all matching models')}
-              </Button>
-            )}
+          {search.trim().length > 0 && (
             <Button
               type='button'
               variant='outline'
               size='sm'
-              disabled={!categorized.models.length}
+              disabled={!categorized.filtered.length}
               onClick={() =>
-                props.onChange(
-                  allSelected
-                    ? []
-                    : [...new Set([...effectiveSelected, ...selectableAll])]
-                )
+                props.onChange([
+                  ...new Set([...props.selected, ...categorized.filtered]),
+                ])
               }
             >
-              {allSelected ? t('Clear selection') : t('Select all models')}
+              {t('Select all matching models')}
             </Button>
-          </span>
+          )}
         </div>
       )}
       {showChanges ? (
@@ -497,34 +337,47 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
               </TabsTrigger>
             )}
           </TabsList>
-          <TabsContent value='new' className={MODEL_LIST_SCROLL_CLASS}>
-            <ModelGroups
-              models={categorized.added}
-              selected={effectiveSelected}
-              redirectOnly={categorized.redirectOnly}
-              onChange={props.onChange}
-              onRedirectModel={props.onRedirectModel}
-              aliases={props.aliases}
-              priceAnomalies={props.priceAnomalies}
-              providerByModel={props.providerByModel}
-              annotations={annotations}
-            />
+          <TabsContent
+            value='new'
+            className='max-h-96 space-y-2 overflow-y-auto'
+          >
+            {sortedModelCategories(categorized.added).map(([name, models]) => (
+              <ModelCategory
+                key={name}
+                name={name}
+                models={models}
+                selected={props.selected}
+                redirectOnly={categorized.redirectOnly}
+                onChange={props.onChange}
+                onRedirectModel={props.onRedirectModel}
+                aliases={props.aliases}
+              />
+            ))}
           </TabsContent>
-          <TabsContent value='existing' className={MODEL_LIST_SCROLL_CLASS}>
-            <ModelGroups
-              models={categorized.existing}
-              selected={effectiveSelected}
-              redirectOnly={categorized.redirectOnly}
-              onChange={props.onChange}
-              onRedirectModel={props.onRedirectModel}
-              aliases={props.aliases}
-              priceAnomalies={props.priceAnomalies}
-              providerByModel={props.providerByModel}
-              annotations={annotations}
-            />
+          <TabsContent
+            value='existing'
+            className='max-h-96 space-y-2 overflow-y-auto'
+          >
+            {sortedModelCategories(categorized.existing).map(
+              ([name, models]) => (
+                <ModelCategory
+                  key={name}
+                  name={name}
+                  models={models}
+                  selected={props.selected}
+                  redirectOnly={categorized.redirectOnly}
+                  onChange={props.onChange}
+                  onRedirectModel={props.onRedirectModel}
+                  aliases={props.aliases}
+                />
+              )
+            )}
           </TabsContent>
           {categorized.removed.length > 0 && (
-            <TabsContent value='removed' className={MODEL_LIST_SCROLL_CLASS}>
+            <TabsContent
+              value='removed'
+              className='max-h-96 space-y-2 overflow-y-auto'
+            >
               <p className='text-muted-foreground text-sm'>
                 {t(
                   'These models were not returned by the upstream. Uncheck to remove them, or select them again before saving. Model mapping source aliases are excluded.'
@@ -533,30 +386,29 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
               <ModelCategory
                 name={t('Removed')}
                 models={categorized.removed}
-                selected={effectiveSelected}
+                selected={props.selected}
                 redirectOnly={categorized.redirectOnly}
                 onChange={props.onChange}
                 onRedirectModel={props.onRedirectModel}
                 aliases={props.aliases}
-                priceAnomalies={props.priceAnomalies}
-                annotations={annotations}
               />
             </TabsContent>
           )}
         </Tabs>
       ) : (
-        <div className={MODEL_LIST_SCROLL_CLASS}>
-          <ModelGroups
-            models={categorized.filtered}
-            selected={effectiveSelected}
-            redirectOnly={categorized.redirectOnly}
-            onChange={props.onChange}
-            onRedirectModel={props.onRedirectModel}
-            aliases={props.aliases}
-            priceAnomalies={props.priceAnomalies}
-            providerByModel={props.providerByModel}
-            annotations={annotations}
-          />
+        <div className='max-h-96 space-y-2 overflow-y-auto'>
+          {sortedModelCategories(categorized.filtered).map(([name, models]) => (
+            <ModelCategory
+              key={name}
+              name={name}
+              models={models}
+              selected={props.selected}
+              redirectOnly={categorized.redirectOnly}
+              onChange={props.onChange}
+              onRedirectModel={props.onRedirectModel}
+              aliases={props.aliases}
+            />
+          ))}
           {!categorized.filtered.length && (
             <p className='text-muted-foreground py-3 text-sm'>
               {t('No matching items')}
@@ -565,7 +417,7 @@ export function UpstreamModelSelection(props: UpstreamModelSelectionProps) {
         </div>
       )}
       <p className='text-muted-foreground text-sm'>
-        {t('{{n}} model(s) selected', { n: effectiveSelected.length })}
+        {t('{{n}} model(s) selected', { n: props.selected.length })}
       </p>
     </div>
   )

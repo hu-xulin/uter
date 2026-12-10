@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -27,11 +27,11 @@ import { Text } from '@/design-system'
 import { handleServerError } from '@/lib/handle-server-error'
 import {
   BailianV2MirrorCard,
-} from '@/features/channels/components/bailian-v2-mirror-card'
+} from '@/features/channel-settings/components/bailian-v2-mirror-card'
 import {
   getBailianV2Matrix,
   syncBailianV2Mirror,
-} from '@/features/channels/lib/bailian-v2-mirror'
+} from '@/features/channel-settings/lib/bailian-v2-mirror'
 
 import { SettingsSection } from '../components/settings-section'
 import { BailianV2ConfigForms } from './bailian-v2-config-forms'

@@ -21,10 +21,10 @@ import {
   ArrowUpRight,
   TrendingDown,
   TrendingUp,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
-import { colorIconName, getLobeIcon } from '@/lib/lobe-icon'
+import { getLobeIcon, resolveModelIconKey } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 
 import type { RankingMover } from '../types'
@@ -112,7 +112,10 @@ function MoverRow(props: { row: RankingMover; intent: 'up' | 'down' }) {
   return (
     <li className='flex items-center gap-3 px-4 py-2'>
       <span className='shrink-0'>
-        {getLobeIcon(colorIconName(props.row.model_icon), 20)}
+        {getLobeIcon(
+          resolveModelIconKey(props.row.model_icon, props.row.model_name),
+          20
+        )}
       </span>
       <div className='min-w-0 flex-1'>
         <ModelLink

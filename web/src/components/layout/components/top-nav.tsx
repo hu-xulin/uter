@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Link, useLocation } from '@tanstack/react-router'
-import { Menu } from 'lucide-react'
+import { Menu } from '@/components/ui/hugeicon-adapter'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 

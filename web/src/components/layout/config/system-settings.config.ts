@@ -19,16 +19,16 @@ For commercial licensing, please contact support@uter.ai
 import type { TFunction } from 'i18next'
 import {
   Box,
-  Route,
+  Browser,
   CreditCard,
   Layout,
-  LayoutTemplate,
+  Puzzle,
   Server,
-  Settings,
   Shield,
   ShieldAlert,
+  Target,
   Wrench,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 
 import { getAuthSectionNavItems } from '@/features/system-settings/auth/section-registry.tsx'
 import { getBillingSectionNavItems } from '@/features/system-settings/billing/section-registry.tsx'
@@ -61,7 +61,7 @@ function getSystemSettingsNavGroups(t: TFunction): NavGroup[] {
       items: [
         {
           title: t('Site & Branding'),
-          icon: Settings,
+          icon: Browser,
           items: getSiteSectionNavItems(t),
         },
         {
@@ -77,16 +77,34 @@ function getSystemSettingsNavGroups(t: TFunction): NavGroup[] {
         {
           title: t('Channel Management'),
           icon: Server,
-          items: getChannelSectionNavItems(t),
+          items: [
+            // Channel Settings is the first entry under Channel Management.
+            // It holds the shared provider credentials that the per-provider
+            // pages below read from when they prefill a new channel, so it is
+            // reached before those pages rather than living at the top level.
+            {
+              title: t('Channel Settings'),
+              url: '/system-settings/channel-settings',
+            },
+            ...getChannelSectionNavItems(t),
+          ],
         },
         {
           title: t('Model management'),
           icon: Box,
-          items: getModelsSectionNavItems(t),
+          items: [
+            // Model Settings is the first entry under Model management so the
+            // model catalog stays next to its global configuration sections.
+            {
+              title: t('Model Settings'),
+              url: '/system-settings/model-settings',
+            },
+            ...getModelsSectionNavItems(t),
+          ],
         },
         {
           title: t('Request policies'),
-          icon: Route,
+          icon: Target,
           items: getPolicySectionNavItems(t),
         },
         {
@@ -106,7 +124,7 @@ function getSystemSettingsNavGroups(t: TFunction): NavGroup[] {
         },
         {
           title: t('Product Prototypes'),
-          icon: LayoutTemplate,
+          icon: Puzzle,
           url: PRODUCT_PROTOTYPE_URL,
         },
       ],

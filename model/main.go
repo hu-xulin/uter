@@ -380,6 +380,10 @@ func migrateDB() error {
 
 	err := DB.AutoMigrate(
 		&Channel{},
+		&ChannelSetting{},
+		&ModelSetting{},
+		&ModelSettingVendor{},
+		&ModelSettingVendorMergeRule{},
 		&Token{},
 		&User{},
 		&UserSession{},
@@ -460,6 +464,12 @@ func migrateDB() error {
 	if err := MigrateSchemaUp(DB); err != nil {
 		return fmt.Errorf("versioned schema migration failed: %w", err)
 	}
+	// Move the five Uter-owned branded channels out of the legacy 64-68 range
+	// before any scheduler/pricing/autoupdate migration reads channel types.
+	// Existing rows keep their IDs, groups and credentials; only type changes.
+	if _, err := MigrateUterCustomChannelTypes(DB); err != nil {
+		return fmt.Errorf("uter branded channel type remap failed: %w", err)
+	}
 	// 精确金额/汇率字段回填：只填空、不覆盖。历史 float64 汇率转成 decimal
 	// 是近似值（非原始精度），报告在 MigrateFXDecimalFields 返回。任何失败
 	// 中止启动，避免新计算路径读到半迁移的数据。
@@ -508,6 +518,11 @@ func migrateDB() error {
 	// 模型图标回填同样排在 AutoMigrate 之后：models 表已就绪，且要在定价广场与
 	// 管理端列表读模型元数据之前完成，否则首屏仍会显示首字母占位。
 	if err := migrateModelIcons(DB); err != nil {
+		return err
+	}
+	// 模型设置页的独立厂商表：仅在空表时从 vendors 复制一份初始数据，
+	// 之后两页的增删改各自独立，不再互相覆盖。
+	if err := SeedModelSettingVendors(); err != nil {
 		return err
 	}
 	if err := EnsureLegacyAccessTokenRetireAt(common.GetTimestamp()); err != nil {

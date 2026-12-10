@@ -91,6 +91,10 @@ type Pricing struct {
 	// ChannelPriceName is the enabled channel whose configured sale price is
 	// shown on the plaza. Empty means the global price is displayed.
 	ChannelPriceName string `json:"channel_price_name,omitempty"`
+	// ChannelPriceProvider is that channel's provider identity (uterroute /
+	// uterapi / ...). The plaza uses it only to pick a display rule, never to
+	// compute a price.
+	ChannelPriceProvider string `json:"channel_price_provider,omitempty"`
 	// ChannelOfficial* describes the same channel's official list price. The
 	// plaza compares Uter's channel-derived price against this basis, not
 	// against an unrelated catalogue price.
@@ -223,7 +227,11 @@ type PricingChannelPrice struct {
 	Name      string `json:"name"`
 	// ModelProvider travels with the single canonical display contract so the
 	// plaza and the comparison API can apply the same Bailian identity gate.
-	ModelProvider            string  `json:"model_provider,omitempty"`
+	ModelProvider string `json:"model_provider,omitempty"`
+	// ChannelProvider 是承载该价格的渠道类型身份（如 uterroute）。定价卡片
+	// 用它决定维度可见性规则：优特-Router 只看 Router销售价是否有值，
+	// 其他渠道沿用「平台价或官方价」双侧判定。它只用于展示分支，不参与计价。
+	ChannelProvider          string  `json:"channel_provider,omitempty"`
 	ModelRatio               float64 `json:"model_ratio,omitempty"`
 	CompletionRatio          float64 `json:"completion_ratio,omitempty"`
 	ModelPrice               float64 `json:"model_price,omitempty"`
@@ -1629,6 +1637,7 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 		ChannelID:                  price.channelID,
 		Name:                       name,
 		ModelProvider:              price.modelProvider,
+		ChannelProvider:            price.provider,
 		Status:                     price.status,
 		Region:                     price.region,
 		DeploymentID:               price.deploymentID,
@@ -1728,6 +1737,7 @@ func channelPriceDisplayView(name string, price channelInternalPrice) PricingCha
 // ratio/billing-expression settings must not override a billable channel price.
 func applyChannelPriceDisplay(pricing *Pricing, entry PricingChannelPrice) bool {
 	pricing.ChannelPriceName = entry.Name
+	pricing.ChannelPriceProvider = entry.ChannelProvider
 	pricing.ModelProvider = entry.ModelProvider
 	pricing.ChannelPricingStatus = entry.Status
 	pricing.PriceComparisonScope = entry.ComparisonScope

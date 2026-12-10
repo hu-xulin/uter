@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useNavigate } from '@tanstack/react-router'
-import { Wallet, LogOut, Settings, ShieldCheck } from 'lucide-react'
+import { Wallet, LogOut, Settings, ShieldCheck } from '@/components/ui/hugeicon-adapter'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 

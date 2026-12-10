@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { KeyRound } from 'lucide-react'
-import { type ReactNode, useId } from 'react'
+import { KeyRound } from '@/components/ui/hugeicon-adapter'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -31,15 +31,12 @@ type ChannelApiAccessSectionProps = {
 
 export function ChannelApiAccessSection(props: ChannelApiAccessSectionProps) {
   const { t } = useTranslation()
-  const headingId = useId()
 
   return (
-    <SideDrawerSection ariaLabelledBy={headingId} className='gap-6'>
+    <SideDrawerSection>
       <SideDrawerSectionHeader
-        headingId={headingId}
         title={t('Credentials')}
-        // 原先副标题写的是「Authentication」，与下方 ChannelAuthSection
-        // 的子分组标题完全重复；去掉后标题层级变为「凭证 → 身份验证」。
+        description={t('Authentication')}
         icon={<KeyRound className='h-4 w-4' aria-hidden='true' />}
         iconTone='success'
       />

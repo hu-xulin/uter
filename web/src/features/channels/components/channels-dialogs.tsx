@@ -17,8 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { CHANNEL_TYPE_VLLM, CHANNEL_TYPE_SGLANG } from '../constants'
-import { useChannelModelSubstitutions } from '../hooks/use-channel-model-substitutions'
-import { useChannelPriceAnomalies } from '../hooks/use-channel-price-anomalies'
 import { useChannels } from './channels-provider'
 import { BalanceQueryDialog } from './dialogs/balance-query-dialog'
 import { ChannelTestDialog } from './dialogs/channel-test-dialog'
@@ -34,14 +32,6 @@ import { ChannelMutateDrawer } from './drawers/channel-mutate-drawer'
 
 export function ChannelsDialogs() {
   const { open, setOpen, currentRow, upstream } = useChannels()
-  const { substitutionMap } = useChannelModelSubstitutions(
-    upstream.channel?.id,
-    Boolean(upstream.showModal)
-  )
-  const priceAnomalies = useChannelPriceAnomalies(
-    upstream.channel?.id,
-    Boolean(upstream.showModal)
-  )
 
   return (
     <>
@@ -116,11 +106,7 @@ export function ChannelsDialogs() {
       />
 
       {/* Upstream Model Update Dialog */}
-      <UpstreamUpdateDialog
-        upstream={upstream}
-        substitutedModels={substitutionMap}
-        priceAnomalies={priceAnomalies}
-      />
+      <UpstreamUpdateDialog upstream={upstream} />
     </>
   )
 }

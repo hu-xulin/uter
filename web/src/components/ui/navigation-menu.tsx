@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { NavigationMenu as NavigationMenuPrimitive } from '@base-ui/react/navigation-menu'
 import { cva } from 'class-variance-authority'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown } from '@/components/ui/hugeicon-adapter'
 
 import { cn } from '@/lib/utils'
 

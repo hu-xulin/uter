@@ -105,8 +105,8 @@ describe('定价页默认渠道筛选', () => {
     mockSearch.value = { channel: 'GPT-Ultra' }
     const { result } = renderHook(() =>
       useFilters(withPrices, [
-        { id: 1480, name: 'GPT-Ultra', type: 67 },
-        { id: 1484, name: 'GPT-Ultra', type: 67 },
+        { id: 1480, name: 'GPT-Ultra', type: 1004 },
+        { id: 1484, name: 'GPT-Ultra', type: 1004 },
       ])
     )
 

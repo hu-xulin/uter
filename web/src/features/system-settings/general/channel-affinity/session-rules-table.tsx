@@ -24,7 +24,7 @@ import {
   ListFilter,
   LockKeyhole,
   Trash2,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import {

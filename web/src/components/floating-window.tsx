@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronsUpDown, GripHorizontal, Maximize2, X } from 'lucide-react'
+import { ChevronsUpDown, GripHorizontal, Maximize2, X } from '@/components/ui/hugeicon-adapter'
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,

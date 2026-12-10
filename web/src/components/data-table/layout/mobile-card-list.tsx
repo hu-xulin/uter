@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { Row, Table } from '@tanstack/react-table'
-import { Database } from 'lucide-react'
+import { Database } from '@/components/ui/hugeicon-adapter'
 /*
 Copyright (C) 2023-2026 Uter.ai
 

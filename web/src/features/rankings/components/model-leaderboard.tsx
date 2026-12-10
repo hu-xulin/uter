@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useTranslation } from 'react-i18next'
 
-import { colorIconName, getLobeIcon } from '@/lib/lobe-icon'
+import { getLobeIcon, resolveModelIconKey } from '@/lib/lobe-icon'
 
 import { formatTokens } from '../lib/format'
 import type { ModelRanking } from '../types'
@@ -83,7 +83,10 @@ function ModelList(props: {
             {row.rank}.
           </span>
           <span className='shrink-0'>
-            {getLobeIcon(colorIconName(row.model_icon), compact ? 20 : 22)}
+            {getLobeIcon(
+              resolveModelIconKey(row.model_icon, row.model_name),
+              compact ? 20 : 22
+            )}
           </span>
           <div className='min-w-0 flex-1'>
             <ModelLink

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
-import { X } from 'lucide-react'
+import { X } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 

@@ -31,7 +31,7 @@ import { describe, expect, it } from 'vitest'
  *   1. **正文基准 14px**（§1.2）——16px 只给 `group-title`、设置页字段档、
  *      指标数值与长文本（`body-long`）。承载正文的 `<p>` 与卡片/弹窗容器
  *      不得写 `text-base`。
- *   2. **图标只允许 Lucide**（§2.2）——混用两套图标库会让同一界面出现两种
+ *   2. **图标只允许经 UDS8 适配层（hugeicons）**（§2.2）——混用两套图标库会让同一界面出现两种
  *      线宽、两种圆角、两种视觉重心，且随依赖体积翻倍。
  *   3. **品牌色只有一个来源**（§1.1.1）——品牌色字面值只能出现在 Token 文件，
  *      组件里出现就意味着「改品牌色不生效」。
@@ -198,7 +198,7 @@ describe('card summary value', () => {
   })
 })
 
-/* ── 2. 图标只允许 Lucide ─────────────────────────────────────────────── */
+/* ── 2. 图标只允许经 UDS8 适配层（hugeicons）───────────────────────────── */
 
 const ICON_LIB_ALLOW = [
   {
@@ -206,19 +206,24 @@ const ICON_LIB_ALLOW = [
     reason:
       '运营在后台「支付方式」里配置的图标名（ReactIconByName），名字运行时才确定，无法预先枚举。',
   },
+  {
+    match: /^components\/ui\/hugeicon-adapter\.tsx$/,
+    reason:
+      'UDS8 唯一图标适配层：把 hugeicons 图标渲染为统一组件，是图标库的唯一合法落点。',
+  },
 ]
 
 describe('icon library', () => {
-  it('imports icons from lucide-react only', () => {
+  it('imports icons via the UDS8 hugeicon-adapter only', () => {
     const hits = scan(
-      /from\s+['"](@hugeicons\/[^'"]+|@heroicons\/[^'"]+|react-icons\/[^'"]+)['"]/,
+      /from\s+['"](lucide-react|@hugeicons\/[^'"]+|@heroicons\/[^'"]+|react-icons\/[^'"]+)['"]/,
       {
         allow: ICON_LIB_ALLOW,
       }
     )
     expect(
       hits,
-      `规范 §2.2：图标一律 Lucide 线性图标（24px 画框、默认 18px、描边 2）。其他图标库请迁移到 lucide-react：\n${fmt(hits)}`
+      `规范 §2.2：图标一律经 @/components/ui/hugeicon-adapter 由 hugeicons 统一渲染（默认 18px、描边 2）。禁止直接 import lucide-react / @hugeicons/* 或其他图标库：\n${fmt(hits)}`
     ).toEqual([])
   })
 })
@@ -226,7 +231,7 @@ describe('icon library', () => {
 /* ── 2.1 图标几何：尺寸档位 / 描边三档 / 跟随父级文字色 ────────────────── */
 
 /**
- * 规范 §2.2 的图标契约（2026-10-28 13:24 版）：
+ * 规范 §2.2 的图标契约（UDS8 采用 hugeicons 后的适配版）：
  *
  *   - **尺寸档位**——16 / 18 / 24 / 32 / 48，逐场景固定。默认档 **18px**
  *     （按钮内前置后置、工具栏与卡片操作、**侧边栏**、主导航与 Tabs、
@@ -234,11 +239,11 @@ describe('icon library', () => {
  *     整页级空状态 48px。档位外的值一律违规。
  *   - **描边单档**——2（画框单位），禁止 1 / 1.5 / 2.25 / 2.5。
  *     `strokeWidth` 的单位是画框单位，由 `IconProvider` 注入 2。
- *   - **颜色跟随父级文字色**——Lucide 内置 `stroke="currentColor"`，只要不写
- *     硬编码调色板色就自动成立。
+ *   - **颜色跟随父级文字色**——hugeicons 经适配层渲染，默认继承 `currentColor`。
  *
- * 三条都靠「解析 lucide-react 导入名单 → 定位 JSX 元素 → 读 className」
- * 实现，而不是按组件名后缀猜（Lucide 组件名没有 `Icon` 后缀，正则猜不出来）。
+ * 三条都靠「解析 hugeicon-adapter 导入名单 → 定位 JSX 元素 → 读 className」
+ * 实现，而不是按组件名后缀猜（适配层导出的组件名沿用 lucide 语义名，
+ * 不统一带 `Icon` 后缀，正则猜不出来）。
  */
 
 type IconUse = {
@@ -310,14 +315,14 @@ function classSizePx(cls: string): number | null {
   return px.length ? Math.max(...px) : null
 }
 
-function collectLucideIcons(): IconUse[] {
+function collectAdapterIcons(): IconUse[] {
   const out: IconUse[] = []
   for (const f of FILES) {
     if (!f.rel.endsWith('.tsx')) continue
     const src = f.lines.join('\n')
     const names = new Set<string>()
     for (const m of src.matchAll(
-      /import\s*\{([^}]+)\}\s*from\s*'lucide-react'/g
+      /import\s*\{([^}]+)\}\s*from\s*'@\/components\/ui\/hugeicon-adapter'/g
     )) {
       for (const raw of m[1].split(',')) {
         const n = raw
@@ -351,7 +356,7 @@ function collectLucideIcons(): IconUse[] {
   return out
 }
 
-const ICONS = collectLucideIcons()
+const ICONS = collectAdapterIcons()
 
 /**
  * 规范 §2.2（2026-10-28 13:24 版）的尺寸表 —— 逐场景固定，不再给区间：
@@ -405,6 +410,14 @@ const SMALL_GLYPH_ALLOW = [
   {
     match: /^features\/channels\/components\/numeric-spinner-input\.tsx$/,
     reason: '24px 步进按钮内的加减号',
+  },
+  {
+    match: /^features\/channel-settings\/components\/numeric-spinner-input\.tsx$/,
+    reason: '渠道设置副本：24px 步进按钮内的加减号（与 channels 同源）',
+  },
+  {
+    match: /^features\/system-settings\/models\/bailian-v2-mirror-section\.tsx$/,
+    reason: 'sm 按钮内 14px 刷新图标，容器约束档',
   },
   {
     match: /^features\/profile\/components\/checkin-calendar-card\.tsx$/,
@@ -462,7 +475,7 @@ describe('icon geometry', () => {
   })
 
   /**
-   * 尺寸只能用 `className='size-*'` 表达，不能用 lucide 的 `size={16}` 数值属性。
+   * 尺寸只能用 `className='size-*'` 表达，不能用适配层图标的 `size={16}` 数值属性。
    *
    * 回归背景（2026-10-28）：`playground-input-tools.tsx` 的附件/联网/参数/清空
    * 四个按钮写的是 `<PaperclipIcon size={16} />`，但 `Button` 带
@@ -471,7 +484,7 @@ describe('icon geometry', () => {
    * 声明 16px 实际渲染 18px，肉眼只会觉得「图标偏大」，代码读起来却完全正常。
    *
    * 上一版守卫只解析 className（`classSizePx`），数值属性对它不可见，所以
-   * 这类错漏能一路跑到线上截图里。这里补一条：lucide 元素上禁止出现数值尺寸属性。
+   * 这类错漏能一路跑到线上截图里。这里补一条：适配层图标元素上禁止出现数值尺寸属性。
    */
   it('sizes icons with a size-* class, never the numeric size prop', () => {
     const hits = ICONS.filter((i) => /\ssize=\{?\s*["']?\d/.test(i.span))
@@ -481,7 +494,7 @@ describe('icon geometry', () => {
         line: h.line,
         text: h.span.split('\n')[0].trim(),
       })),
-      `规范 §2.2：图标尺寸必须写成 className='size-*'。lucide 的 size={N} 会被父级 Button 的 [&_svg:not([class*='size-'])]:size-* 兜底覆盖（CSS 压过 HTML 属性），声明值与实际渲染不一致：\n${fmt(
+      `规范 §2.2：图标尺寸必须写成 className='size-*'。图标的 size={N} 会被父级 Button 的 [&_svg:not([class*='size-'])]:size-* 兜底覆盖（CSS 压过 HTML 属性），声明值与实际渲染不一致：\n${fmt(
         hits.map((h) => ({
           file: h.file,
           line: h.line,
@@ -584,8 +597,8 @@ describe('icon geometry', () => {
   })
 
   it('injects the 18px default from the icon provider', () => {
-    // 兜底有两层：LucideProvider 的 size/strokeWidth（React 层）与
-    // icons.css 的 `svg.lucide`（CSS 层）。两层同源，值必须都是默认档 18。
+    // 兜底有两层：适配层 Provider 的 size/strokeWidth（React 层）与
+    // icons.css 的 CSS 层。两层同源，值必须都是默认档 18。
     const body = fileBody('context/icon-provider.tsx')
     expect(body, 'IconProvider 的默认尺寸应为 18（规范 §2.2 默认档）').toMatch(
       /const ICON_SIZE = 18\b/

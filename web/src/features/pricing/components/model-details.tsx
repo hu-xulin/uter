@@ -20,16 +20,16 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import {
   ArrowLeft,
+  Blend,
   CalendarClock,
   Code2,
-  FileText,
+  Grid2X2,
   HeartPulse,
-  Info,
-  Layers,
   Maximize2,
   Sparkles,
   Timer,
-} from 'lucide-react'
+  TrendingUp,
+} from '@/components/ui/hugeicon-adapter'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -397,7 +397,7 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   if (contextLength > 0) {
     stats.push({
       key: 'context',
-      icon: Layers,
+      icon: Maximize2,
       label: t('Context'),
       value: formatCatalogTokenCount(contextLength),
       hint: t('Maximum input window'),
@@ -417,7 +417,7 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   if (inputModalities.length > 0 || outputModalities.length > 0) {
     stats.push({
       key: 'modalities',
-      icon: FileText,
+      icon: Blend,
       label: t('Modalities'),
       value: (
         <span className='inline-flex items-center gap-1'>
@@ -1550,8 +1550,8 @@ const TAB_META: Record<
   TabValue,
   { icon: React.ComponentType<{ className?: string }>; labelKey: string }
 > = {
-  overview: { icon: Info, labelKey: 'Overview' },
-  performance: { icon: HeartPulse, labelKey: 'Performance' },
+  overview: { icon: Grid2X2, labelKey: 'Overview' },
+  performance: { icon: TrendingUp, labelKey: 'Performance' },
   api: { icon: Code2, labelKey: 'API' },
 }
 

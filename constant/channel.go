@@ -61,31 +61,37 @@ const (
 	ChannelTypeTaskPlugin     = 61              // 上游同样定义为 61
 	ChannelTypeVLLM           = 62              // 采用上游编号（rc.38+ 起上游为 62）
 	ChannelTypeSGLang         = 63              // 采用上游编号（rc.38+ 起上游为 63）
-	// ChannelTypeUterAPI is the dedicated Uter-API gateway channel. It keeps a
-	// distinct channel type number so it never shares an identifier with the
-	// generic Uter relay channel; its pricing catalogue has its own adapter.
-	ChannelTypeUterAPI = 64
-	// ChannelTypeUterRoute is the dedicated Uter Route gateway channel. It
-	// keeps its own number (65) and its own pricing catalogue adapter.
-	ChannelTypeUterRoute = 65
+	// Uter-owned branded channels use a dedicated high-number block (1001-1005)
+	// instead of the legacy 64-68 range. The legacy numbers collided visually
+	// with channel ids shown in the admin Channels page, so operators could not
+	// tell "type 64" apart from "channel #64". Keep this block reserved for
+	// Uter-managed wizards; upstream built-in types stop at 63.
+	//
+	// ChannelTypeUterAPI is the dedicated Uter-API gateway channel. Its pricing
+	// catalogue has its own adapter and never shares an identifier with the
+	// generic Uter relay channel (60).
+	ChannelTypeUterAPI = 1001
+	// ChannelTypeUterRoute is the dedicated Uter Route gateway channel with its
+	// own pricing catalogue adapter.
+	ChannelTypeUterRoute = 1002
 	// ChannelTypeUterClaude and ChannelTypeUterGPT are independent branded
 	// channels built on the Uter-API catalogue. They share the relay transport
 	// and pricing kernel but keep isolated provider/cost-rate identities.
-	ChannelTypeUterClaude = 66
-	ChannelTypeUterGPT    = 67
+	ChannelTypeUterClaude = 1003
+	ChannelTypeUterGPT    = 1004
 	// ChannelTypeUterBailian is the independent branded channel built on the
 	// Alibaba Bailian (Model Studio) catalogue. Like Uter-Claude / Uter-GPT it
 	// owns a distinct type number, credential group and display identity while
 	// reusing the Bailian sync/pricing kernel. It never inherits the generic
 	// ChannelTypeAli semantics implicitly: every Bailian code path must opt in
 	// through IsBailianFamilyChannelType.
-	ChannelTypeUterBailian = 68
+	ChannelTypeUterBailian = 1005
 	// ChannelTypeDummy is the upper bound used by the channel-type loops in
 	// controller/model.go. It must cover every supported channel type.
 	ChannelTypeDummy = ChannelTypeUterBailian
 )
 
-// IsBailianFamilyChannelType保留历史数据家族语义：17 是遗留 Ali 类型，68 是
+// IsBailianFamilyChannelType保留历史数据家族语义：17 是遗留 Ali 类型，1005 是
 // 独立 Uter-Bailian 品牌。它只用于识别仍需按百炼家族解释的存量数据；UI 流程、
 // 目录同步、定价分派和 host 兜底一律不得用它把 17 带入百炼路径，应改用
 // IsBailianCustomWizardChannelType。
@@ -96,7 +102,7 @@ func IsBailianFamilyChannelType(channelType int) bool {
 // IsBailianCustomWizardChannelType reports whether a channel keeps the
 // Uter-specific Bailian customization: dedicated six-step wizard, official
 // catalog sync and draft auto-provision. Only the independent Uter-Bailian
-// brand (68) keeps it. Legacy Ali (17) was reverted to the upstream new-api
+// brand (1005) keeps it. Legacy Ali (17) was reverted to the upstream new-api
 // four-step flow, so it is deliberately excluded even though it stays in the
 // Bailian catalogue family for provider identity, credential group and
 // base-URL normalization.
@@ -128,7 +134,7 @@ func IsUterRelayProtocolChannelType(channelType int) bool {
 }
 
 // IsUterAPIFamilyChannelType reports whether a channel uses the Uter-API
-// catalogue contract. Type 64 is the original shared channel; 66/67 are the
+// catalogue contract. Type 1001 is the original shared channel; 1003/1004 are the
 // independent Uter-Claude / Uter-GPT brands and must inherit its group/credential
 // semantics without sharing its provider identity or recharge cost rate.
 func IsUterAPIFamilyChannelType(channelType int) bool {
@@ -234,14 +240,23 @@ var ChannelBaseURLs = []string{
 	// 模型列表当成该渠道的真实状态展示。留空则由地址校验明确拒绝。
 	"", //62 vLLM
 	"", //63 SGLang
-	"", //64 Uter-API（地址由系统配置或用户填写）
-	"", //65 Uter Route（地址由系统配置或用户填写）
-	"", //66 Uter-Claude（地址由系统配置或用户填写）
-	"", //67 Uter-GPT（地址由系统配置或用户填写）
-	"", //68 Uter-Bailian（地址由系统配置或用户填写）
+}
+
+// Uter-owned branded channels live in a high-number block (1001-1005), far
+// beyond the built-in base-URL table. They never use a hard-coded upstream
+// endpoint: the address comes from system configuration or the channel form.
+var channelBaseURLOverrides = map[int]string{
+	ChannelTypeUterAPI:     "",
+	ChannelTypeUterRoute:   "",
+	ChannelTypeUterClaude:  "",
+	ChannelTypeUterGPT:     "",
+	ChannelTypeUterBailian: "",
 }
 
 func GetChannelBaseURL(channelType int) string {
+	if url, ok := channelBaseURLOverrides[channelType]; ok {
+		return url
+	}
 	if channelType < 0 || channelType >= len(ChannelBaseURLs) {
 		return ""
 	}

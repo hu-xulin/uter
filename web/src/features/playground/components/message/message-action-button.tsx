@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import type { LucideIcon } from 'lucide-react'
+import type { LucideIcon } from '@/components/ui/hugeicon-adapter'
 
 import { Button } from '@/components/ui/button'
 import {

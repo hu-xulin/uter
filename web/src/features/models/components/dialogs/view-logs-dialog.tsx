@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { Download, Loader2, RefreshCcw, Terminal } from 'lucide-react'
+import { Download, Loader2, RefreshCcw, Terminal } from '@/components/ui/hugeicon-adapter'
 /*
 Copyright (C) 2023-2026 Uter.ai
 
@@ -185,27 +185,23 @@ export function ViewLogsDialog({
     )
   } else if (containers.length === 0) {
     logsContent = (
-      <div className='text-muted-foreground py-8 text-center'>
-        {t('No containers')}
-      </div>
+      <div className='py-8 text-center text-muted-foreground'>{t('No containers')}</div>
     )
   } else if (!containerId) {
     logsContent = (
-      <div className='text-muted-foreground py-8 text-center'>
+      <div className='py-8 text-center text-muted-foreground'>
         {t('Please select a container')}
       </div>
     )
   } else if (!logsText.trim()) {
     logsContent = (
-      <div className='text-muted-foreground py-8 text-center'>
-        {t('No logs')}
-      </div>
+      <div className='py-8 text-center text-muted-foreground'>{t('No logs')}</div>
     )
   } else {
     logsContent = (
-      <div className='text-mono font-mono'>
+      <div className='font-mono text-sm'>
         {keyedLogLines.map(({ key, line }) => (
-          <div key={key} className='text-muted-foreground whitespace-pre-wrap'>
+          <div key={key} className='whitespace-pre-wrap text-fg-secondary'>
             {line}
           </div>
         ))}
@@ -245,9 +241,9 @@ export function ViewLogsDialog({
             disabled={isFetchingLogs || isFetchingContainers}
           >
             {isFetchingLogs || isFetchingContainers ? (
-              <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+              <Loader2 className='mr-2 h-4 w-4 animate-spin' />
             ) : (
-              <RefreshCcw className='mr-2 h-4.5 w-4.5' />
+              <RefreshCcw className='mr-2 h-4 w-4' />
             )}
             {t('Refresh')}
           </Button>
@@ -257,7 +253,7 @@ export function ViewLogsDialog({
             onClick={handleDownload}
             disabled={!logsText.trim()}
           >
-            <Download className='mr-2 h-4.5 w-4.5' />
+            <Download className='mr-2 h-4 w-4' />
             {t('Download')}
           </Button>
           <div className='col-span-2 flex items-center justify-between gap-2 rounded-md border px-3 py-1.5 sm:col-span-1'>

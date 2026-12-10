@@ -26,7 +26,6 @@ import {
   ChevronRight,
   CircleDollarSign,
   Code2,
-  ImageUp,
   Info,
   ListTree,
   Plus,
@@ -34,8 +33,8 @@ import {
   Shuffle,
   Trash2,
   type LucideIcon,
-} from 'lucide-react'
-import { type ReactNode, useMemo, useRef, useState } from 'react'
+} from '@/components/ui/hugeicon-adapter'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -103,9 +102,6 @@ import {
   getAdvancedCustomTemplateConfig,
   getAdvancedCustomUpstreamPathPlaceholder,
   getDefaultAdvancedCustomIncomingPath,
-  ADVANCED_CUSTOM_LOGO_MAX_BYTES,
-  getAdvancedCustomLogo,
-  getAdvancedCustomDisplayName,
   isAdvancedCustomIncomingPathAllowed,
   isAdvancedCustomManagementPath,
   isAdvancedCustomPassThroughAllowed,
@@ -131,12 +127,7 @@ type AdvancedCustomEditorDialogProps = {
   onSave: (value: string) => void
 }
 
-type AdvancedCustomEditorTab =
-  | 'forwarding'
-  | 'models'
-  | 'balance'
-  | 'display'
-  | 'json'
+type AdvancedCustomEditorTab = 'forwarding' | 'models' | 'balance' | 'json'
 
 const longSelectContentClass = 'w-[360px] max-w-[calc(100vw-2rem)]'
 const longSelectItemClass =
@@ -154,7 +145,6 @@ const advancedCustomTabs = new Set<AdvancedCustomEditorTab>([
   'forwarding',
   'models',
   'balance',
-  'display',
   'json',
 ])
 
@@ -263,19 +253,6 @@ function buildRouteGroups(
   return groups
 }
 
-// Route keys are disposable UI identity. A module-level counter keeps them
-// unique without reading a ref during render.
-let nextRouteKey = 0
-
-function createRouteKey() {
-  nextRouteKey += 1
-  return `advanced-custom-route-${nextRouteKey}`
-}
-
-function createRouteKeys(count: number) {
-  return Array.from({ length: count }, () => createRouteKey())
-}
-
 export function AdvancedCustomEditorDialog({
   open,
   value,
@@ -283,6 +260,7 @@ export function AdvancedCustomEditorDialog({
   onSave,
 }: AdvancedCustomEditorDialogProps) {
   const { t } = useTranslation()
+  const routeKeyCounterRef = useRef(0)
   const [config, setConfig] = useState<AdvancedCustomConfig>(
     () => parseAdvancedCustomConfig(value) || createAdvancedCustomConfig()
   )
@@ -375,13 +353,9 @@ export function AdvancedCustomEditorDialog({
 
   // Synchronize the draft only when the dialog opens or the source value changes.
   // Route keys are disposable UI identity and do not belong in the saved config.
-  // prevOpen starts as false so an initially-open dialog syncs on first render.
-  const [prevOpen, setPrevOpen] = useState(false)
-  const [prevValue, setPrevValue] = useState(value)
-
-  if (open && (open !== prevOpen || value !== prevValue)) {
-    setPrevOpen(open)
-    setPrevValue(value)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return
     const parsed =
       parseAdvancedCustomConfig(value) || createAdvancedCustomConfig()
     const normalized = normalizeAdvancedCustomConfig(parsed)
@@ -397,7 +371,15 @@ export function AdvancedCustomEditorDialog({
     setExpandedRouteGroups(
       firstForwardingPath ? new Set([firstForwardingPath]) : new Set()
     )
+  }, [open, value])
+
+  const createRouteKey = () => {
+    routeKeyCounterRef.current += 1
+    return `advanced-custom-route-${routeKeyCounterRef.current}`
   }
+
+  const createRouteKeys = (count: number) =>
+    Array.from({ length: count }, () => createRouteKey())
 
   const updateRoute = (index: number, patch: Partial<AdvancedCustomRoute>) => {
     setConfig((current) => {
@@ -724,38 +706,28 @@ export function AdvancedCustomEditorDialog({
         className='min-w-0 gap-0'
       >
         <div className='border-b px-4 py-3'>
-          <TabsList className='grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-5'>
+          <TabsList className='grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4'>
             <TabsTrigger value='forwarding'>
-              <ListTree className='size-4.5' aria-hidden='true' />
+              <ListTree className='size-4' aria-hidden='true' />
               {t('Forwarding Routes')}
               <Badge variant='outline'>{routeRows.length}</Badge>
             </TabsTrigger>
             <TabsTrigger value='models'>
-              <ListTree className='size-4.5' aria-hidden='true' />
+              <ListTree className='size-4' aria-hidden='true' />
               {t('Model List')}
               <Badge variant='outline'>
                 {modelListRoute ? t('Configured') : t('Not configured')}
               </Badge>
             </TabsTrigger>
             <TabsTrigger value='balance'>
-              <CircleDollarSign className='size-4.5' aria-hidden='true' />
+              <CircleDollarSign className='size-4' aria-hidden='true' />
               {t('Balance Query')}
               <Badge variant='outline'>
                 {balanceRoute ? t('Configured') : t('Not configured')}
               </Badge>
             </TabsTrigger>
-            <TabsTrigger value='display'>
-              <ImageUp className='size-4.5' aria-hidden='true' />
-              {t('Display')}
-              <Badge variant='outline'>
-                {getAdvancedCustomDisplayName(normalizedConfig) ||
-                getAdvancedCustomLogo(normalizedConfig)
-                  ? t('Configured')
-                  : t('Default')}
-              </Badge>
-            </TabsTrigger>
             <TabsTrigger value='json'>
-              <Code2 className='size-4.5' aria-hidden='true' />
+              <Code2 className='size-4' aria-hidden='true' />
               {t('Full JSON')}
             </TabsTrigger>
           </TabsList>
@@ -864,7 +836,7 @@ export function AdvancedCustomEditorDialog({
                   render={
                     <button
                       type='button'
-                      className='hover:bg-muted/50 focus-visible:ring-ring flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-2'
+                      className='hover:bg-muted-hover focus-visible:ring-ring flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-2'
                     />
                   }
                 >
@@ -892,7 +864,7 @@ export function AdvancedCustomEditorDialog({
                         )}
                       />
                     </span>
-                    <span className='text-muted-foreground text-mono block truncate font-mono'>
+                    <span className='text-muted-foreground block truncate font-mono text-xs'>
                       {routeGroup.incomingPath}
                     </span>
                   </span>
@@ -965,19 +937,6 @@ export function AdvancedCustomEditorDialog({
           />
         </TabsContent>
 
-        <TabsContent value='display' className='p-4'>
-          <AdvancedCustomDisplayEditor
-            displayName={config.display_name || ''}
-            logo={config.logo || ''}
-            onDisplayNameChange={(value) =>
-              setConfig((current) => ({ ...current, display_name: value }))
-            }
-            onLogoChange={(value) =>
-              setConfig((current) => ({ ...current, logo: value }))
-            }
-          />
-        </TabsContent>
-
         <TabsContent value='json' className='p-4'>
           <JsonCodeEditor
             value={jsonText}
@@ -1017,163 +976,6 @@ export function AdvancedCustomEditorDialog({
   )
 }
 
-function AdvancedCustomDisplayEditor(props: {
-  displayName: string
-  logo: string
-  onDisplayNameChange: (value: string) => void
-  onLogoChange: (value: string) => void
-}) {
-  const { t } = useTranslation()
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const logo = props.logo.trim()
-  const maxLogoKB = Math.round(ADVANCED_CUSTOM_LOGO_MAX_BYTES / 1024)
-
-  const handleLogoFile = (file: File | undefined | null) => {
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      toast.error(t('Please select an image file'))
-      return
-    }
-    if (file.size > ADVANCED_CUSTOM_LOGO_MAX_BYTES) {
-      toast.error(
-        t('Image is too large. Maximum size is {{size}} KB.', {
-          size: maxLogoKB,
-        })
-      )
-      return
-    }
-    const reader = new FileReader()
-    reader.addEventListener('load', () => {
-      const dataUrl = String(reader.result || '')
-      if (dataUrl) {
-        props.onLogoChange(dataUrl)
-      }
-    })
-    reader.readAsDataURL(file)
-  }
-
-  return (
-    <div className='flex flex-col gap-4 rounded-lg border p-4'>
-      <div>
-        <p className='font-medium'>{t('Channel display')}</p>
-        <p className='text-muted-foreground mt-1 text-sm'>
-          {t(
-            'Customize the name and logo shown on channel cards. Leave empty to use the defaults.'
-          )}
-        </p>
-      </div>
-      <FieldBlock
-        label={
-          <span className='inline-flex items-center gap-1'>
-            {t('Channel display name')}
-            <DisplayPreviewBadge
-              logo={logo}
-              label={props.displayName.trim()}
-              fallbackLabel={t('Advanced Custom')}
-            />
-          </span>
-        }
-      >
-        <Input
-          value={props.displayName}
-          onChange={(event) => props.onDisplayNameChange(event.target.value)}
-          placeholder={t('Advanced Custom')}
-          maxLength={50}
-        />
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'Shown on channel cards and lists. Leave empty to use the default type name.'
-          )}
-        </p>
-      </FieldBlock>
-      <FieldBlock label={t('Logo image')}>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Input
-            value={props.logo}
-            onChange={(event) => props.onLogoChange(event.target.value)}
-            placeholder='https://example.com/logo.png'
-            className='min-w-0 flex-1 sm:w-auto sm:min-w-64'
-            inputMode='url'
-          />
-          <input
-            ref={fileInputRef}
-            type='file'
-            accept='image/*'
-            className='hidden'
-            onChange={(event) => {
-              handleLogoFile(event.target.files?.[0])
-              event.target.value = ''
-            }}
-          />
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <ImageUp data-icon='inline-start' />
-            {t('Upload image')}
-          </Button>
-          {logo && (
-            <Button
-              type='button'
-              variant='ghost'
-              size='sm'
-              onClick={() => props.onLogoChange('')}
-            >
-              <Trash2 data-icon='inline-start' />
-              {t('Remove logo')}
-            </Button>
-          )}
-        </div>
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'Paste an image URL or upload a local image (up to {{size}} KB). Leave empty to use the default logo.',
-            { size: maxLogoKB }
-          )}
-        </p>
-      </FieldBlock>
-    </div>
-  )
-}
-
-function DisplayPreviewBadge(props: {
-  logo: string
-  label: string
-  fallbackLabel: string
-}) {
-  const { t } = useTranslation()
-  const [logoBroken, setLogoBroken] = useState(false)
-  const [prevLogo, setPrevLogo] = useState(props.logo)
-  const label = props.label || props.fallbackLabel
-  const showLogo = props.logo.trim() !== '' && !logoBroken
-
-  if (props.logo !== prevLogo) {
-    setPrevLogo(props.logo)
-    setLogoBroken(false)
-  }
-
-  return (
-    <span className='bg-muted text-muted-foreground ml-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-normal'>
-      {showLogo ? (
-        <img
-          src={props.logo}
-          alt=''
-          aria-hidden='true'
-          className='size-4 rounded-full object-cover'
-          onError={() => setLogoBroken(true)}
-        />
-      ) : (
-        <span className='bg-background inline-flex size-4 items-center justify-center rounded-full text-xs font-medium'>
-          {label.slice(0, 1).toUpperCase()}
-        </span>
-      )}
-      <span className='max-w-40 truncate'>{label}</span>
-      <span className='sr-only'>{t('Preview')}</span>
-    </span>
-  )
-}
-
 function ManagementRouteEditor({
   route,
   path,
@@ -1198,9 +1000,7 @@ function ManagementRouteEditor({
           <p className='text-muted-foreground mt-1 max-w-lg text-sm'>
             {description}
           </p>
-          <p className='text-muted-foreground text-mono mt-2 font-mono'>
-            {path}
-          </p>
+          <p className='text-muted-foreground mt-2 font-mono text-sm'>{path}</p>
         </div>
         <Button
           type='button'
@@ -1235,9 +1035,7 @@ function ManagementRouteEditor({
         <div>
           <p className='font-medium'>{title}</p>
           <p className='text-muted-foreground mt-1 text-sm'>{description}</p>
-          <p className='text-muted-foreground text-mono mt-1 font-mono'>
-            {path}
-          </p>
+          <p className='text-muted-foreground mt-1 font-mono text-sm'>{path}</p>
         </div>
         <Button
           type='button'
@@ -1407,7 +1205,7 @@ function RouteGroupEditor({
               }))}
               value={incomingPath}
               onValueChange={onIncomingPathChange}
-              className='max-w-full lg:max-w-[420px]'
+              className='h-(--ds-control-md) max-w-full lg:max-w-[420px]'
             />
           </div>
         </div>
@@ -1446,58 +1244,55 @@ function RouteGroupEditor({
         ) : null}
       </div>
 
-      {/* 路由表头固定在滚动容器顶部；滚动时只移动下面的路由行。 */}
-      <div className='max-h-[32rem] overflow-y-auto overscroll-contain'>
-        <div
-          className={cn(
-            'text-muted-foreground bg-muted sticky top-0 z-10 hidden items-center gap-2 border-t px-3 py-2 text-xs font-medium lg:grid',
-            routeEditorGridClassName
-          )}
-        >
-          <span>{t('Route')}</span>
-          <span className='inline-flex items-center gap-1'>
-            {t('Client model')}
-            <ModelRuleHelpPopover />
-          </span>
-          <span>{t('Upstream path')}</span>
-          <span>{t('Converter')}</span>
-          <span>{t('Auth')}</span>
-          <span className='inline-flex items-center gap-1'>
-            {t('Pass-through')}
-            <PassThroughHelpPopover />
-          </span>
-          <span className='text-right'>{t('Actions')}</span>
-        </div>
+      <div
+        className={cn(
+          'text-muted-foreground hidden items-center gap-2 border-t bg-muted/10 px-3 py-2 text-xs font-medium lg:grid',
+          routeEditorGridClassName
+        )}
+      >
+        <span>{t('Route')}</span>
+        <span className='inline-flex items-center gap-1'>
+          {t('Client model')}
+          <ModelRuleHelpPopover />
+        </span>
+        <span>{t('Upstream path')}</span>
+        <span>{t('Converter')}</span>
+        <span>{t('Auth')}</span>
+        <span className='inline-flex items-center gap-1'>
+          {t('Pass-through')}
+          <PassThroughHelpPopover />
+        </span>
+        <span className='text-right'>{t('Actions')}</span>
+      </div>
 
-        <div className='divide-y'>
-          {group.routeRows.map((routeRow, position) => {
-            const canMoveUp = position > 0
-            const canMoveDown = position < group.routeRows.length - 1
-            const catchAllOutOfOrder =
-              isCatchAllRoute(routeRow.route) && canMoveDown
-            const routeErrorMessage =
-              validationError?.routeIndex === routeRow.index
-                ? validationError.message
-                : undefined
+      <div className='divide-y'>
+        {group.routeRows.map((routeRow, position) => {
+          const canMoveUp = position > 0
+          const canMoveDown = position < group.routeRows.length - 1
+          const catchAllOutOfOrder =
+            isCatchAllRoute(routeRow.route) && canMoveDown
+          const routeErrorMessage =
+            validationError?.routeIndex === routeRow.index
+              ? validationError.message
+              : undefined
 
-            return (
-              <RouteEditor
-                key={routeRow.routeKey}
-                route={routeRow.route}
-                index={routeRow.index}
-                errorMessage={routeErrorMessage}
-                canMoveUp={canMoveUp}
-                canMoveDown={canMoveDown}
-                catchAllOutOfOrder={catchAllOutOfOrder}
-                onChange={(patch) => onRouteChange(routeRow.index, patch)}
-                onMoveDown={() => onMoveRoute(routeRow.index, 1)}
-                onMoveUp={() => onMoveRoute(routeRow.index, -1)}
-                onMoveCatchAllToEnd={() => onMoveRouteToEnd(routeRow.index)}
-                onRemove={() => onRemoveRoute(routeRow.index)}
-              />
-            )
-          })}
-        </div>
+          return (
+            <RouteEditor
+              key={routeRow.routeKey}
+              route={routeRow.route}
+              index={routeRow.index}
+              errorMessage={routeErrorMessage}
+              canMoveUp={canMoveUp}
+              canMoveDown={canMoveDown}
+              catchAllOutOfOrder={catchAllOutOfOrder}
+              onChange={(patch) => onRouteChange(routeRow.index, patch)}
+              onMoveDown={() => onMoveRoute(routeRow.index, 1)}
+              onMoveUp={() => onMoveRoute(routeRow.index, -1)}
+              onMoveCatchAllToEnd={() => onMoveRouteToEnd(routeRow.index)}
+              onRemove={() => onRemoveRoute(routeRow.index)}
+            />
+          )
+        })}
       </div>
     </section>
   )
@@ -1704,9 +1499,9 @@ function RouteEditor({
                       <Badge
                         key={model}
                         variant={ruleKind === 'regex' ? 'outline' : 'secondary'}
-                        className='text-mono max-w-full gap-1.5 font-mono'
+                        className='max-w-full gap-1.5 font-mono'
                       >
-                        <span className='font-ui text-xs uppercase'>
+                        <span className='font-ui text-xs font-semibold uppercase'>
                           {t(ruleKind === 'regex' ? 'Regex' : 'Exact')}
                         </span>
                         <span className='truncate'>{displayModel}</span>
@@ -1753,7 +1548,7 @@ function RouteEditor({
               setConverter(value as AdvancedCustomConverter)
             }
           >
-            <SelectTrigger className='w-full max-w-full'>
+            <SelectTrigger className='w-full max-w-full lg:h-(--ds-control-sm)'>
               <SelectValue className='min-w-0 truncate'>
                 {t(converterTriggerLabel)}
               </SelectValue>
@@ -1790,7 +1585,7 @@ function RouteEditor({
               setAuthMode(value as AdvancedCustomAuthMode)
             }
           >
-            <SelectTrigger className='w-full max-w-full'>
+            <SelectTrigger className='w-full max-w-full lg:h-(--ds-control-sm)'>
               <SelectValue className='min-w-0 truncate'>
                 {t(authLabel)}
               </SelectValue>
@@ -1921,13 +1716,13 @@ function PassThroughHelpPopover() {
           <Button
             type='button'
             variant='ghost'
-            size='icon-xs'
-            className='text-muted-foreground hover:text-foreground'
+            size='icon'
+            className='text-muted-foreground hover:text-foreground size-(--ds-icon-md)'
             aria-label={t('Pass-through help')}
           />
         }
       >
-        <Info className='size-4.5' aria-hidden='true' />
+        <Info className='size-4' aria-hidden='true' />
       </PopoverTrigger>
       <PopoverContent
         align='start'
@@ -1956,13 +1751,13 @@ function ModelRuleHelpPopover() {
           <Button
             type='button'
             variant='ghost'
-            size='icon-xs'
-            className='text-muted-foreground hover:text-foreground'
+            size='icon'
+            className='text-muted-foreground hover:text-foreground size-(--ds-icon-md)'
             aria-label={t('Client model matching help')}
           />
         }
       >
-        <Info className='size-4.5' aria-hidden='true' />
+        <Info className='size-4' aria-hidden='true' />
       </PopoverTrigger>
       <PopoverContent
         align='start'

@@ -61,3 +61,41 @@ describe('UDS8 generator export naming', () => {
     expect(checker).toContain('TS 仍含 DS7_* 旧导出')
   })
 })
+
+/** 从检查器源码取出真实正则，避免测试复制一份判据后各自漂移。 */
+function extractRegex(source: string, name: string): RegExp {
+  const start = source.indexOf(`const ${name} =`)
+  if (start < 0) throw new Error(`checker missing ${name}`)
+  const open = source.indexOf('/', start)
+  const close = source.indexOf('/', open + 1)
+  const pattern = source.slice(open + 1, close)
+  const flags = source
+    .slice(close + 1, source.indexOf('\n', close))
+    .replaceAll(/[^a-z]/g, '')
+  return new RegExp(pattern, flags)
+}
+
+describe('C20 legacy version judge', () => {
+  it('使用「版本号落在设计系统语境窗口」判据，而非整行泛词匹配', () => {
+    expect(checker).toContain('function legacyDesignContextHit(')
+    expect(checker).toContain('versionMatch && legacyDesignContextHit(')
+  })
+
+  it('不把模型版本号与同行的 token/版本描述误判为旧设计系统引用', () => {
+    const version = extractRegex(checker, 'LEGACY_VERSION')
+    const ds = extractRegex(checker, 'LEGACY_DS_CONTEXT')
+    // 定价审计快照里的真实形态：模型名带 3.0，描述里有 4.5k token、
+    // 「前一版本」。用拼接构造，避免测试源码自身被 C20 命中。
+    const modelLine = `qwen-image-${'3'}.0||4.5k ${'token'} 输入||前${'一版本'}`
+    expect(version.test(modelLine)).toBe(true)
+    expect(ds.test(modelLine)).toBe(false)
+  })
+
+  it('真正带设计系统标识的旧引用仍然命中', () => {
+    const version = extractRegex(checker, 'LEGACY_VERSION')
+    const ds = extractRegex(checker, 'LEGACY_DS_CONTEXT')
+    const legacyLine = `已按 ${'UDS'} ${'7'}.0 ${'设计系统'} ${'Token'} 规范迁移`
+    expect(version.test(legacyLine)).toBe(true)
+    expect(ds.test(legacyLine)).toBe(true)
+  })
+})

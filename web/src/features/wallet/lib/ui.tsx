@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import i18next from 'i18next'
-import { CreditCard, Landmark } from 'lucide-react'
+import { CreditCard, Landmark } from '@/components/ui/hugeicon-adapter'
 import type { ReactNode } from 'react'
 
 import { IconAlipay, IconWeChatPay, IconStripe } from '@/assets/brand-icons'

@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { statusQueryOptions } from '@/lib/status-query'
@@ -44,31 +44,57 @@ import './CustomerServiceWidget.css'
 //
 // 文案配置（标题/欢迎语/预置问题）由后台「部署配置」实时下发。
 
-// 气泡图标：取自品牌 SVG service.svg / service02.svg（对话气泡 + 机器人，同一几何形）。
-// service02.svg 的实填色由 `fill={BRAND}` 注入（SVG fill 接受 var()），
-// 因此跟随品牌色；白色填充则天然适配品牌色圆底形成反白标志（悬浮气泡入口）。
-// 原图 viewBox 为 0 0 200 175（宽高比 8:7），
-// 故按宽度缩放、高度按比例推导，避免直接设等宽等高把图形压扁。
-function BotIcon({
-  width = 28,
-  fill = 'white',
+// 智能客服标志（品牌交付 uter-cs-1.png / uter-cs-2.png 的同一几何形）：
+// 对话气泡（正圆 + 左下尾巴）+ 字母 U + 两个圆点，801x800 画布。
+//
+// 两张设计稿是同一标志的正负形，因此**只保留一份 path**，靠 SVG mask 把字形
+// 从气泡里挖空（真透明，不是盖一层卡片色），再让 `fill` 决定气泡本体颜色：
+//  · 悬浮气泡（--primary 圆底）→ fill 取 --primary-foreground：
+//    白色气泡 + 镂空透出品牌紫（= uter-cs-2）
+//  · 面板头部（--card 卡底）→ fill 取 --primary：
+//    品牌紫气泡 + 镂空透出卡片底色（= uter-cs-1）
+// 这样换主题/改品牌色时标志自动跟随，不会像位图那样停在旧颜色上；
+// 任意尺寸都是矢量，26–32px 下没有位图重采样导致的边缘发虚。
+// path 由位图轮廓提取后按 1.5px 容差简化，与原图 IoU > 0.99（气泡 0.9977）。
+const CS_MARK_BUBBLE =
+  'M382 0L446 2L501 12L549 28L607 57L659 94L705 139L741 188L767 237L787 293L798 352L800 417L795 464L787 500L777 531L752 585L725 627L690 668L650 704L589 744L547 764L513 776L449 790L395 796L340 799L281 799L229 796L108 781L62 770L24 755L67 745L103 731L120 718L124 709L124 699L117 679L74 625L56 597L37 561L18 513L7 470L0 411L2 351L13 293L34 235L58 190L91 144L127 106L165 75L216 44L264 23L322 7L356 2L381 1Z'
+const CS_MARK_GLYPH =
+  'M248 322L268 322L283 326L298 335L309 349L312 360L312 483L316 497L323 509L336 523L357 536L375 542L397 545L422 543L452 532L464 524L476 512L486 495L489 484L489 361L491 352L500 338L516 327L533 322L559 323L582 334L592 345L597 358L597 487L587 525L578 542L564 561L533 589L500 608L467 620L422 628L379 628L338 621L297 606L264 586L238 562L219 535L209 511L204 485L205 354L212 341L222 332L233 326L247 323ZM531 171L551 171L562 174L577 183L591 200L597 219L597 234L592 251L585 262L573 273L562 279L551 282L531 282L518 278L508 272L493 256L485 232L485 221L489 205L495 194L504 184L518 175L530 172ZM248 171L268 171L281 175L295 184L306 197L313 215L314 232L310 248L300 264L281 278L267 282L248 282L226 273L209 255L202 234L202 218L206 204L214 191L223 182L237 174L247 172Z'
+
+function CustomerServiceMark({
+  size = 28,
+  fill = 'currentColor',
   className,
 }: {
-  width?: number
+  size?: number
   fill?: string
   className?: string
 }) {
-  const height = Math.round((width * 175) / 200)
+  // mask id 必须全局唯一：挂件可能同时渲染两处标志（悬浮入口 + 展开头部），
+  // 复用同一个 id 在部分浏览器上会让后挂载的实例读到已卸载的 mask 定义。
+  const maskId = `cs-mark-${useId().replaceAll(/[^a-zA-Z0-9]/g, '')}`
   return (
     <svg
-      width={width}
-      height={height}
-      viewBox='0 0 200 175'
+      width={size}
+      height={size}
+      viewBox='0 0 801 800'
       aria-hidden='true'
       className={className}
-      fill={fill}
     >
-      <path d='M100 0C155.229 0 200 39.1752 200 87.5C200 135.825 155.229 175 100 175C79.624 175 60.6713 169.668 44.8652 160.511L12.8066 170.864C11.4019 171.318 9.88153 171.26 8.51562 170.7C5.32189 169.392 3.79397 165.741 5.10254 162.547L16.252 135.335C5.97484 121.587 0 105.154 0 87.5C0 39.1752 44.7714 0 100 0ZM131.166 75.0059C130.315 75.0059 129.485 75.0791 128.683 75.2158C125.553 75.753 122.872 77.2812 121.195 79.3623C120.015 80.8242 119.329 82.5596 119.329 84.416V109.004C119.329 117.19 111.179 123.86 100.979 124.17C100.814 124.172 100.648 124.178 100.482 124.179C100.4 124.18 100.318 124.18 100.236 124.18C100.154 124.18 100.071 124.18 99.9893 124.179C89.6947 124.075 81.3623 117.49 81.1514 109.32C81.1509 109.28 81.1497 109.24 81.1494 109.199C81.1482 109.134 81.1484 109.068 81.1484 109.003V84.417C81.1484 82.5606 80.4632 80.8242 79.2842 79.3623C78.8206 78.7875 78.2794 78.2541 77.6719 77.7715C75.5259 76.0654 72.5654 75.0068 69.3115 75.0068C65.5553 75.0069 62.1922 76.4179 60.0205 78.6055V78.6064C58.4286 80.209 57.4766 82.2285 57.4766 84.416V109.003C57.4766 122.325 67.1132 133.857 81.1484 139.433C86.8934 141.716 93.378 143 100.238 143C104.345 143 108.315 142.54 112.073 141.681L112.072 141.68C114.572 141.11 117.001 140.358 119.327 139.434C133.362 133.857 142.999 122.325 142.999 109.003V90.2705C142.999 90.2417 143 90.2125 143 90.1836V84.416C143 82.2265 142.046 80.2051 140.453 78.6025C140.163 78.3106 139.854 78.0332 139.523 77.7705C139.192 77.5069 138.843 77.2607 138.479 77.0303C136.46 75.7636 133.92 75.0059 131.166 75.0059ZM69.2832 43C62.4993 43.0002 57 48.5972 57 55.501C57.0002 62.4046 62.4995 68.0008 69.2832 68.001C76.0671 68.001 81.5672 62.4047 81.5674 55.501C81.5674 48.5971 76.0673 43 69.2832 43ZM130.701 43C123.917 43.0003 118.418 48.5972 118.418 55.501C118.418 62.4045 123.917 68.0007 130.701 68.001C137.485 68.001 142.985 62.4047 142.985 55.501C142.985 48.5971 137.485 43 130.701 43Z' />
+      <defs>
+        <mask
+          id={maskId}
+          maskUnits='userSpaceOnUse'
+          x='0'
+          y='0'
+          width='801'
+          height='800'
+        >
+          <path d={CS_MARK_BUBBLE} fill='#fff' />
+          <path d={CS_MARK_GLYPH} fill='#000' />
+        </mask>
+      </defs>
+      <path d={CS_MARK_BUBBLE} fill={fill} mask={`url(#${maskId})`} />
     </svg>
   )
 }
@@ -292,7 +318,7 @@ export function CustomerServiceWidget() {
 
   return (
     <>
-      {/* 悬浮气泡：品牌色圆底 + 白色品牌图标（反白标志） */}
+      {/* 悬浮气泡：品牌色圆底 + 白色标志（镂空透出品牌色，即 uter-cs-2） */}
       <button
         type='button'
         aria-label={cfg.title}
@@ -300,7 +326,11 @@ export function CustomerServiceWidget() {
         onClick={() => setOpen((o) => !o)}
         className='cs-fab'
       >
-        <BotIcon width={30} className='cs-bot-icon' />
+        <CustomerServiceMark
+          size={32}
+          fill='var(--primary-foreground)'
+          className='cs-mark'
+        />
       </button>
 
       {open && (
@@ -308,10 +338,10 @@ export function CustomerServiceWidget() {
           {/* 头部：品牌渐变细条 + 图标 + 标题 */}
           <div className='cs-header'>
             <span className='cs-logo'>
-              <BotIcon
-                width={24}
+              <CustomerServiceMark
+                size={26}
                 fill='var(--primary)'
-                className='cs-bot-icon'
+                className='cs-mark'
               />
             </span>
             <span className='cs-title'>{cfg.title}</span>

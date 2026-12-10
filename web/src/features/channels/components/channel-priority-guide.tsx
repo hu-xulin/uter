@@ -23,7 +23,7 @@ import {
   Pause,
   Play,
   RotateCcw,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -69,12 +69,12 @@ export function ChannelPriorityGuide(props: {
         <Button
           type='button'
           variant='outline'
-          size='icon-sm'
+          size='icon'
           className='text-muted-foreground'
           aria-label={t('Drag mode help')}
           title={t('Drag mode help')}
         >
-          <CircleHelp className='size-4.5' aria-hidden />
+          <CircleHelp className='size-4' aria-hidden />
         </Button>
       }
       footerClassName='flex-row items-center justify-between sm:justify-between'
@@ -90,7 +90,7 @@ export function ChannelPriorityGuide(props: {
                 setPlayback((value) => value + 1)
               }}
             >
-              <RotateCcw className='size-4.5' aria-hidden />
+              <RotateCcw className='size-4' aria-hidden />
               {t('Replay drag demo')}
             </Button>
             {!reduced && (
@@ -105,9 +105,9 @@ export function ChannelPriorityGuide(props: {
                 onClick={() => setPlaying((value) => !value)}
               >
                 {playing ? (
-                  <Pause className='size-4.5' aria-hidden />
+                  <Pause className='size-4' aria-hidden />
                 ) : (
-                  <Play className='size-4.5' aria-hidden />
+                  <Play className='size-4' aria-hidden />
                 )}
               </Button>
             )}
@@ -131,16 +131,16 @@ export function ChannelPriorityGuide(props: {
         >
           <TabsTrigger
             value='same'
-            className='data-active:text-fg-link h-auto min-h-(--ds-control-md) px-2 py-2 text-sm whitespace-normal'
+            className='data-active:text-primary h-auto min-h-(--ds-control-md) px-2 py-2 text-xs whitespace-normal'
           >
-            <Layers className='size-4.5 shrink-0' aria-hidden />
+            <Layers className='size-4 shrink-0' aria-hidden />
             <span>{t('Join the same priority tier')}</span>
           </TabsTrigger>
           <TabsTrigger
             value='insert'
-            className='data-active:text-warning dark:data-active:text-warning h-auto min-h-(--ds-control-md) px-2 py-2 text-sm whitespace-normal'
+            className='h-auto min-h-(--ds-control-md) px-2 py-2 text-xs whitespace-normal data-active:text-warning dark:data-active:text-warning'
           >
-            <ArrowDownToLine className='size-4.5 shrink-0' aria-hidden />
+            <ArrowDownToLine className='size-4 shrink-0' aria-hidden />
             <span>{t('Insert a new priority tier')}</span>
           </TabsTrigger>
         </TabsList>

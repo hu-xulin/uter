@@ -35,7 +35,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertCircle, AlertTriangle, Settings } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Settings } from '@/components/ui/hugeicon-adapter'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 

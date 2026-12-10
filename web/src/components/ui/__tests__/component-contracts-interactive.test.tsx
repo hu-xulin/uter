@@ -93,6 +93,27 @@ describe('UDS8 交互组件契约', () => {
     expect(a).not.toHaveAttribute('data-checked')
   })
 
+  test('Radio 选项尺寸符合 UDS8-S20：本体 20px、内点 8px、触控区 44px', async () => {
+    const user = userEvent.setup()
+    render(
+      <RadioGroup aria-label='尺寸契约'>
+        <RadioGroupItem value='a' id='size-a' aria-label='尺寸 A' />
+      </RadioGroup>
+    )
+    const radio = screen.getByRole('radio', { name: '尺寸 A' })
+    // UDS8-S20 §2：Radio 20×20px（size-5），内点 8px（size-2）；
+    // §10：<768px 触控目标 ≥44px，20 + 2×12 = 44，故四向 -inset-3。
+    expect(radio.className).toContain('size-5')
+    expect(radio.className).not.toContain('size-4')
+    expect(radio.className).toContain('after:-inset-3')
+    // Indicator 只在选中态挂载，先选中再核对内点尺寸。
+    await user.click(radio)
+    const dot = radio.querySelector(
+      '[data-slot="radio-group-indicator"] span'
+    )
+    expect(dot?.className).toContain('size-2')
+  })
+
   test('Toggle 暴露 pressed 状态且可切换', async () => {
     const user = userEvent.setup()
     render(<Toggle aria-label='加粗'>B</Toggle>)

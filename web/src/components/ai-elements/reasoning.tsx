@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { BrainIcon, ChevronDownIcon } from 'lucide-react'
+import { BrainIcon, ChevronDownIcon } from '@/components/ui/hugeicon-adapter'
 import {
   type ComponentProps,
   createContext,

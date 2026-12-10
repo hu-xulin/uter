@@ -180,59 +180,6 @@ export const CHANNEL_TYPE_CONFIGS: Record<number, ChannelTypeConfig> = {
       models: 'Models',
     },
   },
-  64: {
-    id: 64,
-    name: CHANNEL_TYPES[64],
-    icon: 'Uter',
-    hints: {
-      baseUrl: 'Base URL is required for this channel type',
-      key: 'Enter API key for this channel',
-      models: 'Models',
-    },
-  },
-  65: {
-    id: 65,
-    name: CHANNEL_TYPES[65],
-    icon: 'Uter',
-    hints: {
-      baseUrl: 'Base URL is required for this channel type',
-      key: 'Enter API key for this channel',
-      models: 'Models',
-    },
-  },
-  // Branded Uter families keep their own default glyph, matching
-  // getChannelTypeIcon(). Falling back to the shared 'Uter' mark here would
-  // make the wizard header disagree with the provider card and table column.
-  66: {
-    id: 66,
-    name: CHANNEL_TYPES[66],
-    icon: 'UterClaude',
-    hints: {
-      baseUrl: 'Base URL is required for this channel type',
-      key: 'Enter API key for this channel',
-      models: 'Models',
-    },
-  },
-  67: {
-    id: 67,
-    name: CHANNEL_TYPES[67],
-    icon: 'UterGPT',
-    hints: {
-      baseUrl: 'Base URL is required for this channel type',
-      key: 'Enter API key for this channel',
-      models: 'Models',
-    },
-  },
-  68: {
-    id: 68,
-    name: CHANNEL_TYPES[68],
-    icon: 'UterBailian',
-    hints: {
-      baseUrl: 'Base URL is required for this channel type',
-      key: 'Enter API key for this channel',
-      models: 'Models',
-    },
-  },
 }
 
 /**
@@ -246,4 +193,45 @@ export function getChannelTypeConfig(type: number): ChannelTypeConfig {
       icon: 'openai',
     }
   )
+}
+
+/**
+ * Check if channel type requires organization field
+ */
+export function requiresOrganization(type: number): boolean {
+  return CHANNEL_TYPE_CONFIGS[type]?.requiresOrganization || false
+}
+
+/**
+ * Check if channel type requires region configuration
+ */
+export function requiresRegion(type: number): boolean {
+  return CHANNEL_TYPE_CONFIGS[type]?.requiresRegion || false
+}
+
+/**
+ * Get hints for channel type
+ */
+export function getChannelTypeHints(type: number) {
+  return CHANNEL_TYPE_CONFIGS[type]?.hints || {}
+}
+
+/**
+ * Validate API key format for channel type
+ */
+export function validateKeyFormat(type: number, key: string): boolean {
+  const config = CHANNEL_TYPE_CONFIGS[type]
+  if (!config?.validation) return true
+
+  const { keyFormat, keyMinLength } = config.validation
+
+  if (keyMinLength && key.length < keyMinLength) {
+    return false
+  }
+
+  if (keyFormat && !keyFormat.test(key)) {
+    return false
+  }
+
+  return true
 }

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { Copy, Loader2, RefreshCcw } from 'lucide-react'
+import { Copy, ExternalLink, Loader2, RefreshCcw } from '@/components/ui/hugeicon-adapter'
 /*
 Copyright (C) 2023-2026 Uter.ai
 
@@ -52,7 +52,6 @@ import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getDeployment, listDeploymentContainers } from '../../api'
-import { VerifiedDeploymentSecretInput } from '../verified-deployment-secret-input'
 
 export function ViewDetailsDialog({
   open,
@@ -168,11 +167,11 @@ export function ViewDetailsDialog({
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div className='text-muted-foreground text-sm'>
             {t('Deployment ID')}:{' '}
-            <span className='text-mono font-mono'>{deploymentId}</span>
+            <span className='font-mono'>{deploymentId}</span>
           </div>
           <div className='grid grid-cols-2 gap-2 sm:flex sm:items-center'>
             <Button variant='outline' size='sm' onClick={handleCopyId}>
-              <Copy className='mr-2 h-4.5 w-4.5' />
+              <Copy className='mr-2 h-4 w-4' />
               {t('Copy')}
             </Button>
             <Button
@@ -182,9 +181,9 @@ export function ViewDetailsDialog({
               disabled={isFetchingDetails || isFetchingContainers}
             >
               {isFetchingDetails || isFetchingContainers ? (
-                <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
               ) : (
-                <RefreshCcw className='mr-2 h-4.5 w-4.5' />
+                <RefreshCcw className='mr-2 h-4 w-4' />
               )}
               {t('Refresh')}
             </Button>
@@ -195,7 +194,7 @@ export function ViewDetailsDialog({
 
         {isDetailsLoading ? (
           <div className='flex items-center justify-center py-10'>
-            <Loader2 className='text-muted-foreground size-8 animate-spin' />
+            <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
           </div>
         ) : null}
         {showDetailsError ? (
@@ -254,20 +253,6 @@ export function ViewDetailsDialog({
               </div>
             ) : null}
 
-            {details?.registry_secret_configured ? (
-              <div className='rounded-lg border p-3'>
-                <div className='text-muted-foreground mb-2 text-xs'>
-                  {t('Registry secret')}
-                </div>
-                <VerifiedDeploymentSecretInput
-                  deploymentId={deploymentId}
-                  value={String(details?.registry_secret_masked ?? '')}
-                  readOnly
-                  aria-label={t('Registry secret')}
-                />
-              </div>
-            ) : null}
-
             {containers.length ? (
               <div className='rounded-lg border p-3'>
                 <div className='text-muted-foreground mb-2 text-xs'>
@@ -289,9 +274,7 @@ export function ViewDetailsDialog({
                         className='flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2'
                       >
                         <div className='min-w-0'>
-                          <div className='text-mono truncate font-mono'>
-                            {id}
-                          </div>
+                          <div className='truncate font-mono text-sm'>{id}</div>
                           <div className='text-muted-foreground text-xs'>
                             {status ? `${t('Status')}: ${status}` : ''}
                           </div>
@@ -302,6 +285,7 @@ export function ViewDetailsDialog({
                             size='sm'
                             onClick={() => window.open(url, '_blank')}
                           >
+                            <ExternalLink className='mr-2 h-4 w-4' />
                             {t('Open')}
                           </Button>
                         ) : null}
@@ -317,7 +301,7 @@ export function ViewDetailsDialog({
                 {t('Raw JSON')}
               </CollapsibleTrigger>
               <CollapsibleContent>
-                <pre className='bg-muted text-foreground text-mono mt-3 max-h-[360px] overflow-auto rounded-md p-3'>
+                <pre className='bg-muted text-foreground mt-3 max-h-[360px] overflow-auto rounded-md p-3 text-xs'>
                   {payloadJson || '-'}
                 </pre>
               </CollapsibleContent>

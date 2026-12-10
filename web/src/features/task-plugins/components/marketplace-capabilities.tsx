@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { ErrorState } from '@/components/error-state'
 import { Badge } from '@/components/ui/badge'
 import { Heading } from '@/design-system'
-import { getChannelTypeLabel } from '@/features/channels/lib'
+import { getChannelTypeLabel } from '@/features/channel-settings/lib'
 
 import {
   parsePluginMetaPreview,

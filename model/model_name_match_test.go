@@ -76,3 +76,17 @@ func TestMatchCatalogModelNameConvenience(t *testing.T) {
 		t.Fatalf("MatchCatalogModelName = (%q,%v), want (gpt-4o,true)", got, ok)
 	}
 }
+
+// 同长度候选必须按稳定顺序择胜。目录来自 map 时输入顺序是随机的，若同分
+// 候选由遍历先后决定，自动补资料会在两次运行间选中不同模型。
+func TestModelNameMatchCatalogEqualLengthTieIsStable(t *testing.T) {
+	for _, catalog := range [][]string{
+		{"beta-gamma", "alpha-beta"},
+		{"alpha-beta", "beta-gamma"},
+	} {
+		got, ok := NewModelNameMatchCatalog(catalog).Match("alpha-beta-gamma")
+		if !ok || got != "alpha-beta" {
+			t.Fatalf("Match with catalog %v = (%q,%v), want (alpha-beta,true)", catalog, got, ok)
+		}
+	}
+}

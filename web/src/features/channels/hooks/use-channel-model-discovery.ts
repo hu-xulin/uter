@@ -56,8 +56,8 @@ export function useChannelModelDiscovery(props: ChannelModelDiscoveryProps) {
     }
   }, [props.enabled, props.request])
 
-  const fetch = useCallback(async (): Promise<boolean> => {
-    if (!props.enabled) return false
+  const fetch = useCallback(async () => {
+    if (!props.enabled) return
     const requestSequence = ++sequence.current
     setState((previous) => ({ status: 'loading', models: previous.models }))
     try {
@@ -65,20 +65,18 @@ export function useChannelModelDiscovery(props: ChannelModelDiscoveryProps) {
         props.request.kind === 'saved'
           ? await fetchUpstreamModels(props.request.channelId)
           : await fetchModels(props.request.data)
-      if (requestSequence !== sequence.current) return false
+      if (requestSequence !== sequence.current) return
       if (!response.success) {
         throw createServerError(response, 'Failed to fetch models')
       }
       setState({ status: 'success', models: response.data ?? [] })
-      return true
     } catch (error) {
-      if (requestSequence !== sequence.current) return false
+      if (requestSequence !== sequence.current) return
       setState((previous) => ({
         status: 'error',
         models: previous.models,
         error,
       }))
-      return false
     }
   }, [props.enabled, props.request])
 

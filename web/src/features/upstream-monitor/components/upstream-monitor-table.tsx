@@ -26,7 +26,7 @@ import {
   Pencil,
   Play,
   Trash2,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'

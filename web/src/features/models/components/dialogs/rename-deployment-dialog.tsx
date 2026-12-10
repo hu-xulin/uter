@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -46,14 +46,10 @@ export function RenameDeploymentDialog({
   const queryClient = useQueryClient()
   const [name, setName] = useState(currentName || '')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [prevOpenState, setPrevOpenState] = useState({ open, currentName })
-  if (
-    prevOpenState.open !== open ||
-    prevOpenState.currentName !== currentName
-  ) {
-    setPrevOpenState({ open, currentName })
+
+  useEffect(() => {
     if (open) setName(currentName || '')
-  }
+  }, [open, currentName])
 
   const trimmed = name.trim()
 
@@ -131,7 +127,7 @@ export function RenameDeploymentDialog({
           </Button>
           <Button onClick={() => void onSubmit()} disabled={!canSubmit}>
             {isSubmitting ? (
-              <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+              <Loader2 className='mr-2 h-4 w-4 animate-spin' />
             ) : null}
             {t('Rename')}
           </Button>
@@ -141,7 +137,7 @@ export function RenameDeploymentDialog({
       <div className='space-y-2'>
         <div className='text-muted-foreground text-sm'>
           {t('Deployment ID')}:{' '}
-          <span className='text-mono font-mono'>{deploymentId}</span>
+          <span className='font-mono'>{deploymentId}</span>
         </div>
         <Input
           placeholder={t('Enter a new name')}

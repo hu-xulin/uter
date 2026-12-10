@@ -30,7 +30,7 @@ import {
   Loader2,
   Route,
   WalletCards,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { Fragment, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 

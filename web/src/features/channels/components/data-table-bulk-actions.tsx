@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQueryClient } from '@tanstack/react-query'
-import type { Table } from '@tanstack/react-table'
-import { Power, PowerOff, Tag, Trash2 } from 'lucide-react'
+import { type Table } from '@tanstack/react-table'
+import { Power, PowerOff, Tag, Trash2 } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -114,8 +114,9 @@ export function DataTableBulkActions<TData>({
             render={
               <Button
                 variant='outline'
-                size='icon-sm'
+                size='icon'
                 onClick={handleEnableAll}
+                className='size-(--ds-control-sm)'
                 aria-label={t('Enable selected channels')}
                 title={t('Enable selected channels')}
               />
@@ -134,8 +135,9 @@ export function DataTableBulkActions<TData>({
             render={
               <Button
                 variant='outline'
-                size='icon-sm'
+                size='icon'
                 onClick={handleDisableAll}
+                className='size-(--ds-control-sm)'
                 aria-label={t('Disable selected channels')}
                 title={t('Disable selected channels')}
               />
@@ -154,8 +156,9 @@ export function DataTableBulkActions<TData>({
             render={
               <Button
                 variant='outline'
-                size='icon-sm'
+                size='icon'
                 onClick={() => setShowTagDialog(true)}
+                className='size-(--ds-control-sm)'
                 aria-label={t('Set tag for selected channels')}
                 title={t('Set tag for selected channels')}
               />
@@ -176,13 +179,14 @@ export function DataTableBulkActions<TData>({
             render={
               <Button
                 variant='destructive'
-                size='icon-sm'
+                size='icon'
                 onClick={() => {
                   if (!canEditSensitive) return
                   setShowDeleteConfirm(true)
                 }}
                 aria-disabled={!canEditSensitive}
                 className={cn(
+                  'size-(--ds-control-sm)',
                   !canEditSensitive && 'cursor-not-allowed opacity-50'
                 )}
                 aria-label={t('Delete selected channels')}

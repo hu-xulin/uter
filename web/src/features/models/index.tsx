@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQueryClient } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
-import { Plus } from 'lucide-react'
+import { Plus } from '@/components/ui/hugeicon-adapter'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -36,7 +36,6 @@ import { ModelsPrimaryButtons } from './components/models-primary-buttons'
 import { ModelsProvider, useModels } from './components/models-provider'
 import { ModelsTable } from './components/models-table'
 import { VendorsTable } from './components/vendors-table'
-import { DeploymentSecretDisclosureProvider } from './hooks/use-deployment-secret-disclosure'
 import { useModelDeploymentSettings } from './hooks/use-model-deployment-settings'
 import { deploymentsQueryKeys } from './lib'
 import {
@@ -194,10 +193,8 @@ function DeploymentsSection() {
 
 export function Models() {
   return (
-    <DeploymentSecretDisclosureProvider>
-      <ModelsProvider>
-        <ModelsContent />
-      </ModelsProvider>
-    </DeploymentSecretDisclosureProvider>
+    <ModelsProvider>
+      <ModelsContent />
+    </ModelsProvider>
   )
 }

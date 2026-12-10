@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Server } from 'lucide-react'
-import { type ReactNode, useId } from 'react'
+import { Server } from '@/components/ui/hugeicon-adapter'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -31,12 +31,10 @@ type ChannelBasicSectionProps = {
 
 export function ChannelBasicSection(props: ChannelBasicSectionProps) {
   const { t } = useTranslation()
-  const headingId = useId()
 
   return (
-    <SideDrawerSection ariaLabelledBy={headingId} className='gap-6'>
+    <SideDrawerSection>
       <SideDrawerSectionHeader
-        headingId={headingId}
         title={t('Basic Information')}
         description={t('Name, provider type, and availability.')}
         icon={<Server className='h-4 w-4' aria-hidden='true' />}

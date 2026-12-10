@@ -49,8 +49,19 @@ func CommitUterRouteSnapshotAndHistory(snapshot *UpstreamSnapshot, changes []Ups
 	if err != nil {
 		return err
 	}
+	// L1 文档级镜像与快照同事务提交：折扣表/择组规则变化必须与行级价格
+	// 同时可见，否则会出现「新价格 + 旧折扣」的半态。构建失败即整笔回滚。
+	mirrorL1, err := BuildUterRouteMirrorL1(snapshot)
+	if err != nil {
+		return err
+	}
+	mirrorRaw, err := common.Marshal(BuildUterRouteMirrorDocument(snapshot, mirrorL1))
+	if err != nil {
+		return err
+	}
 	return model.UpdateOptionsBulk(map[string]string{
 		UterRouteUpstreamHistoryKey:  string(historyRaw),
 		UterRouteUpstreamSnapshotKey: string(snapshotRaw),
+		UterRouteMirrorDocumentKey:   string(mirrorRaw),
 	})
 }

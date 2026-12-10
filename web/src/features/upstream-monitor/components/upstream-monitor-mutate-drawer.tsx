@@ -58,9 +58,9 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
-import { UpstreamModelSelection } from '@/features/channels/components/upstream-model-selection'
-import { useChannelPriceAnomalies } from '@/features/channels/hooks/use-channel-price-anomalies'
-import { normalizeModelName } from '@/features/channels/lib'
+import { UpstreamModelSelection } from '@/features/channel-settings/components/upstream-model-selection'
+import { useChannelPriceAnomalies } from '@/features/channel-settings/hooks/use-channel-price-anomalies'
+import { normalizeModelName } from '@/features/channel-settings/lib'
 import { sortByPinnedChannelOrder } from '@/lib/channel-order'
 import { getServerErrorMessage } from '@/lib/server-error-message'
 

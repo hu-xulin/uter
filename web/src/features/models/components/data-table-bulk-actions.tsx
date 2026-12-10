@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQueryClient } from '@tanstack/react-query'
 import type { Table } from '@tanstack/react-table'
-import { Eye, EyeOff, Trash2, Copy, Building2, Unlink } from 'lucide-react'
+import { Eye, EyeOff, Trash2, Copy, Building2, Unlink } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -122,7 +122,8 @@ export function DataTableBulkActions<TData>({
         )}
         <Button
           variant='outline'
-          size='icon-sm'
+          size='icon'
+          className='size-(--ds-control-sm)'
           disabled={hasMissingMetadata}
           title={t(
             hasMissingMetadata
@@ -138,7 +139,8 @@ export function DataTableBulkActions<TData>({
         </Button>
         <Button
           variant='outline'
-          size='icon-sm'
+          size='icon'
+          className='size-(--ds-control-sm)'
           disabled={hasMissingMetadata}
           title={t(
             hasMissingMetadata
@@ -161,9 +163,10 @@ export function DataTableBulkActions<TData>({
             render={
               <Button
                 variant='outline'
-                size='icon-sm'
+                size='icon'
                 disabled={hasMissingMetadata}
                 onClick={handleEnableAll}
+                className='size-(--ds-control-sm)'
                 aria-label={t('Show selected models in model square')}
                 title={t('Show selected models in model square')}
               />
@@ -190,9 +193,10 @@ export function DataTableBulkActions<TData>({
             render={
               <Button
                 variant='outline'
-                size='icon-sm'
+                size='icon'
                 disabled={hasMissingMetadata}
                 onClick={handleDisableAll}
+                className='size-(--ds-control-sm)'
                 aria-label={t('Hide selected models from model square')}
                 title={t('Hide selected models from model square')}
               />
@@ -219,8 +223,9 @@ export function DataTableBulkActions<TData>({
             render={
               <Button
                 variant='outline'
-                size='icon-sm'
+                size='icon'
                 onClick={handleCopyNames}
+                className='size-(--ds-control-sm)'
                 aria-label={t('Copy model names')}
                 title={t('Copy model names')}
               />
@@ -239,9 +244,10 @@ export function DataTableBulkActions<TData>({
             render={
               <Button
                 variant='destructive'
-                size='icon-sm'
+                size='icon'
                 disabled={hasMissingMetadata}
                 onClick={() => setShowDeleteConfirm(true)}
+                className='size-(--ds-control-sm)'
                 aria-label={t('Delete selected models')}
                 title={t('Delete selected models')}
               />

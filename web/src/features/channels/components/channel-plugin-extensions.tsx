@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -77,7 +77,7 @@ export function ChannelPluginExtensions(props: {
               {selectionLabel}
             </span>
             <ChevronRight
-              className='text-muted-foreground size-4.5 shrink-0'
+              className='text-muted-foreground size-4 shrink-0'
               aria-hidden='true'
             />
           </Button>

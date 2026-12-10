@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { RotateCcw, Save } from 'lucide-react'
+import { RotateCcw, Save } from '@/components/ui/hugeicon-adapter'
 import {
   createContext,
   useContext,

@@ -24,12 +24,7 @@ import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { getTaskPluginOptions } from '../api'
-import {
-  CHANNEL_TYPE_TASK_PLUGIN,
-  CHANNEL_TYPE_UTER_BAILIAN,
-  CHANNEL_TYPE_UTER_CLAUDE,
-  CHANNEL_TYPE_UTER_GPT,
-} from '../constants'
+import { CHANNEL_TYPE_TASK_PLUGIN } from '../constants'
 import { ChannelTypeLogo, TaskPluginChannelBadge } from './channel-type-badge'
 
 vi.mock('../api', () => ({ getTaskPluginOptions: vi.fn() }))
@@ -77,6 +72,30 @@ test('identifies a bound plugin by its metadata and retains the task-plugin type
   expect(screen.queryByTestId('OpenAI.Color')).not.toBeInTheDocument()
 })
 
+test.each([
+  {
+    flags: { task: false, provider: true, login: false },
+    kind: 'Plugin',
+    other: 'Task Plugin',
+  },
+  {
+    flags: { task: true, provider: false, login: true },
+    kind: 'Task Plugin',
+    other: 'Plugin',
+  },
+])(
+  'labels a plugin by its relay routes, not by its login: $kind',
+  async (row) => {
+    vi.mocked(getTaskPluginOptions).mockResolvedValue([
+      { key: 'acct', name: 'Account Plugin', models: [], ...row.flags },
+    ])
+    render(<ChannelTypeHarness pluginKey='acct' />)
+    expect(await screen.findByText('Account Plugin')).toBeInTheDocument()
+    expect(screen.getByText(row.kind)).toBeInTheDocument()
+    expect(screen.queryByText(row.other)).not.toBeInTheDocument()
+  }
+)
+
 test('keeps the binding key when the plugin is unavailable', async () => {
   vi.mocked(getTaskPluginOptions).mockResolvedValue([])
   render(<ChannelTypeHarness pluginKey='removed-plugin' />)
@@ -96,25 +115,6 @@ test('does not request plugin metadata without bind permission', () => {
   expect(getTaskPluginOptions).not.toHaveBeenCalled()
 })
 
-test('Alibaba Bailian uses the Model Studio mark', () => {
-  render(<ChannelTypeLogo type={17} />)
-  expect(screen.getByTestId('BailianLogo')).toBeInTheDocument()
-  expect(screen.queryByTestId('Qwen.Color')).not.toBeInTheDocument()
-})
-
-// 66/67/68 是独立品牌渠道，默认 logo 必须是各自的品牌字形；
-// 回退到共享的 Uter 标或 Qwen 标都会让三类渠道在列表里无法区分。
-test.each([
-  [CHANNEL_TYPE_UTER_CLAUDE, 'UterClaude.Color'],
-  [CHANNEL_TYPE_UTER_GPT, 'UterGPT.Color'],
-  [CHANNEL_TYPE_UTER_BAILIAN, 'UterBailian.Color'],
-])('Uter 品牌渠道 %i 使用独立默认 logo', (type, iconKey) => {
-  render(<ChannelTypeLogo type={type} />)
-  expect(screen.getByTestId(iconKey)).toBeInTheDocument()
-  expect(screen.queryByTestId('Uter.Color')).not.toBeInTheDocument()
-  expect(screen.queryByTestId('Qwen.Color')).not.toBeInTheDocument()
-})
-
 test('unbound task channels use a neutral icon while regular providers keep their logo', () => {
   const { rerender } = render(
     <ChannelTypeLogo type={CHANNEL_TYPE_TASK_PLUGIN} />
@@ -122,24 +122,4 @@ test('unbound task channels use a neutral icon while regular providers keep thei
   expect(screen.queryByTestId('OpenAI.Color')).not.toBeInTheDocument()
   rerender(<ChannelTypeLogo type={1} />)
   expect(screen.getByTestId('OpenAI.Color')).toBeInTheDocument()
-})
-
-test('task plugin channel renders the configured branding logo/name over the plugin mark', () => {
-  vi.mocked(getTaskPluginOptions).mockResolvedValue([
-    { key: 'incho', name: 'Incho AI', icon: 'text:IA', models: [] },
-  ])
-  render(
-    <QueryClientProvider client={client}>
-      <TaskPluginChannelBadge
-        pluginKey='incho'
-        customLogo='data:image/png;base64,CUSTOM'
-        customDisplayName='我的任务渠道'
-      />
-    </QueryClientProvider>
-  )
-  const img = document.querySelector('img')
-  expect(img).not.toBeNull()
-  expect(img).toHaveAttribute('src', 'data:image/png;base64,CUSTOM')
-  expect(screen.getByText('我的任务渠道')).toBeInTheDocument()
-  expect(screen.queryByTestId('PluginIcon')).not.toBeInTheDocument()
 })

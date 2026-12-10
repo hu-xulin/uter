@@ -20,7 +20,7 @@ For commercial licensing, please contact support@uter.ai
 
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 import { Menubar as MenubarPrimitive } from '@base-ui/react/menubar'
-import { Check } from 'lucide-react'
+import { Check } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 
 import {

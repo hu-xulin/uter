@@ -786,6 +786,67 @@ export function parseTaskResult() { return {}; }
 
 			})
 
+			t.Run("deleting_channels_removes_only_channel_brought_models", func(t *testing.T) {
+				metadata := model.Model{ModelName: "delete-metadata", Status: 1, SyncOfficial: 1}
+				require.NoError(t, metadata.Insert())
+				first := model.Channel{Name: "Delete first", Type: 1, Key: "fixture", Models: "delete-only,delete-shared,delete-metadata", Group: "default", Status: common.ChannelStatusEnabled}
+				second := model.Channel{Name: "Delete second", Type: 1, Key: "fixture", Models: "delete-shared", Group: "default", Status: common.ChannelStatusEnabled}
+				for _, channel := range []*model.Channel{&first, &second} {
+					require.NoError(t, channel.Insert())
+				}
+				t.Cleanup(func() {
+					require.NoError(t, db.Unscoped().Where("channel_id IN ?", []int{first.Id, second.Id}).Delete(&model.Ability{}).Error)
+					require.NoError(t, db.Unscoped().Where("id IN ?", []int{first.Id, second.Id}).Delete(&model.Channel{}).Error)
+					require.NoError(t, db.Unscoped().Where("model_name LIKE ?", "delete-%").Delete(&model.Model{}).Error)
+					model.RefreshPricing()
+				})
+				type listingResponse struct {
+					Success bool
+					Data    struct {
+						Items []model.Model
+						Total int
+					}
+				}
+				listedNames := func() map[string]model.Model {
+					var response listingResponse
+					modelManagementRequest(t, SearchModelsMeta, "GET", "/api/models/search?include_channel_models=true&keyword=delete-&page_size=100", nil, &response)
+					require.True(t, response.Success)
+					byName := make(map[string]model.Model, len(response.Data.Items))
+					for _, item := range response.Data.Items {
+						byName[item.ModelName] = item
+					}
+					return byName
+				}
+				deleteChannelByID := func(id int) {
+					var response struct {
+						Success bool `json:"success"`
+					}
+					modelManagementRequest(t, func(c *gin.Context) {
+						c.Params = gin.Params{{Key: "id", Value: strconv.Itoa(id)}}
+						DeleteChannel(c)
+					}, "DELETE", "/api/channel/"+strconv.Itoa(id), nil, &response)
+					require.True(t, response.Success)
+				}
+
+				before := listedNames()
+				for _, name := range []string{"delete-only", "delete-shared", "delete-metadata"} {
+					require.Contains(t, before, name)
+				}
+				assert.False(t, before["delete-only"].HasMetadata)
+
+				deleteChannelByID(first.Id)
+				afterFirstDelete := listedNames()
+				assert.NotContains(t, afterFirstDelete, "delete-only", "channel-only models must disappear with their channel")
+				assert.Contains(t, afterFirstDelete, "delete-shared", "models still configured on another channel must remain")
+				assert.Contains(t, afterFirstDelete, "delete-metadata", "independent metadata must not be deleted by channel deletion")
+				assert.Equal(t, 1, afterFirstDelete["delete-shared"].ConfiguredChannelCount)
+
+				deleteChannelByID(second.Id)
+				afterSecondDelete := listedNames()
+				assert.NotContains(t, afterSecondDelete, "delete-shared", "the last channel removal must hide its channel-only model")
+				assert.Contains(t, afterSecondDelete, "delete-metadata", "independent metadata must survive all channel deletions")
+			})
+
 			t.Run("pricing_saves_zero_switches_modes_and_rejects_stale_batches", func(t *testing.T) {
 				before, err := model.GetModelPricingSnapshot([]string{"matrix-priced", "matrix-other"})
 				require.NoError(t, err)

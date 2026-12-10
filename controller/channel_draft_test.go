@@ -257,7 +257,7 @@ func TestPublishChannelDraftEnablesAbilitiesForPricingVisibility(t *testing.T) {
 
 	createRecorder := httptest.NewRecorder()
 	createCtx, _ := gin.CreateTestContext(createRecorder)
-	createBody := []byte(`{"type":65,"name":"published showcase","base_url":"https://dreamrouter.ai","key":"sk-test","models":"m-a,m-b","group":"default"}`)
+	createBody := []byte(`{"type":1002,"name":"published showcase","base_url":"https://dreamrouter.ai","key":"sk-test","models":"m-a,m-b","group":"default"}`)
 	createCtx.Request = httptest.NewRequest(http.MethodPost, "/api/channel/draft", bytes.NewReader(createBody))
 	createCtx.Request.Header.Set("Content-Type", "application/json")
 	CreateChannelDraft(createCtx)
@@ -360,7 +360,7 @@ func TestPublishChannelDraftEnablesAbilitiesForPricingVisibility(t *testing.T) {
 // header, which net/http rejects. This regression test pins the wizard path.
 func TestCreateChannelDraftMultiKeyModeIsPersisted(t *testing.T) {
 	setupModelListControllerTestDB(t)
-	body := []byte(`{"type":65,"name":"draft multi","base_url":"https://dreamrouter.ai","key":"key-a\nkey-b\nkey-c","models":"m-a","mode":"multi_to_single","multi_key_mode":"polling"}`)
+	body := []byte(`{"type":1002,"name":"draft multi","base_url":"https://dreamrouter.ai","key":"key-a\nkey-b\nkey-c","models":"m-a","mode":"multi_to_single","multi_key_mode":"polling"}`)
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/channel/draft", bytes.NewReader(body))
@@ -399,7 +399,7 @@ func TestCreateChannelDraftMultiKeyModeIsPersisted(t *testing.T) {
 func TestUpdateDraftChannelAppliesSelectedKeyMode(t *testing.T) {
 	setupModelListControllerTestDB(t)
 
-	createBody := []byte(`{"type":65,"name":"mode switch draft","base_url":"https://dreamrouter.ai","key":"key-a\nkey-b","models":"m-a","mode":"single"}`)
+	createBody := []byte(`{"type":1002,"name":"mode switch draft","base_url":"https://dreamrouter.ai","key":"key-a\nkey-b","models":"m-a","mode":"single"}`)
 	createRecorder := httptest.NewRecorder()
 	createCtx, _ := gin.CreateTestContext(createRecorder)
 	createCtx.Request = httptest.NewRequest(http.MethodPost, "/api/channel/draft", bytes.NewReader(createBody))

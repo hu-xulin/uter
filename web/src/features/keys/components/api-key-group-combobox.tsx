@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle, Check, ChevronsUpDown } from 'lucide-react'
+import { AlertTriangle, Check, ChevronsUpDown } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Grid2X2, Table2 } from 'lucide-react'
+import { GridView, List } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -55,12 +55,12 @@ export function DataTableViewModeToggle(props: DataTableViewModeToggleProps) {
   const segments: Segment[] = [
     {
       value: DATA_TABLE_VIEW_MODES.CARD,
-      icon: Grid2X2,
+      icon: GridView,
       tooltip: t('Card view'),
     },
     {
       value: DATA_TABLE_VIEW_MODES.TABLE,
-      icon: Table2,
+      icon: List,
       tooltip: t('Table view'),
     },
   ]

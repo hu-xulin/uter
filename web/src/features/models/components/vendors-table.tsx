@@ -19,7 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-import { GitMerge, MoreHorizontal } from 'lucide-react'
+import { MoreHorizontal } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -39,14 +39,13 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { formatTimestampToDate } from '@/lib/format'
-import { getLobeIcon, monoIconName } from '@/lib/lobe-icon'
+import { getLobeIcon } from '@/lib/lobe-icon'
 import { createServerError } from '@/lib/server-error-message'
 
 import { searchVendors } from '../api'
 import { vendorsQueryKeys } from '../lib'
 import type { Vendor } from '../types'
 import { vendorErrorMessage, type VendorOperation } from '../vendor-api'
-import { VendorMergeRulesDialog } from './dialogs/vendor-merge-rules-dialog'
 import { VendorOperationDialog } from './dialogs/vendor-operation-dialog'
 import { useModels } from './models-provider'
 
@@ -57,7 +56,6 @@ export function VendorsTable() {
   const navigate = useNavigate()
   const { setCurrentVendor, setOpen } = useModels()
   const [operation, setOperation] = useState<VendorOperation | null>(null)
-  const [mergeRulesOpen, setMergeRulesOpen] = useState(false)
   const state = useTableUrlState({
     search: route.useSearch(),
     navigate: route.useNavigate(),
@@ -81,7 +79,6 @@ export function VendorsTable() {
     association,
     p: state.pagination.pageIndex + 1,
     page_size: state.pagination.pageSize,
-    includeDefault: true,
   }
   const query = useQuery({
     queryKey: vendorsQueryKeys.list(params),
@@ -126,12 +123,11 @@ export function VendorsTable() {
       cell: ({ row }) => (
         <div className='flex min-w-0 items-center gap-2'>
           <span className='flex size-7 shrink-0 items-center justify-center'>
-            {getLobeIcon(monoIconName(row.original.icon), 24)}
+            {getLobeIcon(row.original.icon, 24)}
           </span>
           <Button
             variant='link'
-            size='inline'
-            className='text-foreground min-w-0 justify-start text-left'
+            className='text-foreground h-auto min-w-0 justify-start p-0 text-left'
             title={row.original.name}
             onClick={() => {
               setCurrentVendor(row.original)
@@ -163,8 +159,7 @@ export function VendorsTable() {
       cell: ({ row }) => (
         <Button
           variant='link'
-          size='inline'
-          className='tabular-nums'
+          className='h-auto p-0 tabular-nums'
           onClick={() =>
             void navigate({
               to: '/models/$section',
@@ -200,7 +195,7 @@ export function VendorsTable() {
               <Button variant='ghost' size='icon' aria-label={t('Open menu')} />
             }
           >
-            <MoreHorizontal className='size-4.5' />
+            <MoreHorizontal className='size-4' />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end'>
             <DropdownMenuItem
@@ -211,20 +206,17 @@ export function VendorsTable() {
             >
               {t('Edit')}
             </DropdownMenuItem>
-            {/* 负 ID 行是定价广场合成的"默认品牌"，没有可删除的记录：只能编辑（转为真实供应商）或合并。 */}
-            {row.original.id > 0 && (
-              <DropdownMenuItem
-                variant='destructive'
-                onClick={() =>
-                  setOperation({
-                    action: 'delete',
-                    vendor_ids: [row.original.id],
-                  })
-                }
-              >
-                {t('Delete')}
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem
+              variant='destructive'
+              onClick={() =>
+                setOperation({
+                  action: 'delete',
+                  vendor_ids: [row.original.id],
+                })
+              }
+            >
+              {t('Delete')}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       ),
@@ -271,16 +263,6 @@ export function VendorsTable() {
         toolbarProps={{
           searchPlaceholder: t('Search vendor names or descriptions'),
           searchDebounceMs: 300,
-          preActions: (
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() => setMergeRulesOpen(true)}
-            >
-              <GitMerge className='size-4.5' />
-              {t('Auto-merge rules')}
-            </Button>
-          ),
           filters: [
             {
               columnId: 'model_count',
@@ -323,10 +305,6 @@ export function VendorsTable() {
           onSuccess={() => table.resetRowSelection()}
         />
       )}
-      <VendorMergeRulesDialog
-        open={mergeRulesOpen}
-        onOpenChange={setMergeRulesOpen}
-      />
     </>
   )
 }

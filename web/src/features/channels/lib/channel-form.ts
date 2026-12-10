@@ -18,13 +18,9 @@ For commercial licensing, please contact support@uter.ai
 */
 import { z } from 'zod'
 
-import { sanitizeMultilineSecret } from '@/lib/secret'
-
 import {
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
   CHANNEL_TYPE_NEW_API,
-  CHANNEL_TYPE_UTER_ROUTE,
-  CHANNEL_TYPE_UTER,
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_TASK_PLUGIN,
   CHANNEL_TYPE_VLLM,
@@ -33,12 +29,11 @@ import {
   ERROR_MESSAGES,
   FIELD_PASSTHROUGH_TYPES,
   MODEL_FETCHABLE_TYPES,
-  UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
 } from '../constants'
 import type { Channel } from '../types'
 import {
-  isAdvancedCustomLikeChannelType,
+  CHANNEL_TYPE_ADVANCED_CUSTOM,
   advancedCustomConfigUsesRelativeUpstreamPath,
   hasValidAdvancedCustomModelListRoute,
   parseAdvancedCustomConfig,
@@ -209,20 +204,15 @@ function addRequiredIssue(
 
 export const channelFormSchema = z
   .object({
-    name: z
-      .string()
-      .min(1, ERROR_MESSAGES.REQUIRED_NAME)
-      .max(100, ERROR_MESSAGES.NAME_TOO_LONG),
+    name: z.string().min(1, ERROR_MESSAGES.REQUIRED_NAME),
     type: z.number().min(0, ERROR_MESSAGES.REQUIRED_TYPE),
     base_url: z.string().optional(),
     task_plugin_key: z.string().optional(),
-    pricing_engine: z.enum(['', 'uter', 'upstream']).optional(),
     task_extend_plugin_keys: z.array(z.string()).optional(),
+    request_plugins: z.array(z.string()).optional(),
     key: z.string(),
     openai_organization: z.string().optional(),
-    // Models are validated in the submit handler: the uterapi dual-key flow
-    // discovers them from the upstream key instead of the form.
-    models: z.string(),
+    models: z.string().min(1, ERROR_MESSAGES.REQUIRED_MODELS),
     group: z.array(z.string()).min(1, ERROR_MESSAGES.REQUIRED_GROUP),
     model_mapping: z
       .string()
@@ -264,14 +254,7 @@ export const channelFormSchema = z
       .string()
       .optional()
       .refine(isOptionalJsonObject, ERROR_MESSAGES.INVALID_JSON),
-    branding_display_name: z.string().max(50).optional(),
-    branding_logo: z.string().optional(),
-    branding_logo_dark: z.string().optional(),
     advanced_custom: z.string().optional(),
-    plugin_config: z
-      .string()
-      .optional()
-      .refine(isOptionalJsonObject, ERROR_MESSAGES.INVALID_JSON),
     other: z.string().optional(),
     // Multi-key options (not sent to backend directly)
     multi_key_mode: z.enum(['single', 'batch', 'multi_to_single']).optional(),
@@ -296,7 +279,7 @@ export const channelFormSchema = z
     is_enterprise_account: z.boolean().optional(), // OpenRouter specific
     vertex_key_type: z.enum(['json', 'api_key']).optional(), // Vertex AI specific
     vertex_project_id: z.string().optional(), // Vertex AI specific (api_key mode only)
-    vertex_api_version: z.enum(['v1', 'v1beta1']).optional(), // Vertex AI Google model path version
+    vertex_api_version: z.enum(['v1', 'v1beta1']).optional(), // Vertex AI Google model (Gemini, Imagen) path version
     aws_key_type: z.enum(['ak_sk', 'api_key']).optional(), // AWS specific
     aws_api_type: z.enum(['invoke_model', 'mantle']).optional(),
     azure_responses_version: z.string().optional(), // Azure specific
@@ -314,22 +297,25 @@ export const channelFormSchema = z
     upstream_model_update_check_enabled: z.boolean().optional(),
     upstream_model_update_auto_sync_enabled: z.boolean().optional(),
     upstream_model_update_ignored_models: z.string().optional(),
-    // Secondary console-login credentials for cross-checking upstream model
-    // and price data. The primary source is still base_url + key. Password is
-    // transient: sent once on save, encrypted server-side, never returned.
-    console_login_url: z.string().optional(),
-    console_username: z.string().optional(),
-    console_password: z.string().optional(),
+    // The bound plugin's channel settings (type 61, stored in settings JSON)
+    plugin_config: z.record(z.string(), z.unknown()).optional(),
+    // Switches of the bound plugin's relay routes that differ from their
+    // defaults (type 61, stored in settings JSON)
+    plugin_routes: z.record(z.string(), z.boolean()).optional(),
+    // Their values as typed, null until edited (not sent to backend)
+    plugin_config_draft: z
+      .record(z.string(), z.unknown())
+      .nullable()
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (
       [
         3,
+        8,
         36,
         45,
         CHANNEL_TYPE_NEW_API,
-        CHANNEL_TYPE_UTER_ROUTE,
-        CHANNEL_TYPE_UTER,
         CHANNEL_TYPE_TASK_PLUGIN,
         CHANNEL_TYPE_VLLM,
         CHANNEL_TYPE_SGLANG,
@@ -349,7 +335,7 @@ export const channelFormSchema = z
       addRequiredIssue(ctx, 'task_plugin_key', 'Task plugin is required')
     }
 
-    if (isAdvancedCustomLikeChannelType(data.type)) {
+    if (data.type === CHANNEL_TYPE_ADVANCED_CUSTOM) {
       const advancedCustomConfig = parseAdvancedCustomConfig(
         data.advanced_custom
       )
@@ -460,8 +446,8 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   type: 1,
   base_url: '',
   task_plugin_key: '',
-  pricing_engine: '',
   task_extend_plugin_keys: [],
+  request_plugins: [],
   key: '',
   openai_organization: '',
   models: '',
@@ -479,9 +465,6 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   param_override: '',
   header_override: '',
   settings: '{}',
-  branding_display_name: '',
-  branding_logo: '',
-  branding_logo_dark: '',
   other: '',
   multi_key_mode: 'single',
   multi_key_type: 'random',
@@ -520,10 +503,9 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   upstream_model_update_auto_sync_enabled: false,
   upstream_model_update_ignored_models: '',
   advanced_custom: '',
-  plugin_config: '',
-  console_login_url: '',
-  console_username: '',
-  console_password: '',
+  plugin_config: {},
+  plugin_routes: {},
+  plugin_config_draft: null,
 }
 
 // ============================================================================
@@ -539,8 +521,8 @@ export function transformChannelToFormDefaults(
   // Parse channel extra settings from setting field
   let extraSettings = {
     task_plugin_key: '',
-    pricing_engine: '' as '' | 'uter' | 'upstream',
     task_extend_plugin_keys: [] as string[],
+    request_plugins: [] as string[],
     force_format: false,
     thinking_to_content: false,
     proxy: '',
@@ -562,12 +544,12 @@ export function transformChannelToFormDefaults(
       )
       extraSettings = {
         task_plugin_key: parsed.task_plugin_key || '',
-        pricing_engine:
-          parsed.pricing_engine === 'uter' ||
-          parsed.pricing_engine === 'upstream'
-            ? parsed.pricing_engine
-            : '',
         task_extend_plugin_keys: readTaskExtendPluginKeys(channel.type, parsed),
+        request_plugins: Array.isArray(parsed.request_plugins)
+          ? parsed.request_plugins.filter(
+              (id: unknown): id is string => typeof id === 'string'
+            )
+          : [],
         force_format: parsed.force_format || false,
         thinking_to_content: parsed.thinking_to_content || false,
         proxy: parsed.proxy || '',
@@ -607,12 +589,8 @@ export function transformChannelToFormDefaults(
   let upstreamModelUpdateAutoSyncEnabled = false
   let upstreamModelUpdateIgnoredModels = ''
   let advancedCustom = ''
-  let pluginConfig = ''
-  let brandingDisplayName = ''
-  let brandingLogo = ''
-  let brandingLogoDark = ''
-  let consoleLoginUrl = ''
-  let consoleUsername = ''
+  let pluginConfig: Record<string, unknown> = {}
+  let pluginRoutes: Record<string, boolean> = {}
 
   if (channel.settings) {
     try {
@@ -643,40 +621,18 @@ export function transformChannelToFormDefaults(
       )
         ? parsed.upstream_model_update_ignored_models.join(',')
         : ''
-      if (parsed.branding) {
-        brandingDisplayName = parsed.branding.display_name || ''
-        brandingLogo = parsed.branding.logo || ''
-        brandingLogoDark = parsed.branding.logo_dark || ''
-      }
       if (parsed.advanced_custom) {
         advancedCustom = stringifyAdvancedCustomConfig(parsed.advanced_custom)
-        // Advanced Custom (type 58) stores its branding inside advanced_custom,
-        // not in `branding`. Mirror the display fields into the branding form
-        // fields so the drawer header (which watches branding_*) renders the
-        // configured logo/name. The generic branding editor is hidden for type
-        // 58, so this mirror never competes with a separate branding value;
-        // buildSettingJSON still writes branding only for non-58 types.
-        const acBranding = parsed.advanced_custom as {
-          display_name?: string
-          logo?: string
-          logo_dark?: string
-        }
-        brandingDisplayName =
-          brandingDisplayName || acBranding.display_name || ''
-        brandingLogo = brandingLogo || acBranding.logo || ''
-        brandingLogoDark = brandingLogoDark || acBranding.logo_dark || ''
       }
-      if (parsed.plugin_config) {
-        pluginConfig = JSON.stringify(parsed.plugin_config, null, 2)
+      if (isJsonObjectValue(parsed.plugin_config)) {
+        pluginConfig = parsed.plugin_config
       }
-      // Console login credentials are a secondary cross-check source. The
-      // password is never returned by the backend, so the form starts empty.
-      const consoleSettings = parsed.upstream_console as
-        | { login_url?: string; username?: string }
-        | undefined
-      if (consoleSettings && typeof consoleSettings === 'object') {
-        consoleLoginUrl = consoleSettings.login_url || ''
-        consoleUsername = consoleSettings.username || ''
+      if (isJsonObjectValue(parsed.plugin_routes)) {
+        pluginRoutes = Object.fromEntries(
+          Object.entries(parsed.plugin_routes).filter(
+            (entry): entry is [string, boolean] => typeof entry[1] === 'boolean'
+          )
+        )
       }
     } catch (error) {
       // eslint-disable-next-line no-console
@@ -705,9 +661,6 @@ export function transformChannelToFormDefaults(
     param_override: channel.param_override || '',
     header_override: channel.header_override || '',
     settings: channel.settings || '{}',
-    branding_display_name: brandingDisplayName,
-    branding_logo: brandingLogo,
-    branding_logo_dark: brandingLogoDark,
     other: channel.other || '',
     multi_key_mode: 'single',
     multi_key_type: channel.channel_info.multi_key_mode || 'random',
@@ -737,9 +690,8 @@ export function transformChannelToFormDefaults(
     upstream_model_update_ignored_models: upstreamModelUpdateIgnoredModels,
     advanced_custom: advancedCustom,
     plugin_config: pluginConfig,
-    console_login_url: consoleLoginUrl,
-    console_username: consoleUsername,
-    console_password: '',
+    plugin_routes: pluginRoutes,
+    plugin_config_draft: null,
   }
 }
 
@@ -752,20 +704,22 @@ export function buildSettingJSON(formData: ChannelFormValues): string {
       formData.type === CHANNEL_TYPE_TASK_PLUGIN
         ? formData.task_plugin_key?.trim() || ''
         : undefined,
-    pricing_engine: formData.pricing_engine || undefined,
     task_extend_plugin_keys:
-      UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES.has(formData.type) &&
+      formData.type === CHANNEL_TYPE_NEW_API &&
       formData.task_extend_plugin_keys?.length
         ? formData.task_extend_plugin_keys
         : undefined,
+    request_plugins: formData.request_plugins?.length
+      ? formData.request_plugins
+      : undefined,
     force_format: formData.force_format || false,
     thinking_to_content: formData.thinking_to_content || false,
     proxy: formData.proxy?.trim() || '',
-    pass_through_body_enabled:
-      !isAdvancedCustomLikeChannelType(formData.type) &&
-      formData.pass_through_body_enabled === true,
+    pass_through_body_enabled: formData.pass_through_body_enabled === true,
+    // A plugin channel shows the switch only when its plugin can serve it.
     responses_websocket_enabled:
-      supportsResponsesWebSocket(formData.type) &&
+      (supportsResponsesWebSocket(formData.type) ||
+        formData.type === CHANNEL_TYPE_TASK_PLUGIN) &&
       formData.responses_websocket_enabled === true,
     system_prompt: formData.system_prompt || '',
     system_prompt_override: formData.system_prompt_override || false,
@@ -804,19 +758,6 @@ function buildSettingsJSON(formData: ChannelFormValues): string {
       // eslint-disable-next-line no-console
       console.error('Failed to parse existing settings:', error)
     }
-  }
-
-  // A task plugin channel's plugin config is validated against the plugin's
-  // channelConfig schema when the channel is saved.
-  if (formData.type === CHANNEL_TYPE_TASK_PLUGIN) {
-    const pluginConfig = formData.plugin_config?.trim()
-    if (pluginConfig) {
-      settingsObj.plugin_config = JSON.parse(pluginConfig)
-    } else {
-      delete settingsObj.plugin_config
-    }
-  } else {
-    delete settingsObj.plugin_config
   }
 
   // Add vertex_key_type for Vertex AI channels (type 41)
@@ -918,8 +859,12 @@ function buildSettingsJSON(formData: ChannelFormValues): string {
   settingsObj.disable_task_polling_sleep =
     formData.disable_task_polling_sleep === true
 
-  // Upstream model update settings (for model-fetchable channel types)
-  if (MODEL_FETCHABLE_TYPES.has(formData.type)) {
+  // Upstream model update settings (for model-fetchable channel types; a
+  // plugin channel shows them when its plugin can list models)
+  if (
+    MODEL_FETCHABLE_TYPES.has(formData.type) ||
+    formData.type === CHANNEL_TYPE_TASK_PLUGIN
+  ) {
     settingsObj.upstream_model_update_check_enabled =
       formData.upstream_model_update_check_enabled === true
     settingsObj.upstream_model_update_auto_sync_enabled =
@@ -944,7 +889,7 @@ function buildSettingsJSON(formData: ChannelFormValues): string {
     }
   }
 
-  if (isAdvancedCustomLikeChannelType(formData.type)) {
+  if (formData.type === CHANNEL_TYPE_ADVANCED_CUSTOM) {
     const advancedCustomConfig = parseAdvancedCustomConfig(
       formData.advanced_custom
     )
@@ -955,36 +900,22 @@ function buildSettingsJSON(formData: ChannelFormValues): string {
     delete settingsObj.advanced_custom
   }
 
-  if (!isAdvancedCustomLikeChannelType(formData.type)) {
-    const branding = {
-      display_name: formData.branding_display_name?.trim() || undefined,
-      logo: formData.branding_logo?.trim() || undefined,
-      logo_dark: formData.branding_logo_dark?.trim() || undefined,
-    }
-    if (branding.display_name || branding.logo || branding.logo_dark) {
-      settingsObj.branding = branding
-    } else {
-      delete settingsObj.branding
-    }
-  } else if ('branding' in settingsObj) {
-    delete settingsObj.branding
-  }
-
-  // Secondary console-login credentials. Present only when both a login URL
-  // and username are configured. A blank password means "keep the stored one"
-  // on edit; a new password is sent once and encrypted server-side.
-  const consoleLoginUrl = formData.console_login_url?.trim() || ''
-  const consoleUsername = formData.console_username?.trim() || ''
-  const consolePassword = formData.console_password || '' // git-sec-allow: form field value not a literal secret, owner=uter-ai, expires=2027-12-03
-  if (consoleLoginUrl && consoleUsername) {
-    const consoleCredentials: Record<string, string> = {
-      login_url: consoleLoginUrl,
-      username: consoleUsername,
-    }
-    if (consolePassword) consoleCredentials.password = consolePassword
-    settingsObj.upstream_console = consoleCredentials
+  // Only set values are kept; the plugin's defaults apply to the rest.
+  if (
+    formData.type === CHANNEL_TYPE_TASK_PLUGIN &&
+    Object.keys(formData.plugin_config ?? {}).length > 0
+  ) {
+    settingsObj.plugin_config = formData.plugin_config
   } else {
-    delete settingsObj.upstream_console
+    delete settingsObj.plugin_config
+  }
+  if (
+    formData.type === CHANNEL_TYPE_TASK_PLUGIN &&
+    Object.keys(formData.plugin_routes ?? {}).length > 0
+  ) {
+    settingsObj.plugin_routes = formData.plugin_routes
+  } else {
+    delete settingsObj.plugin_routes
   }
 
   return JSON.stringify(settingsObj)
@@ -999,23 +930,6 @@ function normalizeBaseUrl(value: string | undefined): string {
 /**
  * Transform form data to API payload for creating channel
  */
-/**
- * Draft-backed wizards create their channel before the operator finishes the
- * credential section. Include the final Add Mode in the last draft update so
- * the backend can set IsMultiKey before PublishChannelDraft runs.
- */
-export function buildDraftCredentialUpdateFields(formData: ChannelFormValues): {
-  mode: 'single' | 'batch' | 'multi_to_single'
-  multi_key_mode?: 'random' | 'polling'
-} {
-  const mode = formData.multi_key_mode || 'single'
-  return {
-    mode,
-    multi_key_mode:
-      mode === 'multi_to_single' ? formData.multi_key_type : undefined,
-  }
-}
-
 export function transformFormDataToCreatePayload(formData: ChannelFormValues): {
   mode: 'single' | 'batch' | 'multi_to_single'
   multi_key_mode?: 'random' | 'polling'
@@ -1028,7 +942,7 @@ export function transformFormDataToCreatePayload(formData: ChannelFormValues): {
     name: formData.name,
     type: formData.type,
     base_url: normalizeBaseUrl(formData.base_url) || null,
-    key: sanitizeMultilineSecret(formData.key ?? ''),
+    key: formData.key,
     openai_organization: formData.openai_organization || null,
     models: formData.models,
     group: formatGroups(formData.group),
@@ -1097,7 +1011,7 @@ export function transformFormDataToUpdatePayload(
 
   // Only include key if it was changed (not empty)
   if (formData.key && formData.key.trim()) {
-    payload.key = sanitizeMultilineSecret(formData.key)
+    payload.key = formData.key
   }
 
   // Clean up empty strings to null for optional fields
@@ -1126,6 +1040,38 @@ export function transformFormDataToUpdatePayload(
 // ============================================================================
 
 /**
+ * Validate JSON string
+ */
+export function validateJSON(value: string): boolean {
+  if (!value || value.trim() === '') return true
+  try {
+    JSON.parse(value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Validate model mapping format
+ */
+export function validateModelMapping(value: string): boolean {
+  if (!value || value.trim() === '') return true
+  return validateJSON(value)
+}
+
+/**
+ * Parse models string to array
+ */
+export function parseModels(models: string): string[] {
+  if (!models) return []
+  return models
+    .split(',')
+    .map((m) => m.trim())
+    .filter((m) => m.length > 0)
+}
+
+/**
  * Parse groups string to array
  */
 export function parseGroups(groups: string): string[] {
@@ -1134,6 +1080,13 @@ export function parseGroups(groups: string): string[] {
     .split(',')
     .map((g) => g.trim())
     .filter((g) => g.length > 0)
+}
+
+/**
+ * Format models array to string
+ */
+export function formatModels(models: string[]): string {
+  return models.join(',')
 }
 
 /**

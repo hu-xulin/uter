@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Search, Copy, Check, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Search, Copy, Check, ChevronLeft, ChevronRight } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -251,6 +251,7 @@ export function BillingHistoryDialog({
       <Dialog
         open={open}
         onOpenChange={onOpenChange}
+        initialFocus={false}
         title={t('Billing History')}
         description={t(
           'View your topup transaction records and payment history'

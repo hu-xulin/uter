@@ -10,7 +10,7 @@
 
 ## 1. Overview
 
-统一 Lucide 风格图标，5 档尺寸与 2 档 stroke；统一图标注册表，禁止业务混用不同风格。
+统一 hugeicons 图标（经 UDS8 适配层渲染），5 档尺寸与 2 档 stroke；统一图标注册表，禁止业务混用不同风格。
 
 本模块属于 UDS 8.0.0 五层架构 `Primitive → Semantic → Component → UI Component → Product Page`。UDS 8.0.0 是本仓库唯一现行设计系统与唯一执行依据；颜色语义层 --ds-* bridge 为新 UI 的唯一运行时权威；旧版本及其兼容层、决策记录与证据文件已彻底移除且不得重建；全部按 UDS 8.0.0 执行，不存在并行设计系统或第二套 Token。视觉基线见 `VISUAL-BASELINE.json`。
 
@@ -27,7 +27,7 @@
 1. 图标尺寸：12 / 16 / 20 / 24 / 32 px，对应 `--ds-icon-2xs` … `--ds-icon-lg`；默认 16px
 2. 默认 stroke-width 2px（`--ds-icon-stroke`）；≤16px 小尺寸使用 1.75px（`--ds-icon-stroke-small`）
 3. 图标颜色继承 `currentColor`，不得单独写死色值；状态图标颜色取对应 status Token
-4. 图标必须来自统一注册表；禁止同一语义混用不同风格（如线性 + 填充）图标
+4. 图标必须来自统一图标库 hugeicons，经 `@/components/ui/hugeicon-adapter` 适配层导入；禁止直接 import `@hugeicons/*` 或其他图标库，禁止同一语义混用不同风格
 5. 纯图标按钮必须提供 `aria-label`；触控目标 ≥44×44px，图标本身可为 20px
 6. 图标与文字间距 8px；图标在按钮内位于文字前（RTL 时镜像）
 7. 新增/删除/错误状态不得只靠颜色，必须同时有独立图标形状
@@ -70,11 +70,12 @@ Showcase 中 `#mod-10` 分区提供本模块的真实渲染：色块、字号、
 
 ## 7. Do
 
-- 使用统一图标注册表
+- 使用统一图标适配层 hugeicon-adapter
 - 纯图标按钮给 aria-label
 
 ## 8. Don't
 
+- 直接 import @hugeicons/* 或其他图标库
 - 混用不同风格图标
 - 用颜色单独表达成功/失败
 

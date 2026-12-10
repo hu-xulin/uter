@@ -91,8 +91,25 @@ const LEGACY_SKIP = new Set([
   'coverage',
 ])
 const LEGACY_VERSION = /(?<![\d.])(?:3|5|6|7)\.0(?![\d])/
-const LEGACY_CONTEXT =
-  /UDS|DESIGN[ -]?SYSTEM|设计系统|设计体系|Showcase|规范|迁移|兼容|版本|Token|生成器|generator/i
+// 旧设计系统标识必须是**明确指向设计系统**的词。`Token` / `版本` 这类
+// 泛词不能单独当判据：定价审计快照是单行 minified JSON，模型名
+// `qwen-image-3.0` 与描述里的「4.5k token 输入」「前一版本」同处一行，
+// 原判据把 56 处模型版本号误报成旧设计系统引用。
+// 收紧的是误判窗口，不是豁免：真正带 UDS / DESIGN SYSTEM / 设计系统 /
+// Showcase / 生成器 标识的旧引用仍然 fail-closed，零豁免。
+const LEGACY_DS_CONTEXT =
+  /UDS|DESIGN[ -]?SYSTEM|设计系统|设计体系|SHOWCASE|生成器|GENERATOR/i
+const LEGACY_CONTEXT = /规范|迁移|兼容|版本|TOKEN/i
+const LEGACY_CONTEXT_WINDOW = 60
+
+function legacyDesignContextHit(line, versionIndex) {
+  const from = Math.max(0, versionIndex - LEGACY_CONTEXT_WINDOW)
+  const near = line.slice(from, versionIndex + LEGACY_CONTEXT_WINDOW)
+  if (LEGACY_DS_CONTEXT.test(near)) return true
+  // 退路：整行明确是设计系统语境，且版本号附近是迁移 / 规范 / 令牌措辞。
+  return LEGACY_DS_CONTEXT.test(line) && LEGACY_CONTEXT.test(near)
+}
+
 const LEGACY_NAME =
   /(?:UDS|DESIGN[-_ ]?SYSTEM)[-_ ]?[3567]\.|archive-[3567]\.|COMPAT-MAP|MIGRATION-REPORT|SHOWCASE-[3567]\./i
 // DS7_* 是 UDS 7.x 生成器的导出符号残留，C20 的版本号+上下文组合无法命中
@@ -171,8 +188,10 @@ function legacyScan() {
         hits.push({ file: r, line: i + 1, kind: 'deleted-doc-ref' })
         return
       }
-      if (LEGACY_VERSION.test(line) && LEGACY_CONTEXT.test(line)) {
-        // 旧版本设计系统已彻底删除，零豁免：包括带"授权/迁移"措辞的行。
+      // 旧版本设计系统已彻底删除，零豁免：包括带"授权/迁移"措辞的行。
+      // 但版本号必须落在设计系统语境窗口内，不能把模型版本号算进来。
+      const versionMatch = LEGACY_VERSION.exec(line)
+      if (versionMatch && legacyDesignContextHit(line, versionMatch.index)) {
         hits.push({ file: r, line: i + 1, kind: 'text' })
       }
     })

@@ -1,9 +1,0 @@
-{
-  "execution_id": "UAP-EXEC-20261208192400-8614bff0",
-  "git_head": "49b8625b4a914394ebdb24505f436c99414abd27",
-  "worktree_fingerprint": "21954120ad325f906e935aeafcd5a796f23b13ec923d60da1f472d412a2c3beb",
-  "environment_fingerprint": "21264050da95756089d2801f40d30994544d51686709a48c6d5d1841e8722b52",
-  "started_at": "2026-12-08T19:24:00.929Z",
-  "started_by": "code-version-changed",
-  "status": "RUNNING"
-}

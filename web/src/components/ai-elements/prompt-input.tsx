@@ -29,7 +29,7 @@ import {
   SendIcon,
   SquareIcon,
   XIcon,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { nanoid } from 'nanoid'
 import {
   type ChangeEvent,

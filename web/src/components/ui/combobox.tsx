@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Combobox as ComboboxPrimitive } from '@base-ui/react'
-import { Check, ChevronDown, X } from 'lucide-react'
+import { Check, ChevronDown, X } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -146,7 +146,11 @@ function OptionCombobox(props: LegacyComboboxProps) {
             props.searchPlaceholder ?? props.placeholder ?? t('Search...')
           }
           triggerAriaLabel={props['aria-label'] ?? t('Open')}
-          className='h-full min-h-(--ds-control-sm) w-full'
+          // InputGroup 基类已提供 h-(--ds-control-height-md)（40px），与 Input /
+          // Button 基座一致。不要传 h-full：父容器无固定高度时它会失效，内部 input
+          // 的 padding + line-height 会把控件撑到 42px，与同排 40px 控件错开。
+          // min-h-(--ds-control-sm) 同理会覆盖基类下限，交由基类统一管理。
+          className='w-full'
         >
           {props.showSelectedIcon && !open && selected?.icon && (
             <InputGroupAddon align='inline-start' aria-hidden='true'>

@@ -34,7 +34,7 @@ export const modelFormSchema = z.object({
   description: z.string().default(''),
   icon: z.string().default(''),
   tags: z.array(z.string()).default([]),
-  vendor_id: z.number().optional(),
+  vendor_id: z.number(),
   endpoints: z.string().default(''),
   name_rule: z.number().min(0).max(3).default(0),
   status: z.boolean().default(true),
@@ -45,9 +45,36 @@ export const modelFormSchema = z.object({
 
 export type ModelFormValues = z.infer<typeof modelFormSchema>
 
+export const MODEL_FORM_DEFAULT_VALUES: ModelFormValues = {
+  model_name: '',
+  description: '',
+  icon: '',
+  tags: [],
+  vendor_id: 0,
+  endpoints: '',
+  name_rule: 0,
+  status: true,
+  sync_official: true,
+  enable_groups: [],
+  quota_types: [],
+}
+
 // ============================================================================
 // Vendor Form Schema
 // ============================================================================
+
+/**
+ * Vendor form validation schema
+ */
+export const vendorFormSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().min(1, 'Vendor name is required'),
+  description: z.string().default(''),
+  icon: z.string().default(''),
+  status: z.number().default(1),
+})
+
+export type VendorFormValues = z.infer<typeof vendorFormSchema>
 
 // ============================================================================
 // Form Data Transformation
@@ -63,7 +90,7 @@ export function transformModelToFormDefaults(model: Model): ModelFormValues {
     description: model.description || '',
     icon: model.icon || '',
     tags: parseTagsFromUtils(model.tags),
-    vendor_id: model.vendor_id,
+    vendor_id: model.vendor_id ?? 0,
     endpoints: model.endpoints || '',
     name_rule: model.name_rule || 0,
     status: model.status === 1,
@@ -104,4 +131,25 @@ export function transformFormDataToModelPayload(
  */
 export function formatTagsArray(tags: string[]): string {
   return tags.filter(Boolean).join(',')
+}
+
+/**
+ * Validate JSON string
+ */
+export function validateJSON(value: string): boolean {
+  if (!value || value.trim() === '') return true
+
+  try {
+    JSON.parse(value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Validate endpoints JSON
+ */
+export function validateEndpoints(endpoints: string): boolean {
+  return validateJSON(endpoints)
 }

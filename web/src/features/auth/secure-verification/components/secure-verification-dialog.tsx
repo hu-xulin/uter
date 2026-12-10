@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { KeyRound, Loader2, Mail, ShieldCheck } from 'lucide-react'
+import { KeyRound, Loader2, Mail, ShieldCheck } from '@/components/ui/hugeicon-adapter'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 

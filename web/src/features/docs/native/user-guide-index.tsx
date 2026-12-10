@@ -20,14 +20,15 @@ import { Link } from '@tanstack/react-router'
 import {
   Activity,
   BookOpen,
-  ClipboardList,
   FileText,
   FlaskConical,
+  History,
   KeyRound,
   LayoutDashboard,
   ListChecks,
   LogIn,
   Puzzle,
+  ScrollText,
   ShieldCheck,
   Tags,
   Terminal,
@@ -35,7 +36,7 @@ import {
   User,
   Wallet,
   type LucideIcon,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useEffect, useState } from 'react'
 
 import { IconBadge } from '@/components/ui/icon-badge'
@@ -147,8 +148,8 @@ const CHAPTER_ICONS: Record<string, LucideIcon> = {
   dashboard: LayoutDashboard,
   'api-keys': KeyRound,
   'usage-logs': FileText,
-  'audit-logs': ClipboardList,
-  'task-logs': ListChecks,
+  'audit-logs': ScrollText,
+  'task-logs': History,
   wallet: Wallet,
   profile: User,
   security: ShieldCheck,

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Search } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -178,7 +178,7 @@ export function MissingModelsDialog({
             <Empty className='border'>
               <EmptyHeader>
                 <EmptyMedia variant='icon'>
-                  <Search className='h-4 w-4' />
+                  <Search className='size-4.5' />
                 </EmptyMedia>
                 <EmptyTitle>{t('No matches found')}</EmptyTitle>
                 <EmptyDescription>
@@ -206,7 +206,7 @@ export function MissingModelsDialog({
                       className='flex-shrink-0 gap-1'
                       onClick={() => handleConfigureModel(modelName)}
                     >
-                      <Plus className='h-4.5 w-4.5' />
+                      <Plus className='h-4 w-4' />
                       Configure
                     </Button>
                   </div>
@@ -224,25 +224,27 @@ export function MissingModelsDialog({
                   <div className='flex items-center gap-2'>
                     <Button
                       variant='outline'
-                      size='icon-sm'
+                      size='icon'
+                      className='h-(--ds-control-sm) w-(--ds-control-sm)'
                       onClick={() =>
                         setCurrentPage((prev) => Math.max(1, prev - 1))
                       }
                       disabled={currentPage === 1}
                       aria-label={t('Previous page')}
                     >
-                      <ChevronLeft className='h-4.5 w-4.5' />
+                      <ChevronLeft className='h-4 w-4' />
                     </Button>
                     <Button
                       variant='outline'
-                      size='icon-sm'
+                      size='icon'
+                      className='h-(--ds-control-sm) w-(--ds-control-sm)'
                       onClick={() =>
                         setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                       }
                       disabled={currentPage === totalPages}
                       aria-label={t('Next page')}
                     >
-                      <ChevronRight className='h-4.5 w-4.5' />
+                      <ChevronRight className='h-4 w-4' />
                     </Button>
                   </div>
                 )}

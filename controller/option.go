@@ -188,7 +188,12 @@ func buildChannelProviderMaskViewValue() string {
 	type providerMasks struct {
 		Featured     credentialMasks `json:"featured"`
 		Subscription credentialMasks `json:"subscription"`
-		UterBailian  credentialMasks `json:"uterbailian"`
+		// 五个托管品牌渠道各有独立凭证分区。渠道创建向导只消费这份掩码视图
+		// 来回显「已存密钥」，缺分区会让 Claude/GPT 的密钥框失去掩码与提示，
+		// 因此这里必须与前端 ChannelProviderGroup 五分区契约保持一致。
+		UterClaude  credentialMasks `json:"uterclaude"`
+		UterGPT     credentialMasks `json:"utergpt"`
+		UterBailian credentialMasks `json:"uterbailian"`
 	}
 
 	view := providerMasks{}
@@ -198,6 +203,8 @@ func buildChannelProviderMaskViewValue() string {
 	}{
 		{service.ChannelProviderFeaturedPrefix, &view.Featured},
 		{service.ChannelProviderSubscriptionPrefix, &view.Subscription},
+		{service.ChannelProviderUterClaudePrefix, &view.UterClaude},
+		{service.ChannelProviderUterGPTPrefix, &view.UterGPT},
 		{service.ChannelProviderUterBailianPrefix, &view.UterBailian},
 	} {
 		groupValue := credentialMasks{

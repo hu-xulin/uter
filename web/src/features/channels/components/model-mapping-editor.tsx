@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Code, ListPlus, Plus, Table, Trash2 } from 'lucide-react'
+import { Code, ListPlus, Plus, Table, Trash2 } from '@/components/ui/hugeicon-adapter'
 import {
   useEffect,
   useEffectEvent,
@@ -196,26 +196,19 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
     }
   }
 
+  const syncExternalValue = useEffectEvent(() => {
+    lastEmittedRef.current = props.value
+    setJsonValue(props.value)
+    parseJsonToRows(props.value)
+  })
+
   const commit = () => {
     props.onCommit?.(lastEmittedRef.current)
   }
 
-  // Only replace the draft when the external value changes, not on language
-  // changes. Adjusting during render keeps the draft in sync without an
-  // effect that triggers a second render.
-  // Start from an uninitialized sentinel so the incoming value is parsed on
-  // mount just as it is when the caller changes it later.
-  const [prevExternalValue, setPrevExternalValue] = useState<string | null>(
-    null
-  )
-  if (prevExternalValue !== props.value) {
-    setPrevExternalValue(props.value)
-    setJsonValue(props.value)
-    parseJsonToRows(props.value)
-  }
-
+  // Only replace the draft when the external value changes, not on language changes.
   useEffect(() => {
-    lastEmittedRef.current = props.value
+    syncExternalValue()
   }, [props.value])
 
   // A freshly added row exists one commit after the click, so focus it once
@@ -390,11 +383,11 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <TabsList>
             <TabsTrigger value='visual'>
-              <Table className='h-4.5 w-4.5' aria-hidden='true' />
+              <Table className='h-4 w-4' aria-hidden='true' />
               {t('Visual')}
             </TabsTrigger>
             <TabsTrigger value='json'>
-              <Code className='h-4.5 w-4.5' aria-hidden='true' />
+              <Code className='h-4 w-4' aria-hidden='true' />
               {t('JSON')}
             </TabsTrigger>
           </TabsList>
@@ -414,7 +407,8 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
             <Button
               type='button'
               variant='link'
-              size='inline'
+              size='sm'
+              className='h-auto p-0'
               onClick={handleFillTemplate}
               disabled={props.disabled}
             >
@@ -465,62 +459,60 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
                   )}
                 </div>
               )}
-              {/* 表头钉在列表容器顶部，只有下面的映射行滚动。 */}
-              <div className='max-h-[22rem] space-y-2 overflow-y-auto overscroll-contain'>
-                <div className='bg-background sticky top-0 z-10 grid grid-cols-[1fr_1fr_auto] gap-2 border-b px-3 py-2 text-sm font-medium'>
-                  <div>{t('Request Model Name')}</div>
-                  <div>{t('Upstream Model Name')}</div>
-                  <div className='w-10' />
-                </div>
-                {visibleRows.map((row) => (
-                  <div
-                    key={row.id}
-                    className='grid grid-cols-[1fr_1fr_auto] gap-2'
-                  >
-                    <ComboboxInput
-                      id={rowInputId(row.id, 'from')}
-                      options={sourceOptions}
-                      value={row.from}
-                      onValueChange={(value) =>
-                        handleRowChange(row.id, 'from', value)
-                      }
-                      placeholder='gpt-3.5-turbo'
-                      emptyText={t('No matching items')}
-                      allowCustomValue
-                      disabled={props.disabled}
-                      aria-label={t('Request Model Name')}
-                    />
-                    <ComboboxInput
-                      id={rowInputId(row.id, 'to')}
-                      options={targetOptions}
-                      value={row.to}
-                      onValueChange={(value) =>
-                        handleRowChange(row.id, 'to', value)
-                      }
-                      placeholder='gpt-3.5-turbo-0125'
-                      emptyText={t('No matching items')}
-                      allowCustomValue
-                      disabled={props.disabled}
-                      aria-label={t('Upstream Model Name')}
-                    />
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='icon-lg'
-                      onClick={() => handleDeleteRow(row.id)}
-                      disabled={props.disabled}
-                      aria-label={t('Delete mapping')}
-                    >
-                      <Trash2 className='h-4.5 w-4.5' aria-hidden='true' />
-                    </Button>
-                  </div>
-                ))}
-                {visibleRows.length === 0 && (
-                  <p className='text-muted-foreground py-3 text-center text-sm'>
-                    {t('No matching items')}
-                  </p>
-                )}
+              <div className='grid grid-cols-[1fr_1fr_auto] gap-2 text-sm font-medium'>
+                <div>{t('Request Model Name')}</div>
+                <div>{t('Upstream Model Name')}</div>
+                <div className='w-10' />
               </div>
+              {visibleRows.map((row) => (
+                <div
+                  key={row.id}
+                  className='grid grid-cols-[1fr_1fr_auto] gap-2'
+                >
+                  <ComboboxInput
+                    id={rowInputId(row.id, 'from')}
+                    options={sourceOptions}
+                    value={row.from}
+                    onValueChange={(value) =>
+                      handleRowChange(row.id, 'from', value)
+                    }
+                    placeholder='gpt-3.5-turbo'
+                    emptyText={t('No matching items')}
+                    allowCustomValue
+                    disabled={props.disabled}
+                    aria-label={t('Request Model Name')}
+                  />
+                  <ComboboxInput
+                    id={rowInputId(row.id, 'to')}
+                    options={targetOptions}
+                    value={row.to}
+                    onValueChange={(value) =>
+                      handleRowChange(row.id, 'to', value)
+                    }
+                    placeholder='gpt-3.5-turbo-0125'
+                    emptyText={t('No matching items')}
+                    allowCustomValue
+                    disabled={props.disabled}
+                    aria-label={t('Upstream Model Name')}
+                  />
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    size='icon'
+                    onClick={() => handleDeleteRow(row.id)}
+                    disabled={props.disabled}
+                    className='h-(--ds-control-lg) w-(--ds-control-lg)'
+                    aria-label={t('Delete mapping')}
+                  >
+                    <Trash2 className='h-4 w-4' aria-hidden='true' />
+                  </Button>
+                </div>
+              ))}
+              {visibleRows.length === 0 && (
+                <p className='text-muted-foreground py-3 text-center text-sm'>
+                  {t('No matching items')}
+                </p>
+              )}
             </div>
           ) : (
             <div className='text-muted-foreground flex h-24 items-center justify-center rounded-md border border-dashed text-sm'>
@@ -537,7 +529,7 @@ export function ModelMappingEditor(props: ModelMappingEditorProps) {
             disabled={props.disabled}
             className='w-full'
           >
-            <Plus className='mr-2 h-4.5 w-4.5' />
+            <Plus className='mr-2 h-4 w-4' />
             {t('Add Mapping')}
           </Button>
         </TabsContent>

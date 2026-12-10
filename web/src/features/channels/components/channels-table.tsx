@@ -25,7 +25,7 @@ import type {
   Row,
   ColumnDef,
 } from '@tanstack/react-table'
-import { Eye, EyeOff, RefreshCw } from 'lucide-react'
+import { Eye, EyeOff, RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { useState, useMemo, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -335,11 +335,9 @@ export function ChannelsTable() {
     !enableTagMode &&
     hasPermission(user, 'channel', 'write')
   const reorderActive = reorderEnabled && canReorder
-  const [prevCanReorder, setPrevCanReorder] = useState(canReorder)
-  if (prevCanReorder !== canReorder) {
-    setPrevCanReorder(canReorder)
+  useEffect(() => {
     if (!canReorder) setReorderEnabled(false)
-  }
+  }, [canReorder])
   const reorderScope = JSON.stringify([
     viewMode,
     reorderActive,
@@ -593,10 +591,10 @@ export function ChannelsTable() {
                     render={
                       <Button
                         variant='ghost'
-                        size='icon-lg'
+                        size='icon'
                         onClick={() => setSensitiveVisible(!sensitiveVisible)}
                         aria-label={sensitiveVisible ? t('Hide') : t('Show')}
-                        className='text-muted-foreground hover:text-foreground'
+                        className='text-muted-foreground hover:text-foreground size-(--ds-control-sm)'
                       />
                     }
                   >
@@ -615,11 +613,11 @@ export function ChannelsTable() {
                     render={
                       <Button
                         variant='ghost'
-                        size='icon-lg'
+                        size='icon'
                         onClick={() => void refetch()}
                         aria-label={t('Refresh')}
                         aria-busy={isFetching}
-                        className='text-muted-foreground hover:text-foreground'
+                        className='text-muted-foreground hover:text-foreground size-(--ds-control-sm)'
                       />
                     }
                   >

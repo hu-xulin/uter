@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -27,22 +27,14 @@ import { LoadingState } from '@/components/loading-state'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Heading } from '@/design-system'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 
 import type { ChannelUpstreamUpdateState } from '../../hooks/use-channel-upstream-updates'
-import {
-  collectModelAnnotations,
-  isModelAnnotated,
-} from '../../lib/model-annotation'
 import { UpstreamModelSelection } from '../upstream-model-selection'
 
 type UpstreamUpdateDialogProps = {
   upstream: ChannelUpstreamUpdateState
-  substitutedModels?: Record<string, string>
-  /** 已确认的价格缺失标注（无官方价/无渠道价）。 */
-  priceAnomalies?: Record<string, string[]>
 }
 
 function ModelChangeList(props: { title: string; models: string[] }) {
@@ -50,11 +42,11 @@ function ModelChangeList(props: { title: string; models: string[] }) {
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
   return (
     <section aria-label={props.title} className='min-w-0 space-y-2'>
-      <Heading variant='group-title' level={3}>
+      <h3 className='text-base font-semibold font-medium'>
         {props.title} ({formatNumber(props.models.length, locale)})
-      </Heading>
+      </h3>
       {props.models.length ? (
-        <ul className='text-mono max-h-40 space-y-1 overflow-y-auto rounded-md border p-3 font-mono break-all'>
+        <ul className='max-h-40 space-y-1 overflow-y-auto rounded-md border p-3 font-mono text-xs break-all'>
           {props.models.map((model) => (
             <li key={model}>{model}</li>
           ))}
@@ -74,31 +66,14 @@ export function UpstreamUpdateDialog(props: UpstreamUpdateDialogProps) {
     <UpstreamUpdateSession
       key={`${props.upstream.previewVersion}-${props.upstream.result ? 'result' : 'preview'}`}
       upstream={props.upstream}
-      substitutedModels={props.substitutedModels}
-      priceAnomalies={props.priceAnomalies}
     />
   )
 }
 
 function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
   const { t } = useTranslation()
-  const annotations = useMemo(
-    () =>
-      collectModelAnnotations(props.priceAnomalies, props.substitutedModels),
-    [props.priceAnomalies, props.substitutedModels]
-  )
-  // 自动更新必须自动排除带标注的模型（被替换/无官方价/无渠道价）：它们
-  // 既不能进入初始勾选，也无法被重新勾选（UpstreamModelSelection 禁选）。
   const [activeTab, setActiveTab] = useState(props.upstream.preferredTab)
-  const [selectedAdd, setSelectedAdd] = useState<string[]>(
-    props.upstream.addModels
-  )
-  // 标注是异步查询，挂载时可能尚未到达。把"剔除标注"实现为渲染期派生值，
-  // 而不是 effect 里的 setState：标注何时到达都能自动生效，且不依赖加载顺序。
-  const effectiveSelectedAdd = useMemo(
-    () => selectedAdd.filter((model) => !isModelAnnotated(model, annotations)),
-    [selectedAdd, annotations]
-  )
+  const [selectedAdd, setSelectedAdd] = useState(props.upstream.addModels)
   const [selectedRemove, setSelectedRemove] = useState<string[]>([])
   const [confirmOpen, setConfirmOpen] = useState(false)
   const result = props.upstream.result
@@ -109,7 +84,7 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
     !props.upstream.detectLoading && !props.upstream.detectError && !result
   const channelLabel = `#${props.upstream.channel?.id} ${props.upstream.channel?.name ?? ''}`
   const summary = t('Add {{added}} models and remove {{removed}} models', {
-    added: effectiveSelectedAdd.length,
+    added: selectedAdd.length,
     removed: selectedRemove.length,
   })
 
@@ -138,8 +113,7 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
             {isPreview && (
               <>
                 <Button
-                  size='wrap'
-                  className='max-w-full'
+                  className='h-auto min-h-(--ds-control-sm) max-w-full whitespace-normal'
                   variant='outline'
                   onClick={() =>
                     props.upstream.detectChannelUpdates(props.upstream.channel)
@@ -149,13 +123,12 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
                   {t('Refresh preview')}
                 </Button>
                 <Button
-                  size='wrap'
-                  className='max-w-full'
+                  className='h-auto min-h-(--ds-control-sm) max-w-full whitespace-normal'
                   onClick={() => setConfirmOpen(true)}
                   disabled={
                     props.upstream.applyLoading ||
                     !!props.upstream.applyError ||
-                    (!effectiveSelectedAdd.length && !selectedRemove.length)
+                    (!selectedAdd.length && !selectedRemove.length)
                   }
                 >
                   {t('Review selected changes')}
@@ -262,15 +235,13 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
                 <TabsContent value='add'>
                   <UpstreamModelSelection
                     models={props.upstream.addModels}
-                    selected={effectiveSelectedAdd}
+                    selected={selectedAdd}
                     onChange={(models) =>
                       !props.upstream.applyLoading && setSelectedAdd(models)
                     }
                     existingModels={[]}
                     summaryText={t('Add Models')}
                     showChanges={false}
-                    priceAnomalies={props.priceAnomalies}
-                    substitutedModels={props.substitutedModels}
                   />
                 </TabsContent>
                 <TabsContent value='remove' className='space-y-3'>
@@ -290,7 +261,6 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
                     existingModels={[]}
                     summaryText={t('Remove Models')}
                     showChanges={false}
-                    substitutedModels={props.substitutedModels}
                   />
                 </TabsContent>
               </Tabs>
@@ -323,19 +293,16 @@ function UpstreamUpdateSession(props: UpstreamUpdateDialogProps) {
         }
         destructive={selectedRemove.length > 0}
         isLoading={props.upstream.applyLoading}
-        className='max-h-(--dialog-available-height) overflow-y-auto [&_button]:h-auto [&_button]:min-h-(--ds-control-sm) [&_button]:whitespace-normal'
+        className='max-h-(--dialog-available-height) overflow-y-auto [&_button]:h-auto [&_button]:min-h-8 [&_button]:whitespace-normal'
         handleConfirm={async () => {
           await props.upstream.applyUpdates({
-            addModels: effectiveSelectedAdd,
+            addModels: selectedAdd,
             removeModels: selectedRemove,
           })
           setConfirmOpen(false)
         }}
       >
-        <ModelChangeList
-          title={t('Add Models')}
-          models={effectiveSelectedAdd}
-        />
+        <ModelChangeList title={t('Add Models')} models={selectedAdd} />
         <ModelChangeList title={t('Remove Models')} models={selectedRemove} />
       </ConfirmDialog>
     </>

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Check, Copy, Loader2 } from 'lucide-react'
+import { Check, Copy, Loader2 } from '@/components/ui/hugeicon-adapter'
 import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 

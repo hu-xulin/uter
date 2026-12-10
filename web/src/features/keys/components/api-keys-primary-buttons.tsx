@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronDown, Globe, Plus } from 'lucide-react'
+import { ChevronDown, Link2, Plus } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -64,7 +64,7 @@ export function ApiKeysPrimaryButtons() {
     <div className='flex flex-wrap gap-2'>
       <Popover>
         <PopoverTrigger render={<Button variant='outline' size='sm' />}>
-          <Globe aria-hidden='true' className='size-4' />
+          <Link2 aria-hidden='true' className='size-4' />
           {t('API Addresses')}
           <ChevronDown aria-hidden='true' className='size-4' />
         </PopoverTrigger>

@@ -80,18 +80,24 @@ type Model struct {
 	SquareState            ModelSquareState `json:"square_state" gorm:"-"`
 }
 
+// matchesModelNameByRule 是模型名称规则的唯一实现。模型和模型设置两张元数据表
+// 共用同一套精确/前缀/后缀/包含语义，避免拆表后两个页面的渠道归因口径漂移。
+func matchesModelNameByRule(nameRule int, pattern, name string) bool {
+	switch nameRule {
+	case NameRulePrefix:
+		return strings.HasPrefix(name, pattern)
+	case NameRuleSuffix:
+		return strings.HasSuffix(name, pattern)
+	case NameRuleContains:
+		return strings.Contains(name, pattern)
+	default:
+		return name == pattern
+	}
+}
+
 // MatchesName applies a metadata rule to a concrete channel model name.
 func (mi *Model) MatchesName(name string) bool {
-	switch mi.NameRule {
-	case NameRulePrefix:
-		return strings.HasPrefix(name, mi.ModelName)
-	case NameRuleSuffix:
-		return strings.HasSuffix(name, mi.ModelName)
-	case NameRuleContains:
-		return strings.Contains(name, mi.ModelName)
-	default:
-		return name == mi.ModelName
-	}
+	return matchesModelNameByRule(mi.NameRule, mi.ModelName, name)
 }
 
 // resolveModelMetadata preserves catalog precedence: exact, prefix, suffix,

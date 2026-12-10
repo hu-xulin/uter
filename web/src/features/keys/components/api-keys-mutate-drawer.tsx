@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronDown, KeyRound, Settings2, WalletCards } from 'lucide-react'
+import { ChevronDown, KeyRound, Settings2, WalletCards } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm, useWatch, type SubmitErrorHandler } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -71,6 +71,7 @@ import {
 } from '@/lib/channel-order'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
+import { randomUUID } from '@/lib/random-id'
 import {
   requireServerSuccess,
   translateServerText,
@@ -358,7 +359,7 @@ export function ApiKeysMutateDrawer({
             name:
               i === 0 && data.name
                 ? data.name
-                : `${data.name || 'default'}-${crypto.randomUUID().slice(2, 8)}`,
+                : `${data.name || 'default'}-${randomUUID().slice(2, 8)}`,
           })
           if (result.success) {
             successCount++

@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "registry_id": "UDS8-R-DEPENDENCIES",
   "version": "8.0.0",
-  "generated_at": "2026-12-07T14:13:57.842Z",
+  "generated_at": "2026-12-09T15:44:45.008Z",
   "layers": [
     "Primitive Tokens",
     "Semantic Tokens",
@@ -30,7 +30,7 @@
     },
     {
       "id": "routes",
-      "count": 79
+      "count": 82
     }
   ],
   "edges": [

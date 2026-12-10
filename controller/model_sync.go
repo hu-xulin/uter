@@ -344,12 +344,12 @@ func fetchRawBytes(ctx context.Context, url string, maxMB int, validate func([]b
 // 失败不阻断整轮同步：basellm 是必选的下游口径，models.dev 只补规格字段，
 // 单独挂掉时仍应让运营同步文案；错误通过 source.ModelsDevError 回显，
 // 让界面能说明「规格字段这次没拿到」而不是静默留空。
-func loadModelsDevIndex(ctx context.Context, source *metadataSyncSource) (*model.ModelsDevCatalogIndex, int) {
+func loadModelsDevIndex(ctx context.Context, source *metadataSyncSource) (*model.ModelsDevCatalogIndex, string, int) {
 	url := getModelsDevURL()
 	source.ModelsDevURL = url
 	if url == "" {
 		source.ModelsDevError = "no models.dev endpoint configured"
-		return nil, 0
+		return nil, "", 0
 	}
 	raw, err := fetchRawBytes(ctx, url, common.GetEnvOrDefault("SYNC_MODELSDEV_MAX_MB", 32), func(buf []byte) error {
 		// 只校验形状，不建索引：建索引的开销远大于一次 JSON 合法性检查，
@@ -359,14 +359,14 @@ func loadModelsDevIndex(ctx context.Context, source *metadataSyncSource) (*model
 	})
 	if err != nil {
 		source.ModelsDevError = err.Error()
-		return nil, 0
+		return nil, "", 0
 	}
 	index, err := model.NewModelsDevCatalogIndexFromJSON(raw)
 	if err != nil {
 		source.ModelsDevError = err.Error()
-		return nil, 0
+		return nil, "", 0
 	}
-	return index, index.Len()
+	return index, index.Fingerprint(), index.Len()
 }
 
 type metadataSyncField struct {
@@ -449,24 +449,29 @@ func fetchMetadataCatalogContext(ctx context.Context, locale string) (metadataSy
 		}
 		models[item.ModelName] = values
 	}
-	// 双源合并：basellm 管文案，models.dev 管规格。合并发生在建版本号之前，
-	// 让版本号如实反映「最终会写进库的那份数据」——否则 models.dev 刷新后
-	// 版本号不动，预览里显示的规格和实际写入的就会不一致。
+	// 版本号只标识「这次预览看到的上游快照」：basellm 文案目录 + models.dev
+	// 规范化目录指纹。绝不能把 MergeCatalogSpecsInto 的结果纳入哈希，因为该
+	// 步骤会把本地库里的模型资料注入目录；预览到应用之间任何本地写入都会让
+	// 版本号漂移，运营明明看着同一份上游数据却被要求重新预览。
+	index, modelsDevFingerprint, indexed := loadModelsDevIndex(ctx, &source)
+	encoded, err := common.Marshal([]any{source.Locale, models, vendors, modelsDevFingerprint})
+	if err != nil {
+		return source, nil, nil, err
+	}
+	source.Version = fmt.Sprintf("%x", sha256.Sum256(encoded))
+
+	// 双源合并：basellm 管文案，models.dev 管规格。合并放在版本号之后，
+	// 只影响预览候选与最终写库值，不影响快照身份。
 	//
 	// models.dev 拉取失败不阻断整轮同步，只在 source 上记下原因：basellm 仍是
 	// 文案字段的唯一来源，让它因为第二个源抽风而整体失败没有收益。
-	if index, indexed := loadModelsDevIndex(ctx, &source); indexed > 0 {
+	if indexed > 0 {
 		if matched, mergeErr := model.MergeCatalogSpecsInto(models, index); mergeErr != nil {
 			source.ModelsDevError = fmt.Sprintf("merge catalog specs: %v", mergeErr)
 		} else {
 			source.SpecMatchCount = matched
 		}
 	}
-	encoded, err := common.Marshal([]any{source.Locale, models, vendors})
-	if err != nil {
-		return source, nil, nil, err
-	}
-	source.Version = fmt.Sprintf("%x", sha256.Sum256(encoded))
 	return source, models, vendors, nil
 }
 

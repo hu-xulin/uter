@@ -22,13 +22,13 @@ import {
   Layers,
   Download,
   Upload,
-  Gauge,
+  Timer,
   Zap,
   Flame,
   TrendingUp,
   Activity,
   type LucideIcon,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import type { IconBadgeTone } from '@/components/ui/icon-badge'
@@ -91,7 +91,8 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       key: 'avgRpm',
       title: t('Average RPM'),
       description: t('Requests per minute'),
-      icon: Gauge,
+      // 速率指标用秒表；Gauge 留给侧边栏「概览」入口，避免导航与指标同图。
+      icon: Timer,
       iconTone: 'chart-2',
       getValue: (stat, timeRangeMinutes = 1) =>
         safeDivide(stat?.rpm ?? 0, timeRangeMinutes),

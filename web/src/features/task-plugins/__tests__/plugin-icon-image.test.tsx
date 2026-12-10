@@ -40,7 +40,7 @@ For commercial licensing, please contact support@uter.ai
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { TaskPluginChannelBadge } from '@/features/channels/components/channel-type-badge'
+import { TaskPluginChannelBadge } from '@/features/channel-settings/components/channel-type-badge'
 import { api } from '@/lib/api'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'

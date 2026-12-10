@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Loader2, Send, Shield, UserRound, type LucideIcon } from 'lucide-react'
+import { Loader2, Send, Shield, UserRound, type LucideIcon } from '@/components/ui/hugeicon-adapter'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 

@@ -29,7 +29,7 @@ import {
   ListChecks,
   RefreshCw,
   ArrowUpFromLine,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -52,6 +52,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { NodeSyncIndicator } from '@/features/system-info/components/node-sync-indicator'
 import {
   ADMIN_PERMISSION_ACTIONS,
   ADMIN_PERMISSION_RESOURCES,
@@ -109,6 +110,7 @@ export function ChannelsPrimaryButtons() {
   return (
     <>
       <div className='flex flex-wrap items-center gap-2'>
+        <NodeSyncIndicator topics={['channels']} />
         <div ref={setPriorityActionContainer} className='empty:hidden' />
         {/* Desktop: Toggle switches visible */}
         {/* 与同一行的创建按钮、排序控件、更多菜单同高：右侧操作区统一走
@@ -173,7 +175,7 @@ export function ChannelsPrimaryButtons() {
               }}
               disabled={!canEditSensitive}
             >
-              <Plus className='size-4' />
+              <Plus className='h-4 w-4' />
               <span className='max-sm:hidden'>{t('Create Channel')}</span>
               <span className='sm:hidden'>{t('Create')}</span>
             </Button>
@@ -191,7 +193,7 @@ export function ChannelsPrimaryButtons() {
             render={<Button variant='outline' size='icon-sm' />}
             aria-label={t('More actions')}
           >
-            <MoreHorizontal className='size-4.5' aria-hidden />
+            <MoreHorizontal className='size-4' aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align='end' className='w-56'>
             {/* Mobile-only: toggle switches */}

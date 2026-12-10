@@ -32,18 +32,9 @@ import {
 } from '@/lib/server-error-message'
 
 import { getModels, searchModels, getVendors } from '../api'
-import { DEFAULT_PAGE_SIZE, CLIENT_FILTER_PAGE_SIZE } from '../constants'
+import { DEFAULT_PAGE_SIZE } from '../constants'
 import { modelsQueryKeys, vendorsQueryKeys } from '../lib'
-import {
-  classifyModelMetadata,
-  classifyPricingState,
-  indexPricingByModel,
-} from '../lib/model-filters'
-import type {
-  ModelMetadataFilter,
-  ModelPricingFilter,
-  ModelSquareState,
-} from '../types'
+import type { ModelSquareState } from '../types'
 import { DataTableBulkActions } from './data-table-bulk-actions'
 import { useModelsColumns } from './models-columns'
 import { useModels } from './models-provider'
@@ -77,8 +68,6 @@ export function ModelsTable() {
       { columnId: 'square_state', searchKey: 'square_state', type: 'array' },
       { columnId: 'vendor_id', searchKey: 'vendor', type: 'array' },
       { columnId: 'sync_official', searchKey: 'sync', type: 'array' },
-      { columnId: 'metadata', searchKey: 'metadata', type: 'array' },
-      { columnId: 'pricing', searchKey: 'pricing', type: 'array' },
     ],
   })
 
@@ -95,20 +84,6 @@ export function ModelsTable() {
   const syncFilter =
     (columnFilters.find((f) => f.id === 'sync_official')?.value as string[]) ||
     []
-  // `metadata` and `pricing` are resolved from data the list endpoint does
-  // not inline, so they are applied client-side below rather than pushed to
-  // the server. `'all'` is what the vendor filter uses for "no selection";
-  // an empty array means the same thing here.
-  const metadataFilter = (
-    columnFilters.find((f) => f.id === 'metadata')?.value as
-      | ModelMetadataFilter[]
-      | undefined
-  )?.[0]
-  const pricingFilter = (
-    columnFilters.find((f) => f.id === 'pricing')?.value as
-      | ModelPricingFilter[]
-      | undefined
-  )?.[0]
 
   // Fetch vendors for filter
   const { data: vendorsData } = useQuery({
@@ -193,6 +168,7 @@ export function ModelsTable() {
   })
 
   const models = data?.data?.items || []
+  const totalCount = data?.data?.total || 0
   const vendorCounts = data?.data?.vendor_counts
 
   // Columns configuration
@@ -207,116 +183,9 @@ export function ModelsTable() {
   else if (pricingQuery.isLoading) pricingState = 'loading'
   const columns = useModelsColumns(vendors, pricingQuery.data, pricingState)
 
-  /*
-   * The metadata and pricing filters narrow the row set in memory, the way
-   * the backend already does for `square_state`: fetch the whole candidate
-   * set, reduce it, then paginate. The pricing configuration is a separate
-   * per-model request, so it is only issued when a pricing filter is active —
-   * otherwise the page renders straight from the list response.
-   */
-  const needsClientFilter = Boolean(metadataFilter || pricingFilter)
-  const candidateQuery = useQuery({
-    queryKey: modelsQueryKeys.candidates({
-      include_channel_models: true,
-      keyword: globalFilter,
-      vendor: activeVendorFilter,
-      status: statusFilterValue,
-      sync_official: syncFilterValue,
-    }),
-    queryFn: async () =>
-      requireServerSuccess(
-        await searchModels({
-          include_channel_models: true,
-          keyword: globalFilter,
-          vendor: activeVendorFilter,
-          status: statusFilterValue,
-          sync_official: syncFilterValue,
-          p: 1,
-          page_size: CLIENT_FILTER_PAGE_SIZE,
-        })
-      ),
-    enabled: needsClientFilter,
-  })
-
-  const candidatePricingQuery = useModelPricing(
-    (candidateQuery.data?.data?.items ?? [])
-      .filter((item) => item.name_rule === 0)
-      .map((item) => item.model_name),
-    needsClientFilter && (candidateQuery.data?.data?.items?.length ?? 0) > 0
-  )
-
-  // Global fetch status for the candidate pricing; the table renders every
-  // individually-priced row with the same "Loading..." / "Failed to load"
-  // state, so the classifier reports it for each row.
-  let candidatePricingState: 'loading' | 'error' | undefined
-  if (candidatePricingQuery.isError) candidatePricingState = 'error'
-  else if (candidatePricingQuery.isLoading) candidatePricingState = 'loading'
-
-  /*
-   * The unfiltered page the table would show without the two client-side
-   * filters. Held outside the memo so the memo — which only ever runs while a
-   * filter is active — does not depend on the list response and recompute on
-   * every refetch of an unrelated query.
-   */
-  const unfilteredModels = models
-
-  /*
-   * Narrowing the candidate set yields the page being shown and the total
-   * that matched. Both come out of one pass so the page count and the row
-   * count cannot disagree — deriving the total from the candidate set instead
-   * would overstate it and let the user page past the end into blanks.
-   */
-  const { page: filteredPage, matchedCount } = useMemo(() => {
-    const candidates = candidateQuery.data?.data?.items
-    if (!candidates) return { page: null, matchedCount: 0 }
-    const pricingIndex = indexPricingByModel(
-      candidatePricingQuery.data?.entries
-    )
-    const matched = candidates.filter((item) => {
-      if (metadataFilter && classifyModelMetadata(item) !== metadataFilter) {
-        return false
-      }
-      if (pricingFilter) {
-        // Matched models (name_rule !== 0) are priced per matched model and
-        // carry no row-level pricing entry, so they never match a pricing
-        // facet and are excluded while any pricing filter is active.
-        if (item.name_rule !== 0) return false
-        if (
-          classifyPricingState(
-            pricingIndex.get(item.model_name),
-            item.model_name,
-            candidatePricingState
-          ) !== pricingFilter
-        ) {
-          return false
-        }
-      }
-      return true
-    })
-    const start = pagination.pageIndex * pagination.pageSize
-    return {
-      page: matched.slice(start, start + pagination.pageSize),
-      matchedCount: matched.length,
-    }
-  }, [
-    metadataFilter,
-    pricingFilter,
-    candidateQuery.data,
-    candidatePricingQuery.data,
-    candidatePricingState,
-    pagination.pageIndex,
-    pagination.pageSize,
-  ])
-
-  const visibleModels = needsClientFilter
-    ? (filteredPage ?? unfilteredModels)
-    : unfilteredModels
-
-  const totalCount = needsClientFilter ? matchedCount : data?.data?.total || 0
-
   // React Table instance
   const { table } = useDataTable({
-    data: visibleModels,
+    data: models,
     getRowId: (model) =>
       model.id > 0 ? `metadata:${model.id}` : `channel:${model.model_name}`,
     columns,
@@ -324,9 +193,6 @@ export function ModelsTable() {
     initialColumnVisibility: {
       description: false,
       id: false,
-      // Virtual column backing the "Model" (metadata) faceted filter; keep it
-      // out of the rendered table while still resolvable via getColumn().
-      metadata: false,
       vendor_id: false,
       name_rule: false,
       endpoints: false,
@@ -391,36 +257,6 @@ export function ModelsTable() {
         searchPlaceholder: t('Filter by model name...'),
         searchDebounceMs: 500,
         filters: [
-          {
-            columnId: 'metadata',
-            title: t('Model'),
-            options: [
-              { label: t('With metadata'), value: 'has' },
-              { label: t('Missing metadata'), value: 'none' },
-            ],
-            singleSelect: true,
-          },
-          {
-            columnId: 'pricing',
-            title: t('Pricing'),
-            options: [
-              { label: t('Standard pricing'), value: 'standard' },
-              { label: t('Dynamic Pricing'), value: 'dynamic' },
-              {
-                label: t('Special billing expression'),
-                value: 'special_expression',
-              },
-              {
-                label: t('Custom pricing expression'),
-                value: 'expression',
-              },
-              { label: t('Pricing not set'), value: 'unset' },
-              { label: t('Pricing not configured'), value: 'unconfigured' },
-              { label: t('Loading...'), value: 'loading' },
-              { label: t('Failed to load model pricing'), value: 'error' },
-            ],
-            singleSelect: true,
-          },
           {
             columnId: 'status',
             title: t('Display policy'),

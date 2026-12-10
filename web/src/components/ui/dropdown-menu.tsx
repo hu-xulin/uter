@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
-import { Check, ChevronRight } from 'lucide-react'
+import { Check, ChevronRight } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 
 import { cn } from '@/lib/utils'

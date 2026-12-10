@@ -25,14 +25,6 @@ import type {
 } from '../types'
 
 export const CHANNEL_TYPE_ADVANCED_CUSTOM = 58
-
-/**
- * Whether a channel type behaves like an "Advanced Custom" channel (type 58).
- */
-export function isAdvancedCustomLikeChannelType(type: number): boolean {
-  return type === CHANNEL_TYPE_ADVANCED_CUSTOM
-}
-
 export const ADVANCED_CUSTOM_MODEL_LIST_PATH = '/v1/models'
 export const ADVANCED_CUSTOM_MODEL_LIST_LABEL = 'OpenAI Models'
 export const ADVANCED_CUSTOM_BALANCE_PATH =
@@ -78,6 +70,11 @@ export const ADVANCED_CUSTOM_CONVERTER_OPTIONS: Array<{
     value: 'openai_responses_to_gemini_generate_content',
     label: 'OpenAI Responses to Gemini Generate Content',
     triggerLabel: 'To Gemini Generate Content',
+  },
+  {
+    value: 'openai_responses_to_claude_messages',
+    label: 'OpenAI Responses to Anthropic Messages',
+    triggerLabel: 'To Anthropic Messages',
   },
   {
     value: 'gemini_generate_content_to_openai_chat_completions',
@@ -482,7 +479,10 @@ export function getAdvancedCustomConverterDefaults(
   ) {
     return { upstream_path: openAIResponsesPath, auth: bearerHeaderAuth() }
   }
-  if (converter === 'openai_chat_completions_to_anthropic_messages') {
+  if (
+    converter === 'openai_chat_completions_to_anthropic_messages' ||
+    converter === 'openai_responses_to_claude_messages'
+  ) {
     return { upstream_path: claudeMessagesPath, auth: apiKeyHeaderAuth() }
   }
   if (
@@ -592,35 +592,9 @@ export function normalizeAdvancedCustomConfig(
     ? config.advanced_routes.map(normalizeAdvancedCustomRoute)
     : []
 
-  const normalized: AdvancedCustomConfig = { advanced_routes: routes }
-  const displayName = config.display_name?.trim()
-  if (displayName) {
-    normalized.display_name = displayName
+  return {
+    advanced_routes: routes,
   }
-  const logo = config.logo?.trim()
-  if (logo) {
-    normalized.logo = logo
-  }
-  const logoDark = config.logo_dark?.trim()
-  if (logoDark) {
-    normalized.logo_dark = logoDark
-  }
-  return normalized
-}
-
-/** Max byte size for an uploaded logo stored as a data URL in channel settings. */
-export const ADVANCED_CUSTOM_LOGO_MAX_BYTES = 512 * 1024
-
-export function getAdvancedCustomDisplayName(
-  config: AdvancedCustomConfig | null | undefined
-): string {
-  return config?.display_name?.trim() || ''
-}
-
-export function getAdvancedCustomLogo(
-  config: AdvancedCustomConfig | null | undefined
-): string {
-  return config?.logo?.trim() || ''
 }
 
 export function parseAdvancedCustomRouteModels(value: string): string[] {
@@ -993,10 +967,11 @@ function isConverterPathAllowed(
   ) {
     return incomingPath === '/v1/chat/completions'
   }
-  if (converter === 'openai_responses_to_openai_chat_completions') {
-    return incomingPath === '/v1/responses'
-  }
-  if (converter === 'openai_responses_to_gemini_generate_content') {
+  if (
+    converter === 'openai_responses_to_openai_chat_completions' ||
+    converter === 'openai_responses_to_gemini_generate_content' ||
+    converter === 'openai_responses_to_claude_messages'
+  ) {
     return incomingPath === '/v1/responses'
   }
   return (

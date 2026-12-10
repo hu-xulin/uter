@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
 import { VChart } from '@visactor/react-vchart'
-import { Users, Loader2 } from 'lucide-react'
+import { Users, Loader2 } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 

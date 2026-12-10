@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react'
+import { ArrowLeftIcon, ArrowRightIcon } from '@/components/ui/hugeicon-adapter'
 import {
   type ComponentProps,
   createContext,

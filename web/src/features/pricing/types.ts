@@ -213,6 +213,12 @@ export type PricingModel = {
    * which channel its sale price belongs to.
    */
   channel_price_name?: string
+  /**
+   * Provider identity of the channel whose price this card shows (e.g.
+   * `uterroute`). Used only to pick a display rule — 优特-Router hides a
+   * dimension when its Router sale price has no value — never to compute a price.
+   */
+  channel_price_provider?: string
   /** Currency/unit/dimension scope of the displayed lowest comparable price. */
   price_comparison_scope?: string
   tags?: string

@@ -34,7 +34,7 @@ import {
   WandSparkles,
   ZoomIn,
   type LucideIcon,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 

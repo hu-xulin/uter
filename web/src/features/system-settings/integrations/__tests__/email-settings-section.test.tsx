@@ -524,3 +524,97 @@ describe('email delivery settings', () => {
     )
   })
 })
+
+/**
+ * UDS 8.0.0 视觉契约回归。
+ *
+ * 这三组断言锁的是「改了样式但没改对」的静默退化：字号档位、选中态、
+ * 卡片圆角、错误播报都不会让任何行为测试失败，只能靠显式契约守住。
+ */
+describe('email settings UDS 8.0.0 visual contract', () => {
+  const providerCases = [
+    { label: 'SMTP', forId: 'email-provider-smtp' },
+    { label: 'Resend API', forId: 'email-provider-resend' },
+  ] as const
+
+  it.each(providerCases)(
+    '供应商单选卡 $label 走 default 档位而不是继承设置页 field 档',
+    ({ label }) => {
+      renderEmail()
+      const card = screen.getByRole('radio', { name: label }).closest('label')
+      expect(card).not.toBeNull()
+      // UDS8-S19 §3：单选项文字是 14/500，必须显式声明，否则会继承
+      // SettingsForm 下发的 field（16/600），比旁边的普通标签还大。
+      expect(card).toHaveAttribute('data-tier', 'default')
+    }
+  )
+
+  it.each(providerCases)(
+    '供应商单选卡 $label 具备品牌选中态与 UDS Card 圆角',
+    ({ label }) => {
+      renderEmail()
+      const card = screen.getByRole('radio', { name: label }).closest('label')
+      const className = card?.className ?? ''
+      // UDS8-S20 §2/§8：选中态不能只靠 radio 圆点，卡片要有描边 + 浅底。
+      expect(className).toContain('has-data-checked:border-primary')
+      expect(className).toContain('has-data-checked:bg-primary-subtle')
+      // UDS8-S07 §2 规则 3：Card 圆角是 xl(10px)，不是 lg(8px)。
+      expect(className).toContain('rounded-xl')
+      expect(className).not.toContain('rounded-lg')
+    }
+  )
+
+  it('发信账号卡标题高于卡内字段标签，不出现层级倒挂', () => {
+    renderEmail({
+      SMTPAccountsView: JSON.stringify([
+        {
+          account: 'info@uter.ai',
+          from: 'info@uter.ai',
+          daily_limit: 400,
+          token: 'info****a1b2',
+          today_sent: 0,
+        },
+      ]),
+    })
+    // UDS8-S16：卡片标题 16/600（field）> 卡内字段 14/600（row）> 说明 14/400。
+    const cardTitle = screen.getByText(/Account 1/).closest('label')
+    expect(cardTitle).toHaveAttribute('data-tier', 'field')
+    const fieldLabel = screen.getByText('Sender account').closest('label')
+    expect(fieldLabel).toHaveAttribute('data-tier', 'row')
+  })
+
+  it('发信账号卡使用 UDS Card 圆角', () => {
+    renderEmail({
+      SMTPAccountsView: JSON.stringify([
+        {
+          account: 'info@uter.ai',
+          from: '',
+          daily_limit: 0,
+          token: '',
+          today_sent: 0,
+        },
+      ]),
+    })
+    const card = screen.getByText(/Account 1/).closest('div.rounded-xl')
+    expect(card).not.toBeNull()
+    expect(card?.className).not.toContain('rounded-lg')
+  })
+
+  it('选中态由 radio 的 data-checked 驱动，卡片描边选择器可命中', async () => {
+    const user = renderEmail()
+    const resend = screen.getByRole('radio', { name: 'Resend API' })
+    const card = resend.closest('label')
+    // 未选中时卡片不应带 data-checked，否则 `has-data-checked:` 会常亮。
+    expect(resend).not.toHaveAttribute('data-checked')
+    await user.click(resend)
+    expect(resend).toHaveAttribute('data-checked')
+    expect(card).not.toBeNull()
+  })
+
+  it('账号组错误以 role=alert 播报，而不是只显示红字', async () => {
+    const user = renderEmail({ SMTPAccount: '', SMTPAccountsView: '[]' })
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('At least one sender account is required')
+  })
+})

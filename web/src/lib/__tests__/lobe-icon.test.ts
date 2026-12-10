@@ -105,22 +105,23 @@ describe('resolveModelIconKey', () => {
     expect(resolveModelIconKey('OpenAI.Avatar')).toBe('OpenAI.Avatar')
   })
 
-  test('uses the Kimi avatar glyph so a white-on-transparent logo stays visible on light surfaces', () => {
+  test('uses the theme-adaptive Kimi glyph so the logo is visible in both themes', () => {
     // Kimi.Color draws its main glyph in #fff on a transparent canvas (a
-    // dark-background asset). On the light pricing cards only its small blue
-    // square survives, so models must resolve to the Avatar variant, which
-    // pairs the same glyph with a brand background and stays legible anywhere.
-    expect(resolveModelIconKey('Kimi')).toBe('Kimi.Avatar')
-    expect(resolveModelIconKey('Kimi.Color')).toBe('Kimi.Avatar')
-    expect(resolveModelIconKey('Kimi.Avatar')).toBe('Kimi.Avatar')
+    // dark-background asset): on light surfaces only its small blue square
+    // survives. Kimi.Avatar is legible but its solid black disc melts into
+    // dark surfaces. KimiAdaptive keeps the geometry and brand blue while the
+    // glyph follows currentColor, so light and dark both stay readable.
+    expect(resolveModelIconKey('Kimi')).toBe('KimiAdaptive')
+    expect(resolveModelIconKey('Kimi.Color')).toBe('KimiAdaptive')
+    expect(resolveModelIconKey('Kimi.Avatar')).toBe('KimiAdaptive')
   })
 
   test('normalizes a misconfigured Moonshot company logo to the Kimi product logo', () => {
     // kimi-k2.5 / k2.6 carry the vendor's company logo as their model icon.
     // Model surfaces must show the product's own logo, never the vendor mark.
-    expect(resolveModelIconKey('Moonshot')).toBe('Kimi.Avatar')
-    expect(resolveModelIconKey('Moonshot.Avatar')).toBe('Kimi.Avatar')
-    expect(resolveModelIconKey('Moonshot.Color')).toBe('Kimi.Avatar')
+    expect(resolveModelIconKey('Moonshot')).toBe('KimiAdaptive')
+    expect(resolveModelIconKey('Moonshot.Avatar')).toBe('KimiAdaptive')
+    expect(resolveModelIconKey('Moonshot.Color')).toBe('KimiAdaptive')
   })
 
   test('normalizes the Z.AI company logo to the ChatGLM product logo', () => {

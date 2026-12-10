@@ -182,6 +182,11 @@ func attachUterAPICreditGroupPurchaseCostForProvider(
 // setBrandedChannelOriginalPricing derives ③ from ② with the same factor used
 // to convert ④. Only the two new brand providers are touched; legacy channels
 // keep their normalized pricing bytes unchanged.
+//
+// 优特-Router 是唯一例外：③ Dreamrouter目录价是上游自己的目录价，与 ② 同源首档，
+// 不乘我方充值成本率与汇率（《优特-Router 价格名字与规则重定义 2026-12-09》§2：
+// 「③ 计算式 = 首档系数原值（数值 = ②）」）。成本率与汇率只出现在 ⑤ Router采购价，
+// 否则 ③ 与 ④ 会混成同一口径，④ 与 ⑤ 也拉不开差距。
 func setBrandedChannelOriginalPricing(
 	records []model.ChannelOfficialPricingRecord,
 	factor decimal.Decimal,
@@ -189,6 +194,10 @@ func setBrandedChannelOriginalPricing(
 ) error {
 	if !isBrandedUterSixPriceProvider(provider) {
 		return nil
+	}
+	applyFactor := factor
+	if strings.TrimSpace(provider) == "uterroute" {
+		applyFactor = decimal.NewFromInt(1)
 	}
 	for i := range records {
 		raw := strings.TrimSpace(records[i].NormalizedPricing)
@@ -203,7 +212,7 @@ func setBrandedChannelOriginalPricing(
 			continue
 		}
 		tier := *official.CardOriginalPrice
-		scaleChannelPricingTier(&tier, factor)
+		scaleChannelPricingTier(&tier, applyFactor)
 		official.ChannelOriginalPrice = &tier
 		encoded, err := common.Marshal(official)
 		if err != nil {

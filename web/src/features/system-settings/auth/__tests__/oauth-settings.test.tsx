@@ -284,18 +284,23 @@ describe('OAuth settings saves', () => {
     'uses the Well-Known technical term in %s validation',
     async (language) => {
       await testI18n.changeLanguage(language)
+      // 标签本身是本地化文案（zh 为「Well-Known 地址」、zh-TW 为
+      // 「Well-Known 位址」），不能用英文 key 当可访问名去查元素。
+      // 用当前语言的 t() 结果定位控件，再精确断言「技术术语保留英文、
+      // 不被译成『知名』」——断言强度不变，只是不再假设标签恒为英文。
+      const wellKnownLabel = testI18n.t('Well-Known URL')
       const user = userEvent.setup()
       await renderSettings()
       await user.click(screen.getByRole('tab', { name: 'OIDC' }))
       await user.type(
-        screen.getByRole('textbox', { name: 'Well-Known URL' }),
+        screen.getByRole('textbox', { name: wellKnownLabel }),
         'invalid'
       )
       await user.click(
         screen.getByRole('button', { name: testI18n.t('Save Changes') })
       )
 
-      const url = screen.getByRole('textbox', { name: 'Well-Known URL' })
+      const url = screen.getByRole('textbox', { name: wellKnownLabel })
       expect(url).toHaveAccessibleDescription(
         expect.stringContaining('Well-Known URL')
       )

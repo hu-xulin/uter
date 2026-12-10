@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2, RefreshCw, Trash2, Download, Search } from 'lucide-react'
+import { Loader2, RefreshCw, Trash2, Download, Search } from '@/components/ui/hugeicon-adapter'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -61,12 +61,6 @@ import { useChannels } from '../channels-provider'
 
 const CHANNEL_TYPE_OLLAMA = 4
 
-function mergeSelectedModels(prev: string[], models: OllamaModel[]) {
-  if (!prev.length) return models.map((m) => m.id)
-  const stillAvailable = prev.filter((id) => models.some((m) => m.id === id))
-  return stillAvailable.length ? stillAvailable : models.map((m) => m.id)
-}
-
 export function OllamaModelsDialog({
   open,
   onOpenChange,
@@ -106,76 +100,7 @@ export function OllamaModelsDialog({
     [currentRow?.models]
   )
 
-  // 纯数据获取：不触碰组件状态，effect 与事件处理器共用同一份逻辑。
-  const loadOllamaModels = useCallback(async () => {
-    if (!channelId) return { models: [] as OllamaModel[], error: null }
-    let normalized: OllamaModel[] = []
-    let lastErr = ''
-
-    // 1) Prefer live fetch for Ollama if base_url is set (more accurate / supports unsaved changes)
-    const baseUrl = resolveOllamaBaseUrl(currentRow ?? null)
-    if (isOllamaChannel && baseUrl) {
-      try {
-        const payloadLive = await fetchModelsFromEndpoint({
-          base_url: baseUrl,
-          type: CHANNEL_TYPE_OLLAMA,
-          key: typeof currentRow?.key === 'string' ? currentRow.key : '',
-        })
-        if (payloadLive?.success) {
-          normalized = normalizeOllamaModels(payloadLive.data)
-        } else {
-          lastErr = getServerMessage(payloadLive) || ''
-        }
-      } catch (err: unknown) {
-        lastErr = err instanceof Error ? err.message : ''
-      }
-    }
-
-    // 2) Fallback to server-side fetch by channelId
-    if (!normalized.length) {
-      const payload = await fetchUpstreamModels(Number(channelId))
-      if (payload?.success) {
-        normalized = normalizeOllamaModels(payload.data)
-        lastErr = ''
-      } else {
-        lastErr = getServerMessage(payload) || ''
-      }
-    }
-
-    if (!normalized.length && lastErr) {
-      return { models: [] as OllamaModel[], error: new Error(lastErr) }
-    }
-    return { models: normalized, error: null }
-  }, [channelId, currentRow, isOllamaChannel])
-
-  // 事件处理器（刷新按钮等）使用：负责状态更新。
-  const fetchOllamaModels = useCallback(async () => {
-    setIsFetching(true)
-    try {
-      const { models: normalized, error } = await loadOllamaModels()
-      if (error) handleServerError(error, t('Failed to fetch models'))
-      setModels(normalized)
-      setSelected((prev) => mergeSelectedModels(prev, normalized))
-    } catch (err: unknown) {
-      handleServerError(err, t('Failed to fetch models'))
-      setModels([])
-    } finally {
-      setIsFetching(false)
-    }
-  }, [loadOllamaModels, t])
-
-  const shouldFetchModels = open && isOllamaChannel && !!channelId
-  const [prevShouldFetch, setPrevShouldFetch] = useState(shouldFetchModels)
-
-  if (shouldFetchModels !== prevShouldFetch) {
-    setPrevShouldFetch(shouldFetchModels)
-    if (shouldFetchModels) setIsFetching(true)
-  }
-
-  const [prevOpen, setPrevOpen] = useState(open)
-
-  if (open !== prevOpen) {
-    setPrevOpen(open)
+  useEffect(() => {
     if (!open) {
       setModels([])
       setSelected([])
@@ -183,35 +108,75 @@ export function OllamaModelsDialog({
       setPullName('')
       setIsPulling(false)
       setPullProgress(null)
-    }
-  }
-
-  useEffect(() => {
-    if (!open) {
       pullAbortRef.current?.abort()
       pullAbortRef.current = null
       return
     }
-    if (!isOllamaChannel || !channelId) return
-    let cancelled = false
-    void loadOllamaModels()
-      .then(({ models: normalized, error }) => {
-        if (cancelled) return
-        if (error) handleServerError(error, t('Failed to fetch models'))
-        setModels(normalized)
-        setSelected((prev) => mergeSelectedModels(prev, normalized))
-        setIsFetching(false)
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return
-        handleServerError(err, t('Failed to fetch models'))
-        setModels([])
-        setIsFetching(false)
-      })
-    return () => {
-      cancelled = true
+
+    if (open && isOllamaChannel && channelId) {
+      void fetchOllamaModels()
     }
-  }, [open, isOllamaChannel, channelId, loadOllamaModels, t])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, isOllamaChannel, channelId])
+
+  const fetchOllamaModels = useCallback(async () => {
+    if (!channelId) return
+    setIsFetching(true)
+    try {
+      let normalized: OllamaModel[] = []
+      let lastErr = ''
+
+      // 1) Prefer live fetch for Ollama if base_url is set (more accurate / supports unsaved changes)
+      const baseUrl = resolveOllamaBaseUrl(currentRow ?? null)
+      if (isOllamaChannel && baseUrl) {
+        try {
+          const payloadLive = await fetchModelsFromEndpoint({
+            base_url: baseUrl,
+            type: CHANNEL_TYPE_OLLAMA,
+            key: typeof currentRow?.key === 'string' ? currentRow.key : '',
+          })
+          if (payloadLive?.success) {
+            normalized = normalizeOllamaModels(payloadLive.data)
+          } else {
+            lastErr = getServerMessage(payloadLive) || ''
+          }
+        } catch (err: unknown) {
+          lastErr = err instanceof Error ? err.message : ''
+        }
+      }
+
+      // 2) Fallback to server-side fetch by channelId
+      if (!normalized.length) {
+        const payload = await fetchUpstreamModels(Number(channelId))
+        if (payload?.success) {
+          normalized = normalizeOllamaModels(payload.data)
+          lastErr = ''
+        } else {
+          lastErr = getServerMessage(payload) || ''
+        }
+      }
+
+      if (!normalized.length && lastErr) {
+        handleServerError(new Error(lastErr), t('Failed to fetch models'))
+      }
+
+      setModels(normalized)
+      setSelected((prev) => {
+        if (!prev.length) return normalized.map((m) => m.id)
+        const stillAvailable = prev.filter((id) =>
+          normalized.some((m) => m.id === id)
+        )
+        return stillAvailable.length
+          ? stillAvailable
+          : normalized.map((m) => m.id)
+      })
+    } catch (err: unknown) {
+      handleServerError(err, t('Failed to fetch models'))
+      setModels([])
+    } finally {
+      setIsFetching(false)
+    }
+  }, [channelId, currentRow, isOllamaChannel, t])
 
   const toggleSelected = (modelId: string, checked: boolean) => {
     setSelected((prev) => {
@@ -445,12 +410,12 @@ export function OllamaModelsDialog({
                 >
                   {isPulling ? (
                     <>
-                      <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                      <Loader2 className='mr-2 h-4 w-4 animate-spin' />
                       {t('Pulling...')}
                     </>
                   ) : (
                     <>
-                      <Download className='mr-2 h-4.5 w-4.5' />
+                      <Download className='mr-2 h-4 w-4' />
                       {t('Pull')}
                     </>
                   )}
@@ -487,9 +452,9 @@ export function OllamaModelsDialog({
                 disabled={!channelId || isFetching}
               >
                 {isFetching ? (
-                  <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                  <Loader2 className='mr-2 h-4 w-4 animate-spin' />
                 ) : (
-                  <RefreshCw className='mr-2 h-4.5 w-4.5' />
+                  <RefreshCw className='mr-2 h-4 w-4' />
                 )}
                 {t('Refresh')}
               </Button>
@@ -563,7 +528,7 @@ export function OllamaModelsDialog({
                               aria-label={`Select model ${m.id}`}
                             />
                             <div className='min-w-0'>
-                              <div className='text-mono truncate font-mono'>
+                              <div className='truncate font-mono text-sm'>
                                 {m.id}
                               </div>
                               <div className='text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs'>
@@ -589,7 +554,7 @@ export function OllamaModelsDialog({
                             }}
                             disabled={!channelId}
                           >
-                            <Trash2 className='h-4.5 w-4.5' />
+                            <Trash2 className='h-4 w-4' />
                           </Button>
                         </div>
                       )

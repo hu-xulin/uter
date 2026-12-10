@@ -23,7 +23,7 @@ import {
   ChevronDownIcon,
   DotIcon,
   type LucideIcon,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import {
   type ComponentProps,
   createContext,

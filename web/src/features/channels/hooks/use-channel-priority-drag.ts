@@ -140,9 +140,7 @@ export function useChannelPriorityDrag(options: DragOptions) {
   const landing = useRef<AnimationPlaybackControls | null>(null)
   const animations = useRef(new Map<HTMLElement, AnimationPlaybackControls>())
   const latest = useRef(options)
-  useEffect(() => {
-    latest.current = options
-  })
+  latest.current = options
   const reduced = useReducedMotion()
   const transition = useMemo(
     () =>
@@ -336,7 +334,7 @@ export function useChannelPriorityDrag(options: DragOptions) {
   )
 
   const tick = useCallback(
-    function tick(time: number) {
+    (time: number) => {
       frame.current = undefined
       const current = point.current
       if (!current || !root.current) return
@@ -348,14 +346,13 @@ export function useChannelPriorityDrag(options: DragOptions) {
           return
         }
         // Batch every layout read before adding the ghost or writing styles.
-        // Resolve nodes from the document (scoped to this root) so the mutable
-        // drag snapshot does not retain frozen ref values from render.
         const elements = [
-          ...document.querySelectorAll<HTMLElement>(
+          ...root.current.querySelectorAll<HTMLElement>(
             '[data-sortable-id^="channel:"]'
           ),
-        ].filter((element) => root.current?.contains(element))
-        const measured = elements.map((element) => ({
+        ]
+        current.slots = elements.map((element) => ({
+          id: Number(element.dataset.sortableId?.split(':')[1]),
           element,
           rect: element.getBoundingClientRect(),
           transform: element.style.transform,
@@ -363,18 +360,6 @@ export function useChannelPriorityDrag(options: DragOptions) {
           willChange: element.style.willChange,
           boxShadow: element.style.boxShadow,
           backgroundColor: element.style.backgroundColor,
-        }))
-        // Apply the drag styles before the nodes are stored in the mutable
-        // gesture snapshot, so the snapshot itself stays immutable.
-        for (const { element, rect } of measured) {
-          element.style.willChange = 'transform'
-          if (element.tagName !== 'TR') {
-            element.style.minHeight = `${rect.height}px`
-          }
-        }
-        current.slots = measured.map((measuredSlot) => ({
-          id: Number(measuredSlot.element.dataset.sortableId?.split(':')[1]),
-          ...measuredSlot,
           x: 0,
           y: 0,
         }))
@@ -416,7 +401,7 @@ export function useChannelPriorityDrag(options: DragOptions) {
           const priority = document.createElement('span')
           priority.dataset.columnId = 'priority'
           priority.className =
-            'text-muted-foreground shrink-0 font-mono text-mono'
+            'text-muted-foreground shrink-0 font-mono text-xs'
           const value = document.createElement('span')
           value.dataset.slot = 'numeric-spinner-value'
           value.textContent =
@@ -446,8 +431,8 @@ export function useChannelPriorityDrag(options: DragOptions) {
           height: current.table ? 'auto' : `${origin.height}px`,
           pointerEvents: 'none',
           background: 'var(--card)',
-          borderRadius: 'var(--radius-lg)',
-          boxShadow: 'var(--ds-elevation-overlay)',
+          borderRadius: 'var(--radius)',
+          boxShadow: 'var(--ds-elevation-3)',
           outline: '1px solid var(--primary)',
           overflow: 'hidden',
           willChange: 'transform',
@@ -495,6 +480,12 @@ export function useChannelPriorityDrag(options: DragOptions) {
         setFeedbackContainer(feedback)
         current.overlay = overlay
         current.clone = ghost
+        for (const slot of current.slots) {
+          slot.element.style.willChange = 'transform'
+          if (slot.element.tagName !== 'TR') {
+            slot.element.style.minHeight = `${slot.rect.height}px`
+          }
+        }
         current.source.style.opacity = '0.2'
         current.source.style.outline = '2px dashed var(--primary)'
         root.current.dataset.priorityDragging = 'true'

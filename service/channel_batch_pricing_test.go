@@ -695,7 +695,7 @@ func TestScheduledRepriceTargetsIncludeRuleChange(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NoError(t, model.DB.Create(&model.Channel{
-		Id: channelID, Name: "reprice-targets", Type: 66, Key: "k",
+		Id: channelID, Name: "reprice-targets", Type: 1003, Key: "k",
 		Status: 1, Models: strings.Join(models, ","), Group: "default",
 		OtherSettings: string(settings),
 	}).Error)
@@ -804,7 +804,7 @@ func TestScheduledBatchPricingOptionsIgnoresEmptyMargin(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NoError(t, model.DB.Create(&model.Channel{
-		Id: 901, Name: "empty-margin", Type: 66, Key: "k",
+		Id: 901, Name: "empty-margin", Type: 1003, Key: "k",
 		Status: 1, Models: "model-a,model-b", Group: "default",
 		OtherSettings: string(settings),
 	}).Error)

@@ -42,13 +42,14 @@ describe('pricingModelIconKey', () => {
     expect(pricingModelIconKey('Qwen')).toBe('Qwen.Color')
   })
 
-  it('renders Kimi models with the avatar glyph so the logo is visible on the light card', () => {
+  it('renders Kimi models with the theme-adaptive glyph so the logo is visible in both themes', () => {
     // Kimi.Color's body is white on transparent (dark-background asset): on a
-    // white card only a blue dot remains. Moonshot.Avatar is the vendor company
-    // logo, which model cards must never show. Both normalize to Kimi.Avatar.
-    expect(pricingModelIconKey('Kimi')).toBe('Kimi.Avatar')
-    expect(pricingModelIconKey('Kimi.Color')).toBe('Kimi.Avatar')
-    expect(pricingModelIconKey('Moonshot.Avatar')).toBe('Kimi.Avatar')
+    // white card only a blue dot remains. Kimi.Avatar is legible but its black
+    // disc melts into dark surfaces. Moonshot.Avatar is the vendor company
+    // logo, which model cards must never show. All normalize to KimiAdaptive.
+    expect(pricingModelIconKey('Kimi')).toBe('KimiAdaptive')
+    expect(pricingModelIconKey('Kimi.Color')).toBe('KimiAdaptive')
+    expect(pricingModelIconKey('Moonshot.Avatar')).toBe('KimiAdaptive')
   })
 
   it('normalizes Z.AI company logos to the ChatGLM product logo', () => {

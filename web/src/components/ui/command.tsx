@@ -19,7 +19,7 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import { Command as CommandPrimitive } from 'cmdk'
-import { Check, Search } from 'lucide-react'
+import { Check, Search } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 
 import {

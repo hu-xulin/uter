@@ -31,7 +31,7 @@ import {
   Loader2,
   Settings,
   Trash2,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import {
   type ChangeEvent,
   useCallback,
@@ -82,10 +82,13 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { updateChannel } from '../../api'
+import { CHANNEL_TYPE_TASK_PLUGIN } from '../../constants'
+import { useTaskPluginOption } from '../../hooks/use-task-plugin-option'
 import {
   channelsQueryKeys,
   formatResponseTime,
   handleTestChannel,
+  parseChannelSettings,
 } from '../../lib'
 import type {
   Channel,
@@ -172,25 +175,54 @@ function getLatestChannelTestCachePatch(
   return latest?.patch
 }
 
-const endpointTypeOptions: Array<{ value: string; label: string }> = [
+// `path` is the client path an endpoint is tested on; a plugin channel offers
+// only the endpoints its plugin's routes serve.
+const endpointTypeOptions: Array<{
+  value: string
+  label: string
+  path?: string
+}> = [
   { value: 'auto', label: 'Auto detect (default)' },
-  { value: 'openai', label: 'OpenAI (/v1/chat/completions)' },
-  { value: 'openai-response', label: 'OpenAI Responses (/v1/responses)' },
+  {
+    value: 'openai',
+    label: 'OpenAI (/v1/chat/completions)',
+    path: '/v1/chat/completions',
+  },
+  {
+    value: 'openai-response',
+    label: 'OpenAI Responses (/v1/responses)',
+    path: '/v1/responses',
+  },
   {
     value: 'openai-response-compact',
     label: 'OpenAI Response Compaction (/v1/responses/compact)',
+    path: '/v1/responses/compact',
   },
-  { value: 'anthropic', label: 'Anthropic (/v1/messages)' },
+  {
+    value: 'anthropic',
+    label: 'Anthropic (/v1/messages)',
+    path: '/v1/messages',
+  },
   {
     value: 'gemini',
     label: 'Gemini (/v1beta/models/{model}:generateContent)',
+    path: '/v1beta/models/{model}:generateContent',
   },
-  { value: 'jina-rerank', label: 'Jina Rerank (/v1/rerank)' },
+  {
+    value: 'jina-rerank',
+    label: 'Jina Rerank (/v1/rerank)',
+    path: '/v1/rerank',
+  },
   {
     value: 'image-generation',
     label: 'Image Generation (/v1/images/generations)',
+    path: '/v1/images/generations',
   },
-  { value: 'embeddings', label: 'Embeddings (/v1/embeddings)' },
+  {
+    value: 'embeddings',
+    label: 'Embeddings (/v1/embeddings)',
+    path: '/v1/embeddings',
+  },
 ]
 
 const STREAM_INCOMPATIBLE_ENDPOINTS = new Set([
@@ -345,13 +377,24 @@ function ChannelTestDialogContent({
     pageIndex: 0,
     pageSize: 30,
   })
+  const plugin = useTaskPluginOption(
+    currentRow.type === CHANNEL_TYPE_TASK_PLUGIN
+      ? parseChannelSettings(currentRow.setting)?.task_plugin_key
+      : undefined
+  )
+  const relayPaths = plugin?.relayPaths
   const endpointSelectItems = useMemo(
     () =>
-      endpointTypeOptions.map((option) => ({
-        value: option.value,
-        label: t(option.label),
-      })),
-    [t]
+      endpointTypeOptions
+        .filter(
+          (option) =>
+            !relayPaths || !option.path || relayPaths.includes(option.path)
+        )
+        .map((option) => ({
+          value: option.value,
+          label: t(option.label),
+        })),
+    [relayPaths, t]
   )
 
   const dismissBatchProgressToast = useCallback(() => {
@@ -922,9 +965,9 @@ function ChannelTestDialogContent({
                 }
               >
                 {isTestingModel ? (
-                  <Loader2 className='size-4.5 animate-spin' />
+                  <Loader2 className='size-4 animate-spin' />
                 ) : (
-                  <Gauge className='size-4.5' />
+                  <Gauge className='size-4' />
                 )}
               </TooltipTrigger>
               <TooltipContent>{t('Test Connection')}</TooltipContent>
@@ -1163,7 +1206,9 @@ function TestStatusCell({ result }: { result?: TestResult }) {
     return (
       <StatusBadge variant='info' copyable={false}>
         <Loader2 className='size-4 shrink-0 animate-spin' />
-        <span className='min-w-0 truncate'>{t('Testing...')}</span>
+        <span className='min-w-0 truncate'>
+          {t('Testing...')}
+        </span>
       </StatusBadge>
     )
   }
@@ -1252,12 +1297,12 @@ function FailureResultContent({
           <Button
             variant='outline'
             size='sm'
-            className='w-fit px-2 text-sm'
+            className='h-(--ds-control-sm) w-fit px-2 text-sm'
             onClick={() =>
               window.open('/system-settings/billing/model-pricing', '_blank')
             }
           >
-            <Settings className='mr-1 size-4.5 shrink-0' />
+            <Settings className='mr-1 size-4 shrink-0' />
             {t('Go to Settings')}
           </Button>
         )}
@@ -1265,11 +1310,11 @@ function FailureResultContent({
           <Button
             variant='ghost'
             size='sm'
-            className='w-fit px-2 text-sm'
+            className='h-(--ds-control-sm) w-fit px-2 text-sm'
             aria-haspopup='dialog'
             onClick={() => onOpenDetails({ model, summary, details })}
           >
-            <Info className='mr-1 size-4.5 shrink-0' />
+            <Info className='mr-1 size-4 shrink-0' />
             {t('Details')}
           </Button>
         )}
@@ -1295,7 +1340,7 @@ function FailureDetailsSheet({
         side={isMobile ? 'bottom' : 'right'}
         className={
           isMobile
-            ? sideDrawerContentClassName('h-auto max-h-[85dvh] rounded-t-lg')
+            ? sideDrawerContentClassName('h-auto max-h-[85dvh] rounded-t-xl')
             : sideDrawerContentClassName('sm:max-w-lg')
         }
       >
@@ -1326,7 +1371,7 @@ function FailureDetailsSheet({
                 <div className='text-muted-foreground text-xs font-medium'>
                   {t('Details')}
                 </div>
-                <pre className='bg-muted/30 text-muted-foreground text-mono m-0 max-w-full rounded-md border p-3 wrap-break-word whitespace-pre-wrap'>
+                <pre className='bg-muted/30 text-muted-foreground m-0 max-w-full rounded-md border p-3 text-xs wrap-break-word whitespace-pre-wrap'>
                   {details.details}
                 </pre>
               </section>
@@ -1338,9 +1383,9 @@ function FailureDetailsSheet({
                 onClick={() => copyToClipboard(details.details)}
               >
                 {copiedText === details.details ? (
-                  <Check className='text-success mr-2 h-4.5 w-4.5' />
+                  <Check className='mr-2 h-4 w-4 text-success' />
                 ) : (
-                  <Copy className='mr-2 h-4.5 w-4.5' />
+                  <Copy className='mr-2 h-4 w-4' />
                 )}
                 {t('Copy')}
               </Button>

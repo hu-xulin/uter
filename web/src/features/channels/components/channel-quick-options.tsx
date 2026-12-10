@@ -38,6 +38,10 @@ import type { PassthroughKind } from './dialogs/passthrough-warning-dialog'
 
 type ChannelQuickOptionsProps = {
   channelType: number
+  /** Overrides the channel type rule, e.g. for a plugin with relay routes. */
+  modelFetchable?: boolean
+  /** Overrides the channel type rule, e.g. for a plugin that can serve it. */
+  responsesWebsocket?: boolean
   sensitiveLocked: boolean
   disabled: boolean
   /**
@@ -53,8 +57,6 @@ type ChannelQuickOptionsProps = {
    * is switched on. Resolves `false` when they decline; switching off never asks.
    */
   confirmEnablePassthrough: (kind: PassthroughKind) => Promise<boolean>
-  /** The dedicated update step owns this switch in the create flow. */
-  hideModelUpdateCheck?: boolean
 }
 
 type QuickOption = {
@@ -154,10 +156,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
       }),
     disabled: props.disabled,
   })
-  if (
-    MODEL_FETCHABLE_TYPES.has(props.channelType) &&
-    !props.hideModelUpdateCheck
-  ) {
+  if (props.modelFetchable ?? MODEL_FETCHABLE_TYPES.has(props.channelType)) {
     options.push({
       key: 'model-check',
       label: t('Detect model updates'),
@@ -168,7 +167,10 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
       disabled: sensitiveDisabled,
     })
   }
-  if (supportsResponsesWebSocket(props.channelType)) {
+  if (
+    props.responsesWebsocket ??
+    supportsResponsesWebSocket(props.channelType)
+  ) {
     options.push({
       key: 'websocket',
       label: t('Responses WebSocket'),
@@ -204,7 +206,10 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
               onCheckedChange={option.onCheckedChange}
               disabled={option.disabled}
             />
-            <Label htmlFor={`${id}-${option.key}`} className='cursor-pointer'>
+            <Label
+              htmlFor={`${id}-${option.key}`}
+              className='cursor-pointer text-xs font-medium'
+            >
               {option.label}
             </Label>
           </div>
@@ -222,7 +227,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
         props.className
       )}
     >
-      <h3 id={`${id}-title`} className='mb-1 text-lg font-semibold'>
+      <h3 id={`${id}-title`} className='mb-1 text-base font-semibold font-semibold'>
         {t('Quick options')}
       </h3>
       <FieldGroup className='grid gap-x-6 gap-y-0 @sm:grid-cols-2'>
@@ -235,9 +240,6 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
             label={option.label}
             description={option.description}
             disabled={option.disabled}
-            // 弹窗里的紧凑两列快捷开关：14/600（row 档），不跟着设置页
-            // 的 16/600 走，否则两列并排的开关标题会挤在一起。
-            labelTier='row'
           />
         ))}
       </FieldGroup>

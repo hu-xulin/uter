@@ -414,6 +414,9 @@ describe('pricing synchronization', () => {
     await user.click(
       screen.getByRole('button', { name: 'Select price sources' })
     )
+    expect(
+      await screen.findByRole('textbox', { name: 'Search by name or URL...' })
+    ).not.toHaveFocus()
     await user.click(
       await screen.findByRole('checkbox', { name: 'Select Upstream' })
     )

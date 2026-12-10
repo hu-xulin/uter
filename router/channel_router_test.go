@@ -53,6 +53,21 @@ func TestChannelStatusRoutesRegisterWithoutConflict(t *testing.T) {
 	})
 }
 
+func TestChannelCollectionRoutesMatchWithoutTrailingSlash(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	SetApiRouter(engine)
+	SetRelayRouter(engine)
+	dispatcher := SetPluginRouter(engine)
+	SetWebRouter(engine, WebAssets{IndexPage: []byte("ok")}, dispatcher)
+
+	for _, path := range []string{"/api/channel", "/api/channel-setting"} {
+		recorder := httptest.NewRecorder()
+		engine.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		assert.Equal(t, http.StatusUnauthorized, recorder.Code, "GET %s", path)
+	}
+}
+
 func assertChannelRoutePermission(t *testing.T, method string, path string, permission authz.Permission, handler any) {
 	t.Helper()
 	for _, route := range channelPermissionRoutes {

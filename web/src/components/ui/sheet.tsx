@@ -19,7 +19,7 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import { Dialog as SheetPrimitive } from '@base-ui/react/dialog'
-import { X } from 'lucide-react'
+import { X } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 

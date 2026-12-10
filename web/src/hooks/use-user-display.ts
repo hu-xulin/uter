@@ -42,12 +42,14 @@ export function useUserDisplay(user: AuthUser | null | undefined) {
     const displayName = user.display_name || user.username || t('User')
 
     // Secondary text: first available identifier
+    const identifier = (label: string, value: string) =>
+      t('{{label}}: {{value}}', { label: t(label), value })
     const secondaryText = (() => {
       if (user.email) return user.email
-      if (user.github_id) return `GitHub ID: ${user.github_id}`
-      if (user.oidc_id) return `OIDC ID: ${user.oidc_id}`
-      if (user.telegram_id) return `Telegram ID: ${user.telegram_id}`
-      if (user.linux_do_id) return `LinuxDO ID: ${user.linux_do_id}`
+      if (user.github_id) return identifier('GitHub ID', user.github_id)
+      if (user.oidc_id) return identifier('OIDC ID', user.oidc_id)
+      if (user.telegram_id) return identifier('Telegram ID', user.telegram_id)
+      if (user.linux_do_id) return identifier('LinuxDO ID', user.linux_do_id)
       if (user.username) return user.username
       if (user.display_name) return user.display_name
       return ''

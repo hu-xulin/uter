@@ -47,12 +47,13 @@ import {
   VerifiedSecretInput,
   VerifiedSecretTextarea,
 } from '@/components/ui/verified-secret-input'
+import { Heading } from '@/design-system'
 import { isMaskedSecret, maskMultilineSecret, maskSecret } from '@/lib/secret'
 
 import {
   getUterAPIPricingGroups,
   type UterAPIPricingGroup,
-} from '../../channels/api'
+} from '../../channel-settings/api'
 import { SettingsForm } from '../components/settings-form-layout'
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
@@ -490,7 +491,13 @@ export function ChannelProviderSettingsSection(
           {isBailian ? (
             <div className='space-y-4 rounded-lg border p-4'>
               <div className='space-y-1'>
-                <h3 className='font-medium'>{t('Alibaba Cloud AccessKey')}</h3>
+                {/* 卡片内的分组标题走规范 group-title 档（16/600/24）。此前是
+                    `<h3 className='font-medium'>`：既没写字号、又用 500 覆盖了
+                    标题的 600，实际渲染成 14/500 —— 和下面的 14/400 说明只差
+                    一个字重，分组在视觉上完全塌进正文里。 */}
+                <Heading variant='group-title' level={4}>
+                  {t('Alibaba Cloud AccessKey')}
+                </Heading>
                 <p className='text-muted-foreground text-sm'>
                   {t(
                     'Used by Model Studio OpenAPI to list region models without console login. A RAM user needs modelstudio:ListModels permission.'
@@ -519,9 +526,9 @@ export function ChannelProviderSettingsSection(
           {hasCreditPurchaseCostRate ? (
             <div className='space-y-4 rounded-lg border p-4'>
               <div className='space-y-1'>
-                <h3 className='font-medium'>
+                <Heading variant='group-title' level={4}>
                   {t('Credit purchase cost rate')}
-                </h3>
+                </Heading>
                 <p className='text-muted-foreground text-sm'>
                   {costRateFormulaDescription}
                 </p>
@@ -537,7 +544,9 @@ export function ChannelProviderSettingsSection(
 
           <div className='space-y-4'>
             <div className='space-y-1'>
-              <h3 className='font-medium'>{t('Grouped API keys')}</h3>
+              <Heading variant='group-title' level={4}>
+                {t('Grouped API keys')}
+              </Heading>
               <p className='text-muted-foreground text-sm'>
                 {t(
                   'Add one row per group. Each row can use its own key mode. A saved key is shown as a mask; type new keys to replace it.'
@@ -565,9 +574,13 @@ export function ChannelProviderSettingsSection(
                   aria-label={t('Group {{index}}', { index: index + 1 })}
                 >
                   <div className='flex items-center justify-between gap-2'>
-                    <span className='font-medium'>
+                    {/* 带边框分组容器的首行标题与 `SettingsControlGroup`
+                        同契约：group-title 档（16/600/24）。此前是无字号的
+                        `span + font-medium`，继承 body 的 14px 再压成 500，
+                        分组标题比下面的字段标签还轻。 */}
+                    <Heading variant='group-title' level={5}>
                       {t('Group {{index}}', { index: index + 1 })}
-                    </span>
+                    </Heading>
                     {fields.length > 1 && (
                       <Button
                         type='button'

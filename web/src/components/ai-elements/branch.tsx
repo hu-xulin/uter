@@ -19,7 +19,7 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import type { UIMessage } from 'ai'
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import { ChevronLeftIcon, ChevronRightIcon } from '@/components/ui/hugeicon-adapter'
 import {
   type ComponentProps,
   createContext,

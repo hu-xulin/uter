@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ArrowDown, ArrowUp, ArrowUpDown, Filter } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Filter } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 

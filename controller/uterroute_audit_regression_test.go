@@ -162,7 +162,7 @@ func TestAuditSyncUterRouteRejectsMalformedJSON(t *testing.T) {
 // endpoint does, instead of silently persisting a multi-line single key.
 func TestAuditCreateChannelDraftRejectsUnknownCredentialMode(t *testing.T) {
 	setupUterRouteFlowTestDB(t)
-	body := []byte(`{"type":65,"name":"unknown mode","base_url":"https://dreamrouter.ai","key":"key-a\nkey-b","models":"m-a","mode":"unknown"}`)
+	body := []byte(`{"type":1002,"name":"unknown mode","base_url":"https://dreamrouter.ai","key":"key-a\nkey-b","models":"m-a","mode":"unknown"}`)
 	rec := postJSON(t, CreateChannelDraft, "/api/channel/draft", string(body))
 
 	var payload struct {
@@ -190,7 +190,7 @@ func TestAuditCreateChannelDraftRollsBackOnAbilityFailure(t *testing.T) {
 	})
 	t.Cleanup(func() { _ = db.Callback().Update().Remove(callbackName) })
 
-	body := `{"type":65,"name":"rollback draft","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-a"}`
+	body := `{"type":1002,"name":"rollback draft","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"m-a"}`
 	rec := postJSON(t, CreateChannelDraft, "/api/channel/draft", body)
 	var payload struct {
 		Success bool `json:"success"`
@@ -208,7 +208,7 @@ func TestAuditCreateChannelDraftRollsBackOnAbilityFailure(t *testing.T) {
 func TestAuditPublishChannelDraftRejectsUterRouteWithNoModels(t *testing.T) {
 	setupUterRouteFlowTestDB(t)
 	created := postJSON(t, CreateChannelDraft, "/api/channel/draft",
-		`{"type":65,"name":"empty route draft","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"","group":"default"}`)
+		`{"type":1002,"name":"empty route draft","base_url":"https://dreamrouter.ai","key":"sk-audit","models":"","group":"default"}`)
 	var draft struct {
 		Data struct {
 			ID int `json:"id"`

@@ -17,28 +17,32 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  Activity,
   Box,
+  Building2,
   CalendarDays,
-  ClipboardList,
-  CreditCard,
   FileText,
   FlaskConical,
+  Gauge,
+  Gift,
+  HeartPulse,
+  History,
   Key,
   LayoutDashboard,
-  ListTodo,
   MessageSquare,
   PlugZap,
-  Radio,
+  Receipt,
+  Route,
+  ScrollText,
   ServerCog,
   Settings,
   Share2,
   ShieldCheck,
   Ticket,
+  UserCog,
   Users,
   Wallet,
   Workflow,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import type { SidebarData } from '@/components/layout/types'
@@ -78,7 +82,7 @@ export function useSidebarData(): SidebarData {
           {
             title: t('Overview'),
             url: '/dashboard/overview',
-            icon: Activity,
+            icon: Gauge,
           },
           {
             title: t('Dashboard'),
@@ -102,14 +106,16 @@ export function useSidebarData(): SidebarData {
           {
             title: t('Audit Logs'),
             url: '/usage-logs/audit',
-            icon: ClipboardList,
+            // 审计=合规留痕台账，用卷宗图标；与任务日志的执行历史图标区分。
+            icon: ScrollText,
           },
           {
             title: t('Task Logs'),
             url: '/usage-logs/task',
             activeUrls: ['/usage-logs/drawing'],
             configUrls: ['/usage-logs/drawing', '/usage-logs/task'],
-            icon: ListTodo,
+            // 任务日志=后台作业执行历史，用历史时钟图标；与审计台账图标区分。
+            icon: History,
           },
         ],
       },
@@ -125,7 +131,9 @@ export function useSidebarData(): SidebarData {
           {
             title: t('Redemption Code'),
             url: '/redeem',
-            icon: Ticket,
+            // 个人兑换入口用礼券图标；管理端的兑换码库仍用票券图标，
+            // 两者语义不同（自己兑换 vs 管理码库），不能共用同一图标。
+            icon: Gift,
           },
           {
             title: t('Referral Program'),
@@ -140,7 +148,7 @@ export function useSidebarData(): SidebarData {
           {
             title: t('Settings'),
             url: '/profile',
-            icon: Settings,
+            icon: UserCog,
           },
           {
             title: t('Security & Access'),
@@ -156,7 +164,7 @@ export function useSidebarData(): SidebarData {
           {
             title: t('Organization'),
             url: '/organization',
-            icon: Users,
+            icon: Building2,
           },
         ],
       },
@@ -167,7 +175,7 @@ export function useSidebarData(): SidebarData {
           {
             title: t('Channels'),
             url: '/channels',
-            icon: Radio,
+            icon: Route,
           },
           {
             title: t('Models'),
@@ -177,7 +185,9 @@ export function useSidebarData(): SidebarData {
           {
             title: t('Sidebar Monitor'),
             url: '/upstream-monitor',
-            icon: Activity,
+            // 监测=上游健康与可用性，用心跳图标；Activity 保留给看板里的
+            // 请求数指标，避免同一图标在导航里同时代表两种语义。
+            icon: HeartPulse,
           },
           {
             title: t('Users'),
@@ -187,7 +197,9 @@ export function useSidebarData(): SidebarData {
           {
             title: t('Subscriptions'),
             url: '/subscriptions',
-            icon: CreditCard,
+            // 订阅=周期性账单，用票据图标；CreditCard 只保留给系统设置里的
+            // 「计费与支付」，两者语义不同不能共用。
+            icon: Receipt,
           },
           {
             title: t('Redemption Codes'),

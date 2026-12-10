@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Shield, User, Users } from 'lucide-react'
+import { Crown, UsersRound, User } from '@/components/ui/hugeicon-adapter'
 
 import type { User as UserType } from './types'
 
@@ -104,8 +104,8 @@ export function getUserRoleDisplayKey(
 
 export const getUserRoleOptions = (t: (key: string) => string) => [
   { label: t('User'), value: String(USER_ROLE.USER), icon: User },
-  { label: t('Uter Admin'), value: String(USER_ROLE.ADMIN), icon: Users },
-  { label: t('Uter Root'), value: String(USER_ROLE.ROOT), icon: Shield },
+  { label: t('Uter Admin'), value: String(USER_ROLE.ADMIN), icon: UsersRound },
+  { label: t('Uter Root'), value: String(USER_ROLE.ROOT), icon: Crown },
 ]
 
 // ============================================================================

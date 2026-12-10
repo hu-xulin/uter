@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle } from '@/components/ui/hugeicon-adapter'
 import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -89,7 +89,7 @@ export function StatusCodeRiskDialog({
       onOpenChange={onOpenChange}
       title={
         <>
-          <AlertTriangle className='h-4 w-4' />
+          <AlertTriangle className='size-4.5' />
           {t('High-risk operation confirmation')}
         </>
       }
@@ -137,7 +137,7 @@ export function StatusCodeRiskDialog({
             </p>
             <ul className='list-inside list-disc text-sm'>
               {detailItems.map((item) => (
-                <li key={item} className='text-mono font-mono'>
+                <li key={item} className='font-mono text-xs'>
                   {item}
                 </li>
               ))}
@@ -153,7 +153,10 @@ export function StatusCodeRiskDialog({
                 checked={checkedItems.has(idx)}
                 onCheckedChange={() => toggleCheck(idx)}
               />
-              <Label htmlFor={`risk-check-${idx}`} className='text-sm'>
+              <Label
+                htmlFor={`risk-check-${idx}`}
+                className='text-sm'
+              >
                 {t(key)}
               </Label>
             </div>
@@ -163,7 +166,7 @@ export function StatusCodeRiskDialog({
         <div className='space-y-1.5'>
           <Label className='text-sm'>
             {t('Action confirmation')}:{' '}
-            <code className='text-mono bg-muted rounded px-1 font-mono'>
+            <code className='bg-muted rounded px-1 text-xs'>
               {requiredText}
             </code>
           </Label>

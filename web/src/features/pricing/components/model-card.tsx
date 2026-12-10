@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronRight, ImageOff } from 'lucide-react'
+import { ChevronRight, ImageOff } from '@/components/ui/hugeicon-adapter'
 import { Fragment, memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -110,6 +110,15 @@ export type ResolutionVideoMatrix = {
  */
 function tierKey(value: string): string {
   return value.toLowerCase().replaceAll(/[^a-z0-9]/g, '')
+}
+
+/**
+ * 优特-Router（渠道类型 65，provider=uterroute）的维度可见性只由
+ * Router销售价决定：该维度没有可显示数值时整列不渲染，包括对应的原价行。
+ * 其他渠道继续沿用「平台价或官方价有值即渲染」的双侧判定。
+ */
+function usesRouterSalePriceOnly(model: PricingModel): boolean {
+  return (model.channel_price_provider ?? '').trim().toLowerCase() === 'uterroute'
 }
 
 /**
@@ -1037,7 +1046,13 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         const officialVal = hasPresetUSD
           ? presetUSD
           : getTokenPriceUSD(props.model, type, 1)
-        if (!Number.isFinite(uterVal) && !Number.isFinite(officialVal)) {
+        // 优特-Router：Router销售价没有的维度整列不渲染（含原价行）。
+        // 其他渠道沿用双侧判定，避免改变既有渠道的展示行为。
+        if (usesRouterSalePriceOnly(props.model)) {
+          if (!Number.isFinite(uterVal)) {
+            return null
+          }
+        } else if (!Number.isFinite(uterVal) && !Number.isFinite(officialVal)) {
           return null
         }
         // 折扣/溢价只消费后端统一比较结果；未验证或缺维度时保持静默。

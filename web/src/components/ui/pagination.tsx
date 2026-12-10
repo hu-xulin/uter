@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronLeft, ChevronRight, CircleEllipsis } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleEllipsis } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 

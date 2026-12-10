@@ -17,19 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 export function normalizeModelList(models: unknown[] = []): string[] {
-  return [
-    ...new Set(
-      (models || [])
-        // Only nullish/boolean values are "absent"; a numeric 0 must stringify
-        // to "0" like any other number instead of being silently dropped.
-        .map((model) =>
-          model == null || typeof model === 'boolean'
-            ? ''
-            : String(model).trim()
-        )
-        .filter(Boolean)
-    ),
-  ]
+  return Array.from(
+    new Set(
+      (models || []).map((model) => String(model || '').trim()).filter(Boolean)
+    )
+  )
 }
 
 export function parseUpstreamUpdateMeta(settings: unknown): {

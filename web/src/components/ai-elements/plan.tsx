@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { ChevronsUpDownIcon } from 'lucide-react'
+import { ChevronsUpDownIcon } from '@/components/ui/hugeicon-adapter'
 import { type ComponentProps, createContext, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 

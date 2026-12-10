@@ -25,136 +25,16 @@ export const CHANNEL_PRIORITY_GUIDE_KEYS = {
 // All label/name values are i18n keys; use t(value) when displaying.
 // ============================================================================
 
-// Standard built-in channel type aliases used by classification guards and
-// their tests. Keep numeric values aligned with constant/channel.go.
-export const CHANNEL_TYPE_OPENAI = 1
-export const CHANNEL_TYPE_ADVANCED_CUSTOM = 58
+export const CHANNEL_TYPE_OLLAMA = 4
 
-export const CHANNEL_TYPE_UTER = 60
+export const CHANNEL_TYPE_SUB2API = 59
 
-// Uter-API is a New API-compatible relay with its own channel type number so
-// it never shares an identifier with Uter.ai (type 60).
-export const CHANNEL_TYPE_UTER_API = 64
-export const CHANNEL_TYPE_UTER_ROUTE = 65
-export const CHANNEL_TYPE_UTER_CLAUDE = 66
-export const CHANNEL_TYPE_UTER_GPT = 67
-// Independent Uter-Bailian brand (68): Alibaba Bailian catalogue kernel with
-// its own channel type, credential group and display identity.
-export const CHANNEL_TYPE_UTER_BAILIAN = 68
-
-/**
- * Uter-owned custom channels (64-68) that use the dedicated six-step creation
- * wizard: connect channel → fetch models → fetch prices → configure prices →
- * automatic updates → other settings.
- *
- * Every other channel type (including all upstream new-api built-ins) must keep
- * the upstream four-step configuration UI. This set is the single source of
- * truth for that split — do not inline the literal range at call sites.
- */
-export const UTER_CUSTOM_WIZARD_CHANNEL_TYPES: ReadonlySet<number> = new Set([
-  CHANNEL_TYPE_UTER_API,
-  CHANNEL_TYPE_UTER_ROUTE,
-  CHANNEL_TYPE_UTER_CLAUDE,
-  CHANNEL_TYPE_UTER_GPT,
-  CHANNEL_TYPE_UTER_BAILIAN,
-])
-
-/** Whether a channel type uses the Uter-specific six-step creation wizard. */
-export function isUterCustomWizardChannel(type: number | null | undefined) {
-  return type != null && UTER_CUSTOM_WIZARD_CHANNEL_TYPES.has(type)
-}
-
-/**
- * Uter-owned branded channels whose "fetch prices" preview shows the full
- * six-price grid (vendor official / Uter official / channel original /
- * channel sale / discount rate / billing expression) instead of the legacy
- * four-column table.
- *
- * Uter-Router (65) writes the same six price identities as Uter-Claude (66)
- * and Uter-GPT (67) on the backend (`setBrandedCardOriginalPrice` with the
- * `uterroute` provider identity), so it must render the same grid. Uter-Bailian
- * (68) publishes the same five display prices from its own help-center catalog.
- * This set is the single source of truth — do not inline the type list at call
- * sites.
- */
-export const SIX_PRICE_PREVIEW_CHANNEL_TYPES: ReadonlySet<number> = new Set([
-  CHANNEL_TYPE_UTER_ROUTE,
-  CHANNEL_TYPE_UTER_CLAUDE,
-  CHANNEL_TYPE_UTER_GPT,
-  CHANNEL_TYPE_UTER_BAILIAN,
-])
-
-/** Whether a channel's fetch-price preview uses the six-price grid. */
-export function usesSixPricePreview(type: number | null | undefined) {
-  return type != null && SIX_PRICE_PREVIEW_CHANNEL_TYPES.has(type)
-}
-
-/**
- * Legacy name for the New API-compatible relay channel type (64).
- * @alias CHANNEL_TYPE_UTER_API
- */
-export const CHANNEL_TYPE_NEW_API = CHANNEL_TYPE_UTER_API
-
-/**
- * Uter relay protocol channels (60/64/65) whose upstream gateway can host task
- * plugins. This is the semantic meaning of the set historically named
- * NEW_API_COMPATIBLE_CHANNEL_TYPES. It is NOT the "New API channel" concept:
- * on the backend IsNewAPICompatibleChannelType matches ONLY type 60, whereas
- * this family also includes the dedicated Uter-API (64) and Uter-Router (65)
- * channels. Use this name for task-plugin extension UI/binding so maintainers
- * never mistake it as permission to route these custom channels through the
- * New API catalogue or /api/pricing endpoints.
- */
-export const UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES: ReadonlySet<number> =
-  new Set([
-    CHANNEL_TYPE_UTER,
-    CHANNEL_TYPE_UTER_API,
-    CHANNEL_TYPE_UTER_ROUTE,
-    CHANNEL_TYPE_UTER_CLAUDE,
-    CHANNEL_TYPE_UTER_GPT,
-  ])
-
-/**
- * @deprecated Use UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES. The old name incorrectly
- * implies Uter-API and Uter-Router are New API channels; they are Uter-owned
- * custom channels with dedicated catalogue and pricing logic. Kept as an alias
- * so any outstanding imports keep working.
- *
- * Expressed as a re-export (rather than `const B = A`) so dead-code analysis
- * recognises it as an intentional alias instead of a duplicate export.
- */
-export { UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES as NEW_API_COMPATIBLE_CHANNEL_TYPES }
+export const CHANNEL_TYPE_NEW_API = 60
 
 export const CHANNEL_TYPE_TASK_PLUGIN = 61
 
-// Channel type constants aligned with the Go backend (constant/channel.go).
-// Standard channel numbers adopt new-api's numbering as-is (OLLAMA/SUB2API/
-// VLLM/SGLang).
-export const CHANNEL_TYPE_OLLAMA = 4
-// Legacy Ali (type 17) is a built-in new-api channel: it keeps only the
-// upstream Ali adapter contract and no longer uses the Uter-Bailian panel,
-// official catalog sync or draft auto-provision.
-export const CHANNEL_TYPE_ALI = 17
-
-/** Alibaba Bailian catalogue family: legacy Ali (17) + Uter-Bailian brand (68). */
-export function isBailianFamilyChannelType(type: number): boolean {
-  return type === CHANNEL_TYPE_ALI || type === CHANNEL_TYPE_UTER_BAILIAN
-}
-
-/**
- * Whether a channel uses the Uter-specific Bailian custom wizard (dedicated
- * panel, official catalog sync, draft auto-provision). Only the Uter-Bailian
- * brand (68) keeps this Uter customization. Legacy Ali (17) was reverted to the
- * upstream new-api four-step flow, so it is deliberately excluded even though
- * it remains a member of the Bailian catalogue family for billing identity.
- */
-export function usesBailianCustomWizard(
-  type: number | null | undefined
-): boolean {
-  return type === CHANNEL_TYPE_UTER_BAILIAN
-}
-export const CHANNEL_TYPE_SUB2API = 59
 export const CHANNEL_TYPE_VLLM = 62
+
 export const CHANNEL_TYPE_SGLANG = 63
 
 export const CHANNEL_TYPES = {
@@ -166,6 +46,7 @@ export const CHANNEL_TYPES = {
   5: 'MjProxyPlus',
   // 6: 'OpenAIMax',
   7: 'OhMyGPT',
+  8: 'Custom',
   // 9: 'AILS',
   // 10: 'AI Proxy',
   // 11: 'PaLM',
@@ -217,11 +98,6 @@ export const CHANNEL_TYPES = {
   61: 'Task Plugin',
   62: 'vLLM',
   63: 'SGLang',
-  64: 'Uter-API',
-  65: 'Uter-Router',
-  66: 'Uter-Claude',
-  67: 'Uter-GPT',
-  68: 'Uter-Bailian',
 } as const
 
 export type ChannelProviderPresentation = {
@@ -240,6 +116,11 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
   4: { descriptionKey: 'Connect to local or self-hosted Ollama models' },
   5: { descriptionKey: 'Generate Midjourney images through MjProxyPlus' },
   7: { descriptionKey: 'Access model services through the OhMyGPT gateway' },
+  8: {
+    descriptionKey:
+      'Legacy full-URL integration; use Advanced Custom for new channels',
+    badge: { labelKey: 'Deprecated', tone: 'warning' },
+  },
   14: { descriptionKey: 'Connect to the Anthropic API or compatible services' },
   15: { descriptionKey: 'Access Baidu Qianfan models through the legacy API' },
   16: { descriptionKey: 'Access Zhipu models through the legacy API' },
@@ -280,7 +161,8 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
   52: { descriptionKey: 'Connect to Vidu video generation services' },
   53: { descriptionKey: 'Connect to Submodel model services' },
   54: {
-    descriptionKey: 'Generate Doubao Seedance videos through Volcengine Ark',
+    descriptionKey:
+      'Connect to Doubao Seedance video and Seedream image generation through Volcengine Ark',
   },
   55: { descriptionKey: 'Connect to OpenAI Sora video generation services' },
   56: { descriptionKey: 'Access hosted model predictions through Replicate' },
@@ -289,63 +171,29 @@ export const CHANNEL_PROVIDER_PRESENTATION: Partial<
     descriptionKey:
       'Configure endpoint routing, authentication and protocol conversion for different upstream services',
     detailKey:
-      "Uter's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently",
+      "New API's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently",
     badge: { labelKey: 'Flexible integration', tone: 'primary' },
   },
   59: { descriptionKey: 'Connect to model services through a Sub2API gateway' },
   60: {
-    descriptionKey: 'Connect to model services from another Uter instance',
-  },
-  62: {
-    descriptionKey: 'Connect to self-hosted models served by vLLM',
-  },
-  63: {
-    descriptionKey: 'Connect to self-hosted models served by SGLang',
-  },
-  64: {
-    descriptionKey: 'Connect to model services through the Uter-API gateway',
-  },
-  65: {
-    descriptionKey: 'Connect to model services through the Uter-Router gateway',
-  },
-  66: {
-    descriptionKey: 'Connect to model services through the Uter-Claude gateway',
-  },
-  67: {
-    descriptionKey: 'Connect to model services through the Uter-GPT gateway',
-  },
-  68: {
     descriptionKey:
-      'Connect to model services through the Uter-Bailian gateway',
+      'Connect to Uter relay services with support for multiple task plugins',
   },
+  62: { descriptionKey: 'Connect to self-hosted models served by vLLM' },
+  63: { descriptionKey: 'Connect to self-hosted models served by SGLang' },
 } satisfies Record<
   Exclude<keyof typeof CHANNEL_TYPES, 0 | typeof CHANNEL_TYPE_TASK_PLUGIN>,
   ChannelProviderPresentation
 >
 
-const CHANNEL_TYPE_DISPLAY_ORDER: number[] = [
-  1, 14, 24, 33, 43, 3, 41, 17, 45, 25, 26, 23, 48, 60, 58, 59, 61, 42, 34, 20,
-  4, 40, 27, 15, 46, 18, 31, 35, 49, 19, 47, 37, 38, 39, 11, 57, 22, 21, 44, 2,
-  5, 36, 50, 51, 52, 53, 54, 55, 56,
-]
-
+// 供应商列表按渠道编号（type id）升序排列。此前用的是热门优先的自定义顺序
+// （1,14,24,33…），与渠道编号不一致，定位困难；现统一按编号排序，新增类型
+// 只要加入 CHANNEL_TYPES 即自动落位，无需再维护第二份顺序表。
 export const CHANNEL_TYPE_OPTIONS: { value: number; label: string }[] = (() => {
-  const ordered: { value: number; label: string }[] = []
-  const seen = new Set<number>()
-  for (const id of CHANNEL_TYPE_DISPLAY_ORDER) {
-    const label = CHANNEL_TYPES[id as keyof typeof CHANNEL_TYPES]
-    if (label) {
-      ordered.push({ value: id, label })
-      seen.add(id)
-    }
-  }
-  for (const [key, label] of Object.entries(CHANNEL_TYPES)) {
-    const id = Number(key)
-    if (id !== 0 && !seen.has(id)) {
-      ordered.push({ value: id, label })
-    }
-  }
-  return ordered
+  return Object.entries(CHANNEL_TYPES)
+    .map(([key, label]) => ({ value: Number(key), label }))
+    .filter((option) => option.value !== 0)
+    .sort((a, b) => a.value - b.value)
 })()
 
 export function channelTypeOptionsForTaskPluginBind(
@@ -412,6 +260,12 @@ export const MULTI_KEY_STATUS = {
   AUTO_DISABLED: 3,
 } as const
 
+export const MULTI_KEY_STATUS_LABELS = {
+  [MULTI_KEY_STATUS.ENABLED]: 'Enabled',
+  [MULTI_KEY_STATUS.MANUAL_DISABLED]: 'Manual Disabled',
+  [MULTI_KEY_STATUS.AUTO_DISABLED]: 'Auto Disabled',
+} as const
+
 export const MULTI_KEY_STATUS_CONFIG = {
   [MULTI_KEY_STATUS.ENABLED]: {
     variant: 'success' as const,
@@ -430,6 +284,11 @@ export const MULTI_KEY_STATUS_CONFIG = {
 // ============================================================================
 // Multi-Key Modes
 // ============================================================================
+
+export const MULTI_KEY_MODES = [
+  { value: 'random', label: 'Random' },
+  { value: 'polling', label: 'Polling' },
+] as const
 
 export const ADD_MODE_OPTIONS = [
   { value: 'single', label: 'Single Key' },
@@ -466,13 +325,17 @@ export const MULTI_KEY_CONFIRM_MESSAGES = {
 // Auto Ban Options
 // ============================================================================
 
+export const AUTO_BAN_OPTIONS = [
+  { value: 1, label: 'Enabled' },
+  { value: 0, label: 'Disabled' },
+] as const
+
 // ============================================================================
 // Error / Success Messages (i18n keys: use t(ERROR_MESSAGES.xxx) when displaying)
 // ============================================================================
 
 export const ERROR_MESSAGES = {
   REQUIRED_NAME: 'Channel name is required',
-  NAME_TOO_LONG: 'Channel name must not exceed 100 characters',
   REQUIRED_TYPE: 'Channel type is required',
   REQUIRED_KEY: 'API key is required',
   REQUIRED_MODELS: 'Models are required',
@@ -514,17 +377,47 @@ export const SUCCESS_MESSAGES = {
 
 export const DEFAULT_PAGE_SIZE = 20
 
+export const DEFAULT_CHANNEL_VALUES = {
+  name: '',
+  type: 0,
+  base_url: '',
+  key: '',
+  models: '',
+  group: 'default',
+  status: CHANNEL_STATUS.ENABLED,
+  priority: 0,
+  weight: 0,
+  auto_ban: 1,
+  remark: '',
+} as const
+
 // ============================================================================
 // Table Configuration
 // ============================================================================
+
+export const CHANNELS_TABLE_PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
 
 // ============================================================================
 // Sort Options (label values are i18n keys)
 // ============================================================================
 
+export const SORT_OPTIONS = [
+  { value: 'priority', label: 'Priority (Default)' },
+  { value: 'id', label: 'ID' },
+  { value: 'name', label: 'Name' },
+  { value: 'balance', label: 'Balance' },
+  { value: 'response_time', label: 'Response Time' },
+] as const
+
 // ============================================================================
 // Balance Display
 // ============================================================================
+
+export const BALANCE_THRESHOLDS = {
+  LOW: 1,
+  MEDIUM: 10,
+  HIGH: 100,
+} as const
 
 // ============================================================================
 // Response Time Thresholds (in ms)
@@ -610,32 +503,29 @@ export const MODEL_FETCHABLE_TYPES = new Set([
   40,
   42,
   43,
+  45,
   47,
   48,
   57,
   58,
   59,
   60,
-  62,
-  63,
-  CHANNEL_TYPE_UTER_API,
-  CHANNEL_TYPE_UTER_ROUTE,
-  CHANNEL_TYPE_UTER_CLAUDE,
-  CHANNEL_TYPE_UTER_GPT,
-  CHANNEL_TYPE_UTER_BAILIAN,
+  CHANNEL_TYPE_VLLM,
+  CHANNEL_TYPE_SGLANG,
 ])
 
+// A plugin channel relays the formats its plugin's routes serve, so it takes
+// every field control, as an Advanced Custom channel does.
 export const FIELD_PASSTHROUGH_TYPES = new Set([
   1,
   14,
   57,
   58,
   59,
-  CHANNEL_TYPE_UTER,
-  CHANNEL_TYPE_UTER_API,
-  CHANNEL_TYPE_UTER_ROUTE,
-  CHANNEL_TYPE_UTER_CLAUDE,
-  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_TASK_PLUGIN,
+  CHANNEL_TYPE_VLLM,
+  CHANNEL_TYPE_SGLANG,
 ])
 
 export const OPENAI_FIELD_PASSTHROUGH_TYPES = new Set([
@@ -643,27 +533,21 @@ export const OPENAI_FIELD_PASSTHROUGH_TYPES = new Set([
   57,
   58,
   59,
-  CHANNEL_TYPE_UTER,
-  CHANNEL_TYPE_UTER_API,
-  CHANNEL_TYPE_UTER_ROUTE,
-  CHANNEL_TYPE_UTER_CLAUDE,
-  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_TASK_PLUGIN,
+  CHANNEL_TYPE_VLLM,
+  CHANNEL_TYPE_SGLANG,
 ])
 
 export const CLAUDE_FIELD_PASSTHROUGH_TYPES = new Set([
   14,
   58,
   59,
-  CHANNEL_TYPE_UTER,
-  CHANNEL_TYPE_UTER_API,
-  CHANNEL_TYPE_UTER_ROUTE,
-  CHANNEL_TYPE_UTER_CLAUDE,
-  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_NEW_API,
+  CHANNEL_TYPE_TASK_PLUGIN,
+  CHANNEL_TYPE_VLLM,
+  CHANNEL_TYPE_SGLANG,
 ])
-
-// Channel types without a public balance API. The row action is hidden so an
-// operator does not hit a predictable "not implemented" error.
-export const BALANCE_QUERY_UNSUPPORTED_TYPES = new Set<number>()
 
 export const TYPE_TO_KEY_PROMPT: Record<number, string> = {
   15: 'Format: APIKey|SecretKey',
@@ -671,17 +555,17 @@ export const TYPE_TO_KEY_PROMPT: Record<number, string> = {
   22: 'Format: APIKey-AppId, e.g., fastgpt-0sp2gtvfdgyi4k30jwlgwf1i-64f335d84283f05518e9e041',
   23: 'Format: TokenHub API Key, or legacy AppId|SecretId|SecretKey',
   33: 'Format: Ak|Sk|Region',
-  50: 'Format: AccessKey|SecretKey (or just ApiKey if upstream is Uter)',
+  50: 'Format: AccessKey|SecretKey (or just ApiKey if upstream is New API)',
   51: 'Format: Access Key ID|Secret Access Key',
   57: 'Paste Codex OAuth JSON credential (access_token / refresh_token / account_id)',
   59: 'Enter API key for this channel',
   60: 'Enter API key for this channel',
-  64: 'Enter API key for this channel',
   62: 'vLLM API key, or EMPTY if authentication is disabled',
   63: 'SGLang API key, or EMPTY if authentication is disabled',
 }
 
 export const CHANNEL_TYPE_WARNINGS: Record<number, string> = {
   3: 'For channels added after May 10, 2025, no need to remove "." from model names during deployment',
+  8: 'If connecting to upstream One API or New API relay projects, use OpenAI type instead unless you know what you are doing',
   37: 'Dify channels only support chatflow and agent, and agent does not support images',
 }

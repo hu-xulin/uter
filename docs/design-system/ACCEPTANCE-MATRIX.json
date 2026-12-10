@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "registry_id": "UDS8-R-ACCEPTANCE",
   "version": "8.0.0",
-  "generated_at": "2026-12-07T14:13:57.842Z",
+  "generated_at": "2026-12-09T15:44:45.008Z",
   "status_definitions": {
     "IMPLEMENTED": "已完成实现",
     "VERIFIED": "已通过真实自动化与必要的视觉验证",

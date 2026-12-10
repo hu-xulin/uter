@@ -89,9 +89,6 @@ function Page() {
   )
 }
 
-// The model listing uses the compact cell contract. The pricing table columns
-// deliberately opt into verification metadata, so they are not a valid oracle
-// for the listing button's text.
 function CatalogPrice(props: { model: PricingModel }) {
   return (
     <div role='group' aria-label='Catalog price'>
@@ -847,3 +844,23 @@ it.each([
     expect(within(button).getAllByText(caption)).toHaveLength(1)
   }
 )
+
+it('renders Kimi model logos through the theme-adaptive glyph instead of the white-on-transparent asset', async () => {
+  const kimi: Model = {
+    ...metadata,
+    id: 31,
+    model_name: 'kimi-k3',
+    icon: 'Kimi.Color',
+  }
+  await renderList([kimi])
+  // The persisted icon is `Kimi.Color`, whose main glyph is hard-coded to
+  // #fff: on the light admin table only the tiny blue square was visible.
+  // The model column must resolve it through the shared icon contract to the
+  // theme-adaptive glyph, which keeps the brand blue and follows currentColor.
+  const svg = [...document.querySelectorAll('svg')].find((node) =>
+    node.querySelector('path[fill="#1783FF"]')
+  )
+  expect(svg).toBeTruthy()
+  expect(svg?.querySelector('path[fill="#fff"]')).toBeNull()
+  expect(svg?.querySelector('path[fill="currentColor"]')).not.toBeNull()
+})

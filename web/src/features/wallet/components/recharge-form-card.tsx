@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Loader2, Receipt, WalletCards } from 'lucide-react'
+import { Loader2, Receipt, WalletCards } from '@/components/ui/hugeicon-adapter'
 import { useState, useEffect } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 

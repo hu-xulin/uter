@@ -16,28 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { useQuery } from '@tanstack/react-query'
-import { Puzzle, Server } from 'lucide-react'
+import { Puzzle, Server } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
-import { BailianLogo } from '@/assets/brand-icons/icon-bailian'
 import { ProviderBadge } from '@/components/provider-badge'
 import { StatusBadge } from '@/components/status-badge'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
 import type { PluginIconInput } from '@/features/task-plugins/lib/plugin-icon'
-import {
-  ADMIN_PERMISSION_ACTIONS,
-  ADMIN_PERMISSION_RESOURCES,
-  hasPermission,
-} from '@/lib/admin-permissions'
 import { getLobeIcon } from '@/lib/lobe-icon'
-import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
-import { useAuthStore } from '@/stores/auth-store'
 
-import { getTaskPluginOptions } from '../api'
 import { CHANNEL_TYPE_OPTIONS, CHANNEL_TYPE_TASK_PLUGIN } from '../constants'
-import { isAdvancedCustomLikeChannelType } from '../lib/advanced-custom'
+import { useTaskPluginOption } from '../hooks/use-task-plugin-option'
 import { getChannelTypeIcon } from '../lib/channel-utils'
 
 export function ChannelTypeLogo(props: {
@@ -47,15 +37,12 @@ export function ChannelTypeLogo(props: {
   className?: string
 }) {
   const size = props.size ?? 16
-  if (props.type === 17) {
-    return <BailianLogo size={size} className={props.className} />
-  }
   if (props.type === CHANNEL_TYPE_TASK_PLUGIN && props.plugin) {
     return <PluginIcon plugin={props.plugin} size={size} />
   }
-  const isKnownType =
-    CHANNEL_TYPE_OPTIONS.some((option) => option.value === props.type) ||
-    isAdvancedCustomLikeChannelType(props.type)
+  const isKnownType = CHANNEL_TYPE_OPTIONS.some(
+    (option) => option.value === props.type
+  )
   if (props.type === CHANNEL_TYPE_TASK_PLUGIN || !isKnownType) {
     const Icon = props.type === CHANNEL_TYPE_TASK_PLUGIN ? Puzzle : Server
     return (
@@ -73,57 +60,29 @@ export function ChannelTypeLogo(props: {
   )
 }
 
-export function TaskPluginChannelBadge(props: {
-  pluginKey?: string
-  /** Per-channel branding overrides the plugin icon/label when configured. */
-  customLogo?: string
-  customDisplayName?: string
-}) {
+export function TaskPluginChannelBadge(props: { pluginKey?: string }) {
   const { t } = useTranslation()
-  const user = useAuthStore((s) => s.auth.user)
-  const canBind = hasPermission(
-    user,
-    ADMIN_PERMISSION_RESOURCES.TASK_PLUGIN,
-    ADMIN_PERMISSION_ACTIONS.BIND
-  )
-  const query = useQuery({
-    queryKey: ['task-plugin-options'],
-    queryFn: async () => requireServerSuccess(await getTaskPluginOptions()),
-    enabled: Boolean(props.pluginKey) && canBind,
-    staleTime: 60 * 1000,
-  })
-  const plugin = query.data?.find((item) => item.key === props.pluginKey)
-  const pluginLabel = plugin?.name || props.pluginKey || t('Task Plugin')
-  const label = props.customDisplayName || pluginLabel
+  const plugin = useTaskPluginOption(props.pluginKey)
+  // Plugins that serve relay routes are not only task plugins.
+  const kind = plugin?.provider ? t('Plugin') : t('Task Plugin')
+  const label = plugin?.name || props.pluginKey || kind
   const iconInput =
     plugin ?? (props.pluginKey ? { key: props.pluginKey } : undefined)
-  const customLogo = props.customLogo?.trim() || ''
 
   return (
     <div
       className='flex max-w-full min-w-0 items-center gap-1.5'
       title={
-        props.pluginKey
-          ? `${t('Task Plugin')} · ${label} (${props.pluginKey})`
-          : label
+        props.pluginKey ? `${kind} · ${label} (${props.pluginKey})` : label
       }
     >
       <ProviderBadge
         iconNode={
-          customLogo ? (
-            <img
-              src={customLogo}
-              alt=''
-              aria-hidden='true'
-              className='size-4 rounded-full object-cover'
-            />
-          ) : (
-            <ChannelTypeLogo
-              type={CHANNEL_TYPE_TASK_PLUGIN}
-              plugin={iconInput}
-              size={18}
-            />
-          )
+          <ChannelTypeLogo
+            type={CHANNEL_TYPE_TASK_PLUGIN}
+            plugin={iconInput}
+            size={18}
+          />
         }
         label={label}
         colorText={false}
@@ -133,7 +92,7 @@ export function TaskPluginChannelBadge(props: {
       />
       {props.pluginKey && (
         <StatusBadge
-          label={t('Task Plugin')}
+          label={kind}
           variant='neutral'
           size='sm'
           copyable={false}

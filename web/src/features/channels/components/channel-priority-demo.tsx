@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { GripVertical, MousePointer2 } from 'lucide-react'
+import { GripVertical, MousePointer2 } from '@/components/ui/hugeicon-adapter'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -93,7 +93,7 @@ export function ChannelPriorityDemo(props: {
           'mb-3 grid gap-1.5 rounded-lg border p-3',
           same
             ? 'border-primary/30 bg-primary-subtle'
-            : 'border-warning/40 bg-warning-soft'
+            : 'border-warning bg-warning-soft'
         )}
       >
         <p className='text-sm font-medium'>
@@ -109,7 +109,7 @@ export function ChannelPriorityDemo(props: {
       <ol
         aria-label={card ? t('Card view') : t('Table view')}
         className={cn(
-          'bg-muted/30 relative m-0 list-none overflow-hidden rounded-lg border p-0',
+          'bg-muted/30 relative m-0 list-none overflow-hidden rounded-xl border p-0',
           card ? 'h-60' : 'h-52'
         )}
       >
@@ -127,7 +127,7 @@ export function ChannelPriorityDemo(props: {
               transition={{ duration: reduced ? 0 : 0.6 }}
               className='absolute top-3 left-6 z-30'
             >
-              <MousePointer2 className='fill-primary text-primary-foreground size-4 drop-shadow' />
+              <MousePointer2 className='fill-primary text-primary-foreground size-4.5 drop-shadow' />
             </motion.li>
           </>
         )}
@@ -136,9 +136,10 @@ export function ChannelPriorityDemo(props: {
             aria-hidden
             role='presentation'
             className={cn(
-              'absolute z-20 rounded-full bg-warning',
-              // 3.0 §7 审计整改：4.5rem(72px) → sp-18（同为 72px，网格整档）
-              card ? 'top-3 left-1/2 h-24 w-0.5' : 'inset-x-3 top-18 h-0.5'
+              'absolute z-20 rounded-full bg-warning-subtle',
+              card
+                ? 'top-3 left-1/2 h-24 w-0.5'
+                : 'inset-x-3 top-[4.5rem] h-0.5'
             )}
           />
         )}
@@ -182,11 +183,12 @@ export function ChannelPriorityDemo(props: {
                 peer && 'border-primary bg-primary-subtle',
                 target && same && 'border-primary',
                 target && !same && 'border-warning',
-                // 规范 §1.5：拖拽中的元素瞬时离开文档流，用 raised 档投影
-                // 表达「被拿起来了」。这是瞬时态，不是常驻层级。
-                lifted && 'bg-background z-10 shadow-(--ds-elevation-raised)',
+                lifted && 'bg-background z-10 ds-elevation-3',
                 lifted && same && 'border-primary',
-                name === 'C' && !same && (lifted || reached) && 'border-warning'
+                name === 'C' &&
+                  !same &&
+                  (lifted || reached) &&
+                  'border-warning'
               )}
             >
               {target && (
@@ -196,7 +198,7 @@ export function ChannelPriorityDemo(props: {
                     'pointer-events-none absolute',
                     same
                       ? 'border-primary/60 bg-primary-subtle'
-                      : 'border-warning/60 bg-warning-soft',
+                      : 'border-warning bg-warning-soft',
                     card &&
                       same &&
                       'inset-y-0 inset-x-6 border-x border-dashed',
@@ -218,7 +220,7 @@ export function ChannelPriorityDemo(props: {
                   aria-hidden
                 >
                   <GripVertical
-                    className={cn('size-3.5', lifted && 'text-primary')}
+                    className={cn('size-4', lifted && 'text-primary')}
                   />
                 </span>
                 <span className='min-w-0 truncate text-sm font-medium'>
@@ -230,7 +232,7 @@ export function ChannelPriorityDemo(props: {
                 className={cn(
                   'relative shrink-0 tabular-nums',
                   !card && 'ml-auto',
-                  peer && 'border-primary/30 text-fg-link'
+                  peer && 'border-primary/30 text-primary'
                 )}
               >
                 {t('Priority')} {formatNumber(priority, locale)}
@@ -239,7 +241,7 @@ export function ChannelPriorityDemo(props: {
                 <MousePointer2
                   aria-hidden
                   className={cn(
-                    'fill-primary text-primary-foreground absolute top-1/2 size-4 drop-shadow',
+                    'fill-primary text-primary-foreground absolute top-1/2 size-5 drop-shadow',
                     same && reached ? 'left-1/2' : '-left-2'
                   )}
                 />
@@ -248,7 +250,10 @@ export function ChannelPriorityDemo(props: {
           )
         })}
       </ol>
-      <p role='status' className='text-muted-foreground mt-3 min-h-5 text-sm'>
+      <p
+        role='status'
+        className='text-muted-foreground mt-3 min-h-5 text-sm'
+      >
         {instruction}
       </p>
     </div>

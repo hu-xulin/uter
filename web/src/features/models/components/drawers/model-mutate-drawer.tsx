@@ -19,7 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -75,6 +75,7 @@ import { getNameRuleOptions, ENDPOINT_TEMPLATES } from '../../constants'
 import { modelsQueryKeys, vendorsQueryKeys } from '../../lib'
 import {
   modelFormSchema,
+  MODEL_FORM_DEFAULT_VALUES,
   transformModelToFormDefaults,
   transformFormDataToModelPayload,
   type ModelFormValues,
@@ -115,12 +116,7 @@ export function ModelMutateDrawer(props: {
   const loadedKey = useRef('')
   const form = useForm({
     resolver: zodResolver(modelFormSchema),
-    defaultValues: transformModelToFormDefaults({
-      model_name: '',
-      status: 1,
-      sync_official: 1,
-      name_rule: 0,
-    } as Model),
+    defaultValues: MODEL_FORM_DEFAULT_VALUES,
   })
   const vendorsQuery = useQuery({
     queryKey: vendorsQueryKeys.list(),
@@ -129,9 +125,9 @@ export function ModelMutateDrawer(props: {
     enabled: props.open,
   })
   const vendors = vendorsQuery.data?.data?.items ?? []
-  const vendorId = useWatch({ control: form.control, name: 'vendor_id' })
-  const modelName = useWatch({ control: form.control, name: 'model_name' })
-  const selectedVendor = vendors.find((vendor) => vendor.id === vendorId)
+  const selectedVendor = vendors.find(
+    (vendor) => vendor.id === form.watch('vendor_id')
+  )
   const modelQuery = useQuery({
     queryKey: modelsQueryKeys.detail(currentRow?.id ?? 0),
     queryFn: async () => {
@@ -146,23 +142,25 @@ export function ModelMutateDrawer(props: {
   })
   const savedModel = modelQuery.data ?? currentRow
 
-  const resetKey = props.open
-    ? `${props.initialSection ?? 'metadata'}:${props.currentRow?.id ?? ''}:${props.currentRow?.model_name ?? ''}`
-    : 'closed'
-  const [lastResetKey, setLastResetKey] = useState(resetKey)
-  if (resetKey !== lastResetKey) {
-    setLastResetKey(resetKey)
+  useEffect(() => {
+    if (!props.open) return
     setSection(props.initialSection ?? 'metadata')
     setPricingVisited(props.initialSection === 'pricing')
     setPricingName('')
     setPricingDirty(false)
     setPendingPricingName(null)
     setCloseConfirm(false)
-    setCreatedModel(null)
-  }
+  }, [
+    props.open,
+    props.initialSection,
+    props.currentRow?.id,
+    props.currentRow?.model_name,
+  ])
 
   useEffect(() => {
     if (!props.open) {
+      form.reset(MODEL_FORM_DEFAULT_VALUES)
+      setCreatedModel(null)
       loadedKey.current = ''
       return
     }
@@ -171,16 +169,12 @@ export function ModelMutateDrawer(props: {
       : `channel:${currentRow?.model_name ?? ''}`
     if (loadedKey.current === key || (isEditing && !modelQuery.data)) return
     form.reset(
-      transformModelToFormDefaults(
-        (isEditing
-          ? modelQuery.data
-          : {
-              model_name: currentRow?.model_name ?? '',
-              status: 1,
-              sync_official: 1,
-              name_rule: 0,
-            }) as Model
-      )
+      isEditing && modelQuery.data
+        ? transformModelToFormDefaults(modelQuery.data)
+        : {
+            ...MODEL_FORM_DEFAULT_VALUES,
+            model_name: currentRow?.model_name ?? '',
+          }
     )
     loadedKey.current = key
   }, [props.open, currentRow, isEditing, modelQuery.data, form])
@@ -314,7 +308,7 @@ export function ModelMutateDrawer(props: {
                   >
                     {/* Basic Information */}
                     <SideDrawerSection>
-                      <h3 className='text-lg font-semibold'>
+                      <h3 className='text-base font-semibold font-semibold'>
                         {t('Basic Information')}
                       </h3>
 
@@ -322,11 +316,10 @@ export function ModelMutateDrawer(props: {
                         control={form.control}
                         name='model_name'
                         render={({ field }) => (
-                          <FormItem required>
-                            <FormLabel>{t('Model Name')}</FormLabel>
+                          <FormItem>
+                            <FormLabel required>{t('Model Name')}</FormLabel>
                             <FormControl>
                               <Input
-                                mono
                                 placeholder={t('gpt-4, claude-3-opus, etc.')}
                                 {...field}
                               />
@@ -334,7 +327,8 @@ export function ModelMutateDrawer(props: {
                             <FormDescription>
                               {t('The unique identifier for this model')}
                               {isEditing &&
-                                modelName !== currentRow?.model_name && (
+                                form.watch('model_name') !==
+                                  currentRow?.model_name && (
                                   <span className='text-warning mt-1 block'>
                                     {t(
                                       'Renaming metadata does not rename channel models or move pricing. Existing prices stay with the original model name.'
@@ -400,7 +394,7 @@ export function ModelMutateDrawer(props: {
                                 }))}
                                 onValueChange={(value) =>
                                   field.onChange(
-                                    value ? Number.parseInt(value) : undefined
+                                    value ? Number.parseInt(value) : 0
                                   )
                                 }
                                 value={field.value ? String(field.value) : null}
@@ -437,7 +431,7 @@ export function ModelMutateDrawer(props: {
 
                     {/* Matching Configuration */}
                     <SideDrawerSection>
-                      <h3 className='text-lg font-semibold'>
+                      <h3 className='text-base font-semibold font-semibold'>
                         {t('Matching Rules')}
                       </h3>
 
@@ -488,7 +482,7 @@ export function ModelMutateDrawer(props: {
                     {/* Endpoints Configuration */}
                     <SideDrawerSection>
                       <div className='flex items-center justify-between'>
-                        <h3 className='text-lg font-semibold'>
+                        <h3 className='text-base font-semibold font-semibold'>
                           {t('Endpoints')}
                         </h3>
                         <Combobox
@@ -537,7 +531,7 @@ export function ModelMutateDrawer(props: {
 
                     {/* Status & Sync */}
                     <SideDrawerSection>
-                      <h3 className='text-lg font-semibold'>
+                      <h3 className='text-base font-semibold font-semibold'>
                         {t('Status & Sync')}
                       </h3>
 
@@ -547,7 +541,7 @@ export function ModelMutateDrawer(props: {
                         render={({ field }) => (
                           <FormItem className={sideDrawerSwitchItemClassName()}>
                             <div className='flex flex-col gap-0.5'>
-                              <FormLabel>
+                              <FormLabel className='text-base'>
                                 {t('Model square visibility')}
                               </FormLabel>
                               <FormDescription>
@@ -572,7 +566,9 @@ export function ModelMutateDrawer(props: {
                         render={({ field }) => (
                           <FormItem className={sideDrawerSwitchItemClassName()}>
                             <div className='flex flex-col gap-0.5'>
-                              <FormLabel>{t('Allow metadata sync')}</FormLabel>
+                              <FormLabel className='text-base'>
+                                {t('Allow metadata sync')}
+                              </FormLabel>
                               <FormDescription>
                                 {t(
                                   'Allows selected fields to be overwritten after a sync preview. No automatic synchronization.'

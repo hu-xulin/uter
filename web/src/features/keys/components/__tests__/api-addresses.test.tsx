@@ -59,6 +59,14 @@ function renderAddresses(status: StatusData) {
   )
 }
 
+it('uses a link icon for the API address trigger instead of a globe', () => {
+  renderAddresses({ api_info: [] })
+
+  const trigger = screen.getByRole('button', { name: 'API Addresses' })
+  expect(trigger.querySelector('[data-icon="Link2"]')).not.toBeNull()
+  expect(trigger.querySelector('[data-icon="Globe"]')).toBeNull()
+})
+
 it('shows every configured address and copies only the chosen visible URL', async () => {
   const user = userEvent.setup()
   const writeText = vi.spyOn(navigator.clipboard, 'writeText')

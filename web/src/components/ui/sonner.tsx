@@ -24,7 +24,7 @@ import {
   Info,
   LoaderCircle,
   CircleX,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 
 import { useTheme } from '@/context/theme-provider'

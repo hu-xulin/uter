@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import i18next from 'i18next'
-import { ChevronDown, RefreshCw } from 'lucide-react'
+import { ChevronDown, RefreshCw } from '@/components/ui/hugeicon-adapter'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -111,7 +111,7 @@ function PriceField({
   const id = useId()
   const { t } = useTranslation()
   return (
-    <div className='w-36 space-y-0.5'>
+    <div className='w-52 space-y-0.5 whitespace-nowrap'>
       <div className='flex items-center gap-1'>
         {onInclude && (
           <Checkbox
@@ -146,7 +146,7 @@ function OfficialPriceField(props: {
   usd: number | null
 }) {
   return (
-    <div className='w-36 space-y-0.5'>
+    <div className='w-52 space-y-0.5 whitespace-nowrap'>
       <Label tier='default' className='text-muted-foreground'>
         {props.label}
       </Label>

@@ -22,12 +22,12 @@ import {
   CheckCircle2,
   Download,
   TriangleAlert,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { getChannelTypeLabel } from '@/features/channels/lib'
+import { getChannelTypeLabel } from '@/features/channel-settings/lib'
 import { resolveLocalizedText } from '@/lib/localized-text'
 
 import {

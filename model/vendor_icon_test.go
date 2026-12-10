@@ -21,6 +21,7 @@ package model
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -352,6 +353,43 @@ func TestDefaultProductIconForModelWanUsesPrefixNotSubstring(t *testing.T) {
 	}
 }
 
+var frontendCustomIconKeyPattern = regexp.MustCompile(`^([A-Za-z_$][A-Za-z0-9_$]*)\s*:`)
+
+// parseFrontendCustomIconKeys 解析 CUSTOM_ICONS 对象体的所有顶层键。
+// 登记值既可能是单行组件标识符（Wan: IconWan），也可能是跨多行内联箭头函数
+// （SGLang / ChatGLM），后者必须同样被守卫覆盖，否则新增自定义图标会静默漏登记。
+func parseFrontendCustomIconKeys(body string) []string {
+	var keys []string
+	seen := make(map[string]bool)
+	depth := 0
+	for _, line := range strings.Split(body, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "//") {
+			continue
+		}
+		if depth == 0 {
+			if match := frontendCustomIconKeyPattern.FindStringSubmatch(trimmed); match != nil {
+				key := match[1]
+				if !seen[key] {
+					keys = append(keys, key)
+					seen[key] = true
+				}
+			}
+		}
+		for _, r := range line {
+			switch r {
+			case '{', '(', '[':
+				depth++
+			case '}', ')', ']':
+				if depth > 0 {
+					depth--
+				}
+			}
+		}
+	}
+	return keys
+}
+
 // customIconVariants 必须覆盖前端 CUSTOM_ICONS 的每一个键。
 //
 // 前端能渲染而后端不认识是这套双来源设计的固有缺口：defaultProductIconForModel
@@ -364,51 +402,55 @@ func TestCustomIconVariantsMatchFrontend(t *testing.T) {
 	}
 	text := string(source)
 
-	// CUSTOM_ICONS 表形如：const CUSTOM_ICONS: Record<...> = {\n  Wan: IconWan,
 	start := strings.Index(text, "const CUSTOM_ICONS")
 	if start == -1 {
 		t.Fatal("前端 lobe-icon.tsx 中找不到 CUSTOM_ICONS")
 	}
 	rest := text[start:]
-	open := strings.Index(rest, "{")
-	close := strings.Index(rest, "\n}")
-	if open == -1 || close == -1 || close < open {
+	// 起点必须定位到赋值号后的对象花括号；类型注解 ComponentType<{ size?: number }>
+	// 里也有 `{`，从它开始会让所有顶层键被误判成嵌套内容。
+	assignment := strings.Index(rest, "= {")
+	if assignment == -1 {
+		t.Fatal("无法定位 CUSTOM_ICONS 赋值对象")
+	}
+	open := assignment + 2
+	close := strings.Index(rest[open:], "\n}")
+	if close == -1 {
 		t.Fatal("无法解析 CUSTOM_ICONS 对象体")
 	}
-	body := rest[open+1 : close]
+	keys := parseFrontendCustomIconKeys(rest[open+1 : open+close])
+	if len(keys) == 0 {
+		t.Fatal("未从前端 CUSTOM_ICONS 解析出任何图标键，解析逻辑可能已失效")
+	}
 
-	found := 0
-	for _, line := range strings.Split(body, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "//") {
-			continue
+	// 守卫自身必须覆盖两种登记形态，否则「全部键都检查过」的结论不可信。
+	parsed := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		parsed[key] = true
+	}
+	for _, inlineKey := range []string{"SGLang", "ChatGLM"} {
+		if !parsed[inlineKey] {
+			t.Fatalf("解析逻辑漏掉内联组件登记的 %q，守卫存在盲点", inlineKey)
 		}
-		// 只认 "<Key>: <Component>," 这种登记行。CUSTOM_ICONS 里唯一的非登记
-		// 内容是 SGLang 那条内联箭头函数（含 `<img` 与 `props.size ?? 20`），
-		// 它跨多行且以 `(` 开头，靠「值不以大写字母开头的标识符结尾」过滤掉。
-		if !strings.HasSuffix(line, ",") {
-			continue
-		}
-		colon := strings.Index(line, ":")
-		if colon <= 0 {
-			continue
-		}
-		key := strings.TrimSpace(line[:colon])
-		value := strings.TrimSpace(strings.TrimSuffix(line[colon+1:], ","))
-		// 登记值必须是单个组件标识符（IconXxx / 标识符），不能含空白或符号。
-		if key == "" || value == "" || strings.ContainsAny(key, "(<>=? ") {
-			continue
-		}
-		if strings.ContainsAny(value, "(<>=? ") {
-			continue
-		}
-		found++
+	}
+	if !parsed["KimiAdaptive"] {
+		t.Fatal("解析逻辑漏掉单行组件登记的 KimiAdaptive，守卫存在盲点")
+	}
+
+	for _, key := range keys {
 		if _, ok := customIconVariants[key]; !ok {
 			t.Errorf("前端 CUSTOM_ICONS 注册了 %q，但后端 customIconVariants 未登记——"+
 				"该品牌的模型会回落首字母占位", key)
 		}
 	}
-	if found == 0 {
-		t.Fatal("未从前端 CUSTOM_ICONS 解析出任何图标键，解析逻辑可能已失效")
+}
+
+// 自定义图标登记后必须能参与后端彩色归一化；前端按 baseKey 命中 CUSTOM_ICONS
+// 时会忽略 .Color 后缀并渲染整枚 SVG，所以这里锁定的是后端推断链的行为。
+func TestCustomIconVariantsNormalizeToColorVariant(t *testing.T) {
+	for key := range customIconVariants {
+		if got, want := NormalizeColorIconKey(key), key+".Color"; got != want {
+			t.Errorf("NormalizeColorIconKey(%q) = %q, want %q", key, got, want)
+		}
 	}
 }

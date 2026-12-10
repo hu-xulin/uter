@@ -152,6 +152,24 @@ describe('searchable single selection', () => {
     expect(screen.getByText('gemini')).toHaveTextContent('gemini')
   })
 
+  // 筛选栏等无显式高度的父容器里，旧的 h-full min-h-(--ds-control-sm) 会失效，
+  // 被内部 input 的 padding + line-height 撑到 42px，与同排 40px 控件错开。
+  it('uses the standard control height so it aligns with sibling controls in the same row', () => {
+    render(
+      <Combobox
+        options={options}
+        value='openai'
+        aria-label='Provider'
+      />
+    )
+    const input = screen.getByRole('combobox', { name: 'Provider' })
+    const group = input.closest('[data-slot=input-group]')
+    expect(group).not.toBeNull()
+    expect(group).toHaveClass('h-(--ds-control-height-md)')
+    expect(group).not.toHaveClass('h-full')
+    expect(group).not.toHaveClass('min-h-(--ds-control-sm)')
+  })
+
   it('respects disabled controls and options', async () => {
     const change = vi.fn()
     const view = render(

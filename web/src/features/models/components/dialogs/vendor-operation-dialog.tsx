@@ -28,7 +28,7 @@ import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { Label } from '@/components/ui/label'
-import { getLobeIcon, monoIconName } from '@/lib/lobe-icon'
+import { getLobeIcon } from '@/lib/lobe-icon'
 import { createServerError } from '@/lib/server-error-message'
 
 import { getVendors } from '../../api'
@@ -68,7 +68,7 @@ export function VendorOperationDialog(props: {
     (vendor) => ({
       value: String(vendor.id),
       label: vendor.name,
-      icon: getLobeIcon(monoIconName(vendor.icon), 18),
+      icon: getLobeIcon(vendor.icon, 18),
     })
   )
   if (action === 'assign') {
@@ -269,7 +269,7 @@ export function VendorOperationDialog(props: {
                     id: 'model',
                     header: t('Model'),
                     cell: (model) => (
-                      <span className='text-mono block max-w-60 font-mono break-all whitespace-normal'>
+                      <span className='block max-w-60 font-mono break-all whitespace-normal'>
                         {model.model_name}
                       </span>
                     ),

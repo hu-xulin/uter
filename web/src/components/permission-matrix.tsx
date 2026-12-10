@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Check, ChevronDown, Info } from 'lucide-react'
+import { Check, ChevronDown, Info } from '@/components/ui/hugeicon-adapter'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 

@@ -43,7 +43,7 @@ vi.mock('../../hooks/use-update-option', () => ({
   }),
 }))
 
-vi.mock('../../../channels/api', () => ({
+vi.mock('../../../channel-settings/api', () => ({
   getUterAPIPricingGroups: vi.fn().mockResolvedValue({
     success: true,
     data: {

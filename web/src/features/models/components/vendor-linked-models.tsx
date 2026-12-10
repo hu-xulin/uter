@@ -102,8 +102,7 @@ export function VendorLinkedModels({
       cell: ({ row }) => (
         <Button
           variant='link'
-          size='inline'
-          className='text-foreground text-mono max-w-72 min-w-0 justify-start font-mono'
+          className='text-foreground h-auto max-w-72 min-w-0 justify-start p-0 font-mono'
           title={row.original.model_name}
           onClick={() => setModel(row.original)}
         >

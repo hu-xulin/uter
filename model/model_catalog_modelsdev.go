@@ -1,6 +1,7 @@
 package model
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"sort"
@@ -72,8 +73,23 @@ type ModelsDevCatalogIndex struct {
 //   - 末段名归一化（"seedream-4.0" -> "seedream:4:0"），用于跳过 provider 前缀
 func NewModelsDevCatalogIndex(providers map[string]modelsDevProvider) *ModelsDevCatalogIndex {
 	index := &ModelsDevCatalogIndex{values: make(map[string]MetadataValues, 1024)}
-	for _, provider := range providers {
-		for id, item := range provider.Models {
+	// Go map 遍历顺序是随机的。同分重复记录若按遍历先后择胜，同一份响应每次
+	// 建索引都可能选到不同规格，进而让同步版本号漂移并误报上游变化。先按
+	// provider id、模型 id 排序，择胜规则才与输入顺序无关。
+	providerIDs := make([]string, 0, len(providers))
+	for id := range providers {
+		providerIDs = append(providerIDs, id)
+	}
+	sort.Strings(providerIDs)
+	for _, providerID := range providerIDs {
+		provider := providers[providerID]
+		modelIDs := make([]string, 0, len(provider.Models))
+		for id := range provider.Models {
+			modelIDs = append(modelIDs, id)
+		}
+		sort.Strings(modelIDs)
+		for _, id := range modelIDs {
+			item := provider.Models[id]
 			values := valuesFromModelsDevModel(item)
 			if values.ContextLength == 0 && values.MaxOutputTokens == 0 &&
 				values.KnowledgeCutoff == "" && values.ReleaseDate == "" &&
@@ -250,7 +266,8 @@ func (c *ModelsDevCatalogIndex) Lookup(modelName string) (MetadataValues, bool) 
 			strings.HasPrefix(key, normalized+modelNameMatchSeparator) ||
 			strings.Contains(modelNameMatchSeparator+normalized+modelNameMatchSeparator,
 				modelNameMatchSeparator+key+modelNameMatchSeparator) {
-			if len(key) > bestLen {
+			// 同长度候选按 key 字典序择胜，避免 map 遍历顺序改变匹配结果。
+			if len(key) > bestLen || (len(key) == bestLen && key < bestKey) {
 				bestKey = key
 				bestLen = len(key)
 			}
@@ -342,6 +359,19 @@ func (c *ModelsDevCatalogIndex) Len() int {
 		return 0
 	}
 	return len(c.values)
+}
+
+// Fingerprint 返回规范化目录内容的稳定哈希。同步版本号只消费这个值，
+// 因此本地库注入、map 遍历顺序或响应体字段顺序都不会污染上游快照身份。
+func (c *ModelsDevCatalogIndex) Fingerprint() string {
+	if c == nil || len(c.values) == 0 {
+		return ""
+	}
+	encoded, err := common.Marshal(c.values)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(encoded))
 }
 
 // NewModelsDevCatalogIndexFromJSON 解析 models.dev 的 api.json 并建索引。

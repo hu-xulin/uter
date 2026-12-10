@@ -33,6 +33,7 @@ const { iconSpy } = vi.hoisted(() => ({ iconSpy: vi.fn() }))
 
 vi.mock('@/lib/lobe-icon', () => ({
   colorIconName: (name?: string | null) => name ?? '',
+  resolveModelIconKey: (name?: string | null) => name ?? '',
   getLobeIcon: (name?: string, size?: number) => {
     iconSpy(name, size)
     return (

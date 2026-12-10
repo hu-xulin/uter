@@ -35,7 +35,7 @@ import {
   pluginConfigNumberValue,
   setPluginConfigField,
   type PluginConfigObject,
-} from '@/features/channels/lib/channel-plugin-config'
+} from '@/features/channel-settings/lib/channel-plugin-config'
 import { resolveLocalizedText } from '@/lib/localized-text'
 
 /**

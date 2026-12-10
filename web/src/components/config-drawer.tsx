@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { Radio as RadioPrimitive } from '@base-ui/react/radio'
 import { RadioGroup as Radio } from '@base-ui/react/radio-group'
-import { CircleCheck, Palette, RotateCcw } from 'lucide-react'
+import { CircleCheck, Palette, RotateCcw } from '@/components/ui/hugeicon-adapter'
 import type { SVGProps } from 'react'
 import { useTranslation } from 'react-i18next'
 

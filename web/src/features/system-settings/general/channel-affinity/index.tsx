@@ -24,7 +24,7 @@ import {
   Plus,
   RefreshCw,
   Trash2,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'

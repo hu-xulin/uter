@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import type { TaskPluginOption } from '@/features/channels/api'
 import { api, type ApiRequestConfig } from '@/lib/api'
 import { createServerError } from '@/lib/server-error-message'
 
@@ -266,4 +267,16 @@ export async function dryRunRequestPlugins(input: {
     mutationConfig
   )
   return requireSuccess(response.data)
+}
+
+/**
+ * Request-processing plugin options an instance can bind to (newapi-aligned).
+ * Reuses the shared task plugin options endpoint but keeps only plugins that
+ * declare transform capability.
+ */
+export async function listRequestPluginOptions(): Promise<TaskPluginOption[]> {
+  const response = await api.get<ApiResponse<TaskPluginOption[]>>(
+    '/api/task_plugin_options'
+  )
+  return requireSuccess(response.data).filter((option) => option.transform)
 }

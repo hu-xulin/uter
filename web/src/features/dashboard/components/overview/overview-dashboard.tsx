@@ -25,8 +25,8 @@ import {
   ChevronDown,
   ChevronUp,
   Circle,
+  CircleDollarSign,
   Copy,
-  CreditCard,
   FileText,
   KeyRound,
   ListChecks,
@@ -35,7 +35,7 @@ import {
   TerminalSquare,
   Timer,
   type LucideIcon,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { motion, useReducedMotion } from 'motion/react'
 import { useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -533,7 +533,7 @@ export function OverviewDashboard() {
         title: t('Add credits'),
         description: t('Keep enough balance before production traffic'),
         to: '/wallet',
-        icon: CreditCard,
+        icon: CircleDollarSign,
         completed: remainQuota > 0 || usedQuota > 0,
       },
       {

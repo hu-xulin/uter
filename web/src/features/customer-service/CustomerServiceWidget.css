@@ -19,7 +19,7 @@ For commercial licensing, please contact support@uter.ai
 /* 智能客服挂件样式（UTER UDS 8.0.0 语义 Token）。
    颜色 / 字号 / 圆角 / 阴影全部取自设计系统变量，切换浅深主题或主题预设时自动一致。
    原本散落在组件里的内联 style 已集中到此文件，减少内联样式数量、便于审计与维护。
-   唯一保留内联的是 BotIcon 的 SVG `fill`（品牌色跟随主题，var() 注入）。 */
+   唯一保留内联的是 CustomerServiceMark 的 SVG `fill`（品牌色跟随主题，var() 注入）。 */
 
 /* A sheet/dialog footer owns the bottom-right corner while it is open; the
    floating support entry must not cover its primary action. */
@@ -272,7 +272,7 @@ body:has([data-slot='dialog-content'][data-open]) .cs-panel {
   flex-shrink: 0;
 }
 
-.cs-bot-icon {
+.cs-mark {
   display: block;
 }
 

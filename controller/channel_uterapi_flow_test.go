@@ -50,7 +50,7 @@ func TestAddChannelUterAPIServerFillsManagedCredentials(t *testing.T) {
 		"mode": "single",
 		"channel": {
 			"name": "Uter-API via generic add",
-			"type": 64,
+			"type": 1001,
 			"models": "model-a,model-b",
 			"group": "default"
 		}
@@ -100,7 +100,7 @@ func TestAddChannelUterAPIUsesSlotBillingGroupNotDownstreamGroup(t *testing.T) {
 		"mode": "single",
 		"channel": {
 			"name": "Uter-API generic slot group",
-			"type": 64,
+			"type": 1001,
 			"models": "claude-a",
 			"group": "default"
 		}
@@ -145,7 +145,7 @@ func TestAddChannelUterAPIWithoutConfiguredBaseURLFails(t *testing.T) {
 		"mode": "single",
 		"channel": {
 			"name": "Uter-API missing base URL",
-			"type": 64,
+			"type": 1001,
 			"models": "model-a",
 			"group": "default"
 		}
@@ -232,7 +232,7 @@ func TestUpdateChannelUterAPIPreservesManagedFields(t *testing.T) {
 	recorder := putUpdateChannel(t, 1, common.RoleRootUser, `{
 		"id": `+strconv.Itoa(channel.Id)+`,
 		"name": "Uter-API renamed",
-		"type": 64,
+		"type": 1001,
 		"base_url": "`+baseURL+`",
 		"models": "model-a",
 		"group": "default"
@@ -271,7 +271,7 @@ func TestUpdateChannelUterAPIKeyChangeWaitsForRepricing(t *testing.T) {
 	recorder := putUpdateChannel(t, 1, common.RoleRootUser, `{
 		"id": `+strconv.Itoa(channel.Id)+`,
 		"name": "Uter-API rekey",
-		"type": 64,
+		"type": 1001,
 		"base_url": "`+baseURL+`",
 		"key": "replacement-key",
 		"models": "claude-a",
@@ -349,7 +349,7 @@ func TestUterAPIEditRepricingKeepsAutoPriceAndRestoresEnabled(t *testing.T) {
 	if ch.BaseURL != nil {
 		base = *ch.BaseURL
 	}
-	body := `{"id":` + strconv.Itoa(ch.Id) + `,"name":"reprice-claude","type":64,"base_url":"` + base +
+	body := `{"id":` + strconv.Itoa(ch.Id) + `,"name":"reprice-claude","type":1001,"base_url":"` + base +
 		`","key":"claude-key-new","models":"claude-a","group":"default"}`
 	updated := putUpdateChannel(t, 1, common.RoleRootUser, body)
 	require.Equal(t, http.StatusOK, updated.Code, updated.Body.String())
@@ -395,7 +395,7 @@ func TestUpdateChannelUterAPIGroupChangeRepricesWithNewGroup(t *testing.T) {
 		base = *ch.BaseURL
 	}
 	recorder := putUpdateChannel(t, 1, common.RoleRootUser, `{"id":`+strconv.Itoa(ch.Id)+
-		`,"name":"group-change","type":64,"base_url":"`+base+
+		`,"name":"group-change","type":1001,"base_url":"`+base+
 		`","models":"claude-a","group":"default","upstream_billing_group":"Nonexistent"}`)
 	var response struct {
 		Success                    bool `json:"success"`

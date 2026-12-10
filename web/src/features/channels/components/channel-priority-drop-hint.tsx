@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ArrowDownToLine, Layers } from 'lucide-react'
+import { ArrowDownToLine, Layers } from '@/components/ui/hugeicon-adapter'
 import { useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -62,7 +62,7 @@ export function ChannelPriorityDropHint(props: {
       className={cn(
         'text-popover-foreground p-3',
         props.container.dataset.priorityView !== 'table' &&
-          'bg-popover rounded-lg border shadow-xl'
+          'bg-popover rounded-xl border shadow-xl'
       )}
     >
       <Badge
@@ -82,7 +82,9 @@ export function ChannelPriorityDropHint(props: {
             : t('Release to insert a new priority tier')}
         </span>
       </Badge>
-      <p className='text-muted-foreground mt-2 pl-7.5 text-sm'>{detail}</p>
+      <p className='text-muted-foreground mt-2 text-sm'>
+        {detail}
+      </p>
     </div>,
     props.container
   )

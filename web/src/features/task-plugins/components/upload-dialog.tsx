@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CircleCheck, Power, Upload } from 'lucide-react'
+import { AlertTriangle, CircleCheck, Power, Upload } from '@/components/ui/hugeicon-adapter'
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'

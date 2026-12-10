@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Plus, MoreHorizontal, List, AlertCircle } from 'lucide-react'
+import { Plus, MoreHorizontal, List, AlertCircle } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -29,6 +29,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useCanEditModelPricing } from '@/features/model-pricing/api'
+import { ROLE } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { useModels } from './models-provider'
 
@@ -36,6 +38,10 @@ export function ModelsPrimaryButtons() {
   const { t } = useTranslation()
   const { setOpen, setCurrentRow } = useModels()
   const canPrice = useCanEditModelPricing()
+  // The order is a site setting, which only the root user can save.
+  const isRoot = useAuthStore(
+    (state) => state.auth.user?.role === ROLE.SUPER_ADMIN
+  )
 
   const handleCreateModel = () => {
     setCurrentRow(null)
@@ -68,9 +74,18 @@ export function ModelsPrimaryButtons() {
           {t('Sync pricing')}
         </Button>
       )}
+      {isRoot && (
+        <Button
+          onClick={() => setOpen('model-square-order')}
+          variant='outline'
+          size='sm'
+        >
+          {t('Model square order')}
+        </Button>
+      )}
       {/* Create Model */}
       <Button onClick={handleCreateModel} size='sm'>
-        <Plus className='size-4' />
+        <Plus className='h-4 w-4' />
         {t('Add Model')}
       </Button>
 
@@ -78,14 +93,10 @@ export function ModelsPrimaryButtons() {
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button
-              variant='outline'
-              size='icon-sm'
-              aria-label={t('Open menu')}
-            />
+            <Button variant='outline' size='sm' aria-label={t('Open menu')} />
           }
         >
-          <MoreHorizontal className='h-4.5 w-4.5' />
+          <MoreHorizontal className='h-4 w-4' />
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-56'>
           <DropdownMenuItem onClick={handleMissingModels}>

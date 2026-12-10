@@ -355,6 +355,9 @@ func validateOptionValue(key string, value string) error {
 	if err := operation_setting.ValidateEpaySignOption(key, value); err != nil {
 		return err
 	}
+	if err := operation_setting.ValidateModelSquareOption(key, value); err != nil {
+		return err
+	}
 	if key == "AlipayGateway" {
 		if err := operation_setting.ValidateAlipayGateway(value); err != nil {
 			return err

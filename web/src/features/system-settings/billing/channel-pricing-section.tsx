@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from '@/components/ui/hugeicon-adapter'
 import {
   type Dispatch,
   type SetStateAction,
@@ -40,8 +40,8 @@ import { Combobox } from '@/components/ui/combobox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { getChannels } from '@/features/channels/api'
-import type { Channel } from '@/features/channels/types'
+import { getChannels } from '@/features/channel-settings/api'
+import type { Channel } from '@/features/channel-settings/types'
 import { cn } from '@/lib/utils'
 
 import {

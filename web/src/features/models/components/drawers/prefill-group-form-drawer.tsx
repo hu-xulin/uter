@@ -18,9 +18,9 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { Loader2 } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -63,7 +63,6 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
-import { Heading } from '@/design-system'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import { createPrefillGroup, updatePrefillGroup } from '../../api'
@@ -104,7 +103,7 @@ export function PrefillGroupFormDrawer({
     defaultValues: DEFAULT_FORM_VALUES,
   })
 
-  const selectedType = useWatch({ control: form.control, name: 'type' })
+  const selectedType = form.watch('type')
 
   useEffect(() => {
     if (open) {
@@ -210,7 +209,7 @@ export function PrefillGroupFormDrawer({
           >
             <SideDrawerSection>
               <div className='flex flex-col gap-1'>
-                <h3 className='text-lg font-semibold'>{t('Group details')}</h3>
+                <h3 className='text-base font-semibold font-semibold'>{t('Group details')}</h3>
                 <p className='text-muted-foreground text-sm'>
                   {t(
                     'Give the group a recognizable name and optional description.'
@@ -222,7 +221,7 @@ export function PrefillGroupFormDrawer({
                 control={form.control}
                 name='name'
                 render={({ field }) => (
-                  <FormItem required>
+                  <FormItem>
                     <FormLabel>{t('Group Name')}</FormLabel>
                     <FormControl>
                       <Input
@@ -266,7 +265,7 @@ export function PrefillGroupFormDrawer({
 
             <SideDrawerSection>
               <div className='flex flex-col gap-1'>
-                <h3 className='text-lg font-semibold'>{t('Configuration')}</h3>
+                <h3 className='text-base font-semibold font-semibold'>{t('Configuration')}</h3>
                 <p className='text-muted-foreground text-sm'>
                   {t('Choose the bundle type and define the items inside it.')}
                 </p>
@@ -276,19 +275,19 @@ export function PrefillGroupFormDrawer({
                 control={form.control}
                 name='type'
                 render={({ field }) => (
-                  <FormItem required>
-                    <FormLabel>{t('Group Type')}</FormLabel>
+                  <FormItem>
+                    <FormLabel>Group Type</FormLabel>
                     <Select
                       items={PREFILL_GROUP_TYPES.map((type) => ({
                         value: type.value,
                         label: (
                           <div className='flex flex-col text-left'>
-                            <span className='font-medium'>{t(type.label)}</span>
+                            <span className='font-medium'>{type.label}</span>
                             <span
                               data-prefill-description
                               className='text-muted-foreground text-xs'
                             >
-                              {t(type.description)}
+                              {type.description}
                             </span>
                           </div>
                         ),
@@ -310,13 +309,13 @@ export function PrefillGroupFormDrawer({
                             <SelectItem key={type.value} value={type.value}>
                               <div className='flex flex-col text-left'>
                                 <span className='font-medium'>
-                                  {t(type.label)}
+                                  {type.label}
                                 </span>
                                 <span
                                   data-prefill-description
                                   className='text-muted-foreground text-xs'
                                 >
-                                  {t(type.description)}
+                                  {type.description}
                                 </span>
                               </div>
                             </SelectItem>
@@ -334,11 +333,9 @@ export function PrefillGroupFormDrawer({
 
               <div className='border-border/60 flex flex-col gap-3 border-y py-4'>
                 <div className='flex items-center gap-2'>
-                  <Heading variant='group-title' level={4}>
-                    {t('Project')}
-                  </Heading>
+                  <h4 className='text-base font-semibold font-medium'>{t('Project')}</h4>
                   <StatusBadge
-                    label={t(meta.label)}
+                    label={meta.label}
                     variant={meta.badge}
                     size='sm'
                     copyable={false}
@@ -348,7 +345,7 @@ export function PrefillGroupFormDrawer({
                   control={form.control}
                   name='items'
                   render={({ field }) => (
-                    <FormItem required>
+                    <FormItem>
                       <FormLabel className='sr-only'>{t('Items')}</FormLabel>
                       <FormControl>
                         {selectedType === 'endpoint' ? (
@@ -400,7 +397,7 @@ export function PrefillGroupFormDrawer({
             {t('Cancel')}
           </SheetClose>
           <Button type='submit' form='prefill-group-form' disabled={isSaving}>
-            {isSaving && <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />}
+            {isSaving && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
             {isSaving && t('Saving...')}
             {!isSaving && isEdit && t('Save changes')}
             {!isSaving && !isEdit && t('Create')}

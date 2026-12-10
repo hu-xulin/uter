@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Copy, Plus, Trash2 } from 'lucide-react'
+import { Copy, Plus, Trash2 } from '@/components/ui/hugeicon-adapter'
 import {
   memo,
   useCallback,
@@ -703,7 +703,7 @@ function PresetSection({ applyPreset }: PresetSectionProps) {
                 className='text-sm'
                 onClick={() => applyPreset(preset)}
               >
-                {preset.label}
+                {t(preset.label)}
               </Button>
             ))}
           </div>

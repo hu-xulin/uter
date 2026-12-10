@@ -209,7 +209,9 @@ export function SettingsControlGroup({
       <div
         data-settings-form-span='full'
         className={cn(
-          'bg-muted/20 min-w-0 space-y-3 rounded-lg border px-3 py-2.5',
+          // UDS8-S07 §2 规则 3：带边框的分组容器属于 Card 档，圆角是
+          // xl(10px)，不是 lg(8px)；与基础 Card 组件保持一致。
+          'bg-muted/20 min-w-0 space-y-3 rounded-xl border px-3 py-2.5',
           className
         )}
         {...props}

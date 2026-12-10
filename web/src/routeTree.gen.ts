@@ -71,10 +71,13 @@ import { Route as AuthenticatedSystemSettingsAuthIndexRouteImport } from './rout
 import { Route as AuthenticatedSystemSettingsAuthSectionRouteImport } from './routes/_authenticated/system-settings/auth/$section'
 import { Route as AuthenticatedSystemSettingsBillingIndexRouteImport } from './routes/_authenticated/system-settings/billing/index'
 import { Route as AuthenticatedSystemSettingsBillingSectionRouteImport } from './routes/_authenticated/system-settings/billing/$section'
+import { Route as AuthenticatedSystemSettingsChannelSettingsIndexRouteImport } from './routes/_authenticated/system-settings/channel-settings/index'
 import { Route as AuthenticatedSystemSettingsChannelsIndexRouteImport } from './routes/_authenticated/system-settings/channels/index'
 import { Route as AuthenticatedSystemSettingsChannelsSectionRouteImport } from './routes/_authenticated/system-settings/channels/$section'
 import { Route as AuthenticatedSystemSettingsContentIndexRouteImport } from './routes/_authenticated/system-settings/content/index'
 import { Route as AuthenticatedSystemSettingsContentSectionRouteImport } from './routes/_authenticated/system-settings/content/$section'
+import { Route as AuthenticatedSystemSettingsModelSettingsIndexRouteImport } from './routes/_authenticated/system-settings/model-settings/index'
+import { Route as AuthenticatedSystemSettingsModelSettingsSectionRouteImport } from './routes/_authenticated/system-settings/model-settings/$section'
 import { Route as AuthenticatedSystemSettingsModelsIndexRouteImport } from './routes/_authenticated/system-settings/models/index'
 import { Route as AuthenticatedSystemSettingsModelsSectionRouteImport } from './routes/_authenticated/system-settings/models/$section'
 import { Route as AuthenticatedSystemSettingsOperationsIndexRouteImport } from './routes/_authenticated/system-settings/operations/index'
@@ -424,6 +427,12 @@ const AuthenticatedSystemSettingsBillingSectionRoute =
     path: '/billing/$section',
     getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
   } as any)
+const AuthenticatedSystemSettingsChannelSettingsIndexRoute =
+  AuthenticatedSystemSettingsChannelSettingsIndexRouteImport.update({
+    id: '/channel-settings/',
+    path: '/channel-settings/',
+    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+  } as any)
 const AuthenticatedSystemSettingsChannelsIndexRoute =
   AuthenticatedSystemSettingsChannelsIndexRouteImport.update({
     id: '/channels/',
@@ -446,6 +455,18 @@ const AuthenticatedSystemSettingsContentSectionRoute =
   AuthenticatedSystemSettingsContentSectionRouteImport.update({
     id: '/content/$section',
     path: '/content/$section',
+    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+  } as any)
+const AuthenticatedSystemSettingsModelSettingsIndexRoute =
+  AuthenticatedSystemSettingsModelSettingsIndexRouteImport.update({
+    id: '/model-settings/',
+    path: '/model-settings/',
+    getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
+  } as any)
+const AuthenticatedSystemSettingsModelSettingsSectionRoute =
+  AuthenticatedSystemSettingsModelSettingsSectionRouteImport.update({
+    id: '/model-settings/$section',
+    path: '/model-settings/$section',
     getParentRoute: () => AuthenticatedSystemSettingsRouteRoute,
   } as any)
 const AuthenticatedSystemSettingsModelsIndexRoute =
@@ -575,6 +596,7 @@ export interface FileRoutesByFullPath {
   '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/system-settings/channels/$section': typeof AuthenticatedSystemSettingsChannelsSectionRoute
   '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
+  '/system-settings/model-settings/$section': typeof AuthenticatedSystemSettingsModelSettingsSectionRoute
   '/system-settings/models/$section': typeof AuthenticatedSystemSettingsModelsSectionRoute
   '/system-settings/operations/$section': typeof AuthenticatedSystemSettingsOperationsSectionRoute
   '/system-settings/request-policies/$section': typeof AuthenticatedSystemSettingsRequestPoliciesSectionRoute
@@ -582,8 +604,10 @@ export interface FileRoutesByFullPath {
   '/system-settings/site/$section': typeof AuthenticatedSystemSettingsSiteSectionRoute
   '/system-settings/auth/': typeof AuthenticatedSystemSettingsAuthIndexRoute
   '/system-settings/billing/': typeof AuthenticatedSystemSettingsBillingIndexRoute
+  '/system-settings/channel-settings/': typeof AuthenticatedSystemSettingsChannelSettingsIndexRoute
   '/system-settings/channels/': typeof AuthenticatedSystemSettingsChannelsIndexRoute
   '/system-settings/content/': typeof AuthenticatedSystemSettingsContentIndexRoute
+  '/system-settings/model-settings/': typeof AuthenticatedSystemSettingsModelSettingsIndexRoute
   '/system-settings/models/': typeof AuthenticatedSystemSettingsModelsIndexRoute
   '/system-settings/operations/': typeof AuthenticatedSystemSettingsOperationsIndexRoute
   '/system-settings/request-policies/': typeof AuthenticatedSystemSettingsRequestPoliciesIndexRoute
@@ -649,6 +673,7 @@ export interface FileRoutesByTo {
   '/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/system-settings/channels/$section': typeof AuthenticatedSystemSettingsChannelsSectionRoute
   '/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
+  '/system-settings/model-settings/$section': typeof AuthenticatedSystemSettingsModelSettingsSectionRoute
   '/system-settings/models/$section': typeof AuthenticatedSystemSettingsModelsSectionRoute
   '/system-settings/operations/$section': typeof AuthenticatedSystemSettingsOperationsSectionRoute
   '/system-settings/request-policies/$section': typeof AuthenticatedSystemSettingsRequestPoliciesSectionRoute
@@ -656,8 +681,10 @@ export interface FileRoutesByTo {
   '/system-settings/site/$section': typeof AuthenticatedSystemSettingsSiteSectionRoute
   '/system-settings/auth': typeof AuthenticatedSystemSettingsAuthIndexRoute
   '/system-settings/billing': typeof AuthenticatedSystemSettingsBillingIndexRoute
+  '/system-settings/channel-settings': typeof AuthenticatedSystemSettingsChannelSettingsIndexRoute
   '/system-settings/channels': typeof AuthenticatedSystemSettingsChannelsIndexRoute
   '/system-settings/content': typeof AuthenticatedSystemSettingsContentIndexRoute
+  '/system-settings/model-settings': typeof AuthenticatedSystemSettingsModelSettingsIndexRoute
   '/system-settings/models': typeof AuthenticatedSystemSettingsModelsIndexRoute
   '/system-settings/operations': typeof AuthenticatedSystemSettingsOperationsIndexRoute
   '/system-settings/request-policies': typeof AuthenticatedSystemSettingsRequestPoliciesIndexRoute
@@ -729,6 +756,7 @@ export interface FileRoutesById {
   '/_authenticated/system-settings/billing/$section': typeof AuthenticatedSystemSettingsBillingSectionRoute
   '/_authenticated/system-settings/channels/$section': typeof AuthenticatedSystemSettingsChannelsSectionRoute
   '/_authenticated/system-settings/content/$section': typeof AuthenticatedSystemSettingsContentSectionRoute
+  '/_authenticated/system-settings/model-settings/$section': typeof AuthenticatedSystemSettingsModelSettingsSectionRoute
   '/_authenticated/system-settings/models/$section': typeof AuthenticatedSystemSettingsModelsSectionRoute
   '/_authenticated/system-settings/operations/$section': typeof AuthenticatedSystemSettingsOperationsSectionRoute
   '/_authenticated/system-settings/request-policies/$section': typeof AuthenticatedSystemSettingsRequestPoliciesSectionRoute
@@ -736,8 +764,10 @@ export interface FileRoutesById {
   '/_authenticated/system-settings/site/$section': typeof AuthenticatedSystemSettingsSiteSectionRoute
   '/_authenticated/system-settings/auth/': typeof AuthenticatedSystemSettingsAuthIndexRoute
   '/_authenticated/system-settings/billing/': typeof AuthenticatedSystemSettingsBillingIndexRoute
+  '/_authenticated/system-settings/channel-settings/': typeof AuthenticatedSystemSettingsChannelSettingsIndexRoute
   '/_authenticated/system-settings/channels/': typeof AuthenticatedSystemSettingsChannelsIndexRoute
   '/_authenticated/system-settings/content/': typeof AuthenticatedSystemSettingsContentIndexRoute
+  '/_authenticated/system-settings/model-settings/': typeof AuthenticatedSystemSettingsModelSettingsIndexRoute
   '/_authenticated/system-settings/models/': typeof AuthenticatedSystemSettingsModelsIndexRoute
   '/_authenticated/system-settings/operations/': typeof AuthenticatedSystemSettingsOperationsIndexRoute
   '/_authenticated/system-settings/request-policies/': typeof AuthenticatedSystemSettingsRequestPoliciesIndexRoute
@@ -807,6 +837,7 @@ export interface FileRouteTypes {
     | '/system-settings/billing/$section'
     | '/system-settings/channels/$section'
     | '/system-settings/content/$section'
+    | '/system-settings/model-settings/$section'
     | '/system-settings/models/$section'
     | '/system-settings/operations/$section'
     | '/system-settings/request-policies/$section'
@@ -814,8 +845,10 @@ export interface FileRouteTypes {
     | '/system-settings/site/$section'
     | '/system-settings/auth/'
     | '/system-settings/billing/'
+    | '/system-settings/channel-settings/'
     | '/system-settings/channels/'
     | '/system-settings/content/'
+    | '/system-settings/model-settings/'
     | '/system-settings/models/'
     | '/system-settings/operations/'
     | '/system-settings/request-policies/'
@@ -881,6 +914,7 @@ export interface FileRouteTypes {
     | '/system-settings/billing/$section'
     | '/system-settings/channels/$section'
     | '/system-settings/content/$section'
+    | '/system-settings/model-settings/$section'
     | '/system-settings/models/$section'
     | '/system-settings/operations/$section'
     | '/system-settings/request-policies/$section'
@@ -888,8 +922,10 @@ export interface FileRouteTypes {
     | '/system-settings/site/$section'
     | '/system-settings/auth'
     | '/system-settings/billing'
+    | '/system-settings/channel-settings'
     | '/system-settings/channels'
     | '/system-settings/content'
+    | '/system-settings/model-settings'
     | '/system-settings/models'
     | '/system-settings/operations'
     | '/system-settings/request-policies'
@@ -960,6 +996,7 @@ export interface FileRouteTypes {
     | '/_authenticated/system-settings/billing/$section'
     | '/_authenticated/system-settings/channels/$section'
     | '/_authenticated/system-settings/content/$section'
+    | '/_authenticated/system-settings/model-settings/$section'
     | '/_authenticated/system-settings/models/$section'
     | '/_authenticated/system-settings/operations/$section'
     | '/_authenticated/system-settings/request-policies/$section'
@@ -967,8 +1004,10 @@ export interface FileRouteTypes {
     | '/_authenticated/system-settings/site/$section'
     | '/_authenticated/system-settings/auth/'
     | '/_authenticated/system-settings/billing/'
+    | '/_authenticated/system-settings/channel-settings/'
     | '/_authenticated/system-settings/channels/'
     | '/_authenticated/system-settings/content/'
+    | '/_authenticated/system-settings/model-settings/'
     | '/_authenticated/system-settings/models/'
     | '/_authenticated/system-settings/operations/'
     | '/_authenticated/system-settings/request-policies/'
@@ -1426,6 +1465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSystemSettingsBillingSectionRouteImport
       parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
     }
+    '/_authenticated/system-settings/channel-settings/': {
+      id: '/_authenticated/system-settings/channel-settings/'
+      path: '/channel-settings'
+      fullPath: '/system-settings/channel-settings/'
+      preLoaderRoute: typeof AuthenticatedSystemSettingsChannelSettingsIndexRouteImport
+      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    }
     '/_authenticated/system-settings/channels/': {
       id: '/_authenticated/system-settings/channels/'
       path: '/channels'
@@ -1452,6 +1498,20 @@ declare module '@tanstack/react-router' {
       path: '/content/$section'
       fullPath: '/system-settings/content/$section'
       preLoaderRoute: typeof AuthenticatedSystemSettingsContentSectionRouteImport
+      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    }
+    '/_authenticated/system-settings/model-settings/': {
+      id: '/_authenticated/system-settings/model-settings/'
+      path: '/model-settings'
+      fullPath: '/system-settings/model-settings/'
+      preLoaderRoute: typeof AuthenticatedSystemSettingsModelSettingsIndexRouteImport
+      parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
+    }
+    '/_authenticated/system-settings/model-settings/$section': {
+      id: '/_authenticated/system-settings/model-settings/$section'
+      path: '/model-settings/$section'
+      fullPath: '/system-settings/model-settings/$section'
+      preLoaderRoute: typeof AuthenticatedSystemSettingsModelSettingsSectionRouteImport
       parentRoute: typeof AuthenticatedSystemSettingsRouteRoute
     }
     '/_authenticated/system-settings/models/': {
@@ -1564,6 +1624,7 @@ interface AuthenticatedSystemSettingsRouteRouteChildren {
   AuthenticatedSystemSettingsBillingSectionRoute: typeof AuthenticatedSystemSettingsBillingSectionRoute
   AuthenticatedSystemSettingsChannelsSectionRoute: typeof AuthenticatedSystemSettingsChannelsSectionRoute
   AuthenticatedSystemSettingsContentSectionRoute: typeof AuthenticatedSystemSettingsContentSectionRoute
+  AuthenticatedSystemSettingsModelSettingsSectionRoute: typeof AuthenticatedSystemSettingsModelSettingsSectionRoute
   AuthenticatedSystemSettingsModelsSectionRoute: typeof AuthenticatedSystemSettingsModelsSectionRoute
   AuthenticatedSystemSettingsOperationsSectionRoute: typeof AuthenticatedSystemSettingsOperationsSectionRoute
   AuthenticatedSystemSettingsRequestPoliciesSectionRoute: typeof AuthenticatedSystemSettingsRequestPoliciesSectionRoute
@@ -1571,8 +1632,10 @@ interface AuthenticatedSystemSettingsRouteRouteChildren {
   AuthenticatedSystemSettingsSiteSectionRoute: typeof AuthenticatedSystemSettingsSiteSectionRoute
   AuthenticatedSystemSettingsAuthIndexRoute: typeof AuthenticatedSystemSettingsAuthIndexRoute
   AuthenticatedSystemSettingsBillingIndexRoute: typeof AuthenticatedSystemSettingsBillingIndexRoute
+  AuthenticatedSystemSettingsChannelSettingsIndexRoute: typeof AuthenticatedSystemSettingsChannelSettingsIndexRoute
   AuthenticatedSystemSettingsChannelsIndexRoute: typeof AuthenticatedSystemSettingsChannelsIndexRoute
   AuthenticatedSystemSettingsContentIndexRoute: typeof AuthenticatedSystemSettingsContentIndexRoute
+  AuthenticatedSystemSettingsModelSettingsIndexRoute: typeof AuthenticatedSystemSettingsModelSettingsIndexRoute
   AuthenticatedSystemSettingsModelsIndexRoute: typeof AuthenticatedSystemSettingsModelsIndexRoute
   AuthenticatedSystemSettingsOperationsIndexRoute: typeof AuthenticatedSystemSettingsOperationsIndexRoute
   AuthenticatedSystemSettingsRequestPoliciesIndexRoute: typeof AuthenticatedSystemSettingsRequestPoliciesIndexRoute
@@ -1592,6 +1655,8 @@ const AuthenticatedSystemSettingsRouteRouteChildren: AuthenticatedSystemSettings
       AuthenticatedSystemSettingsChannelsSectionRoute,
     AuthenticatedSystemSettingsContentSectionRoute:
       AuthenticatedSystemSettingsContentSectionRoute,
+    AuthenticatedSystemSettingsModelSettingsSectionRoute:
+      AuthenticatedSystemSettingsModelSettingsSectionRoute,
     AuthenticatedSystemSettingsModelsSectionRoute:
       AuthenticatedSystemSettingsModelsSectionRoute,
     AuthenticatedSystemSettingsOperationsSectionRoute:
@@ -1606,10 +1671,14 @@ const AuthenticatedSystemSettingsRouteRouteChildren: AuthenticatedSystemSettings
       AuthenticatedSystemSettingsAuthIndexRoute,
     AuthenticatedSystemSettingsBillingIndexRoute:
       AuthenticatedSystemSettingsBillingIndexRoute,
+    AuthenticatedSystemSettingsChannelSettingsIndexRoute:
+      AuthenticatedSystemSettingsChannelSettingsIndexRoute,
     AuthenticatedSystemSettingsChannelsIndexRoute:
       AuthenticatedSystemSettingsChannelsIndexRoute,
     AuthenticatedSystemSettingsContentIndexRoute:
       AuthenticatedSystemSettingsContentIndexRoute,
+    AuthenticatedSystemSettingsModelSettingsIndexRoute:
+      AuthenticatedSystemSettingsModelSettingsIndexRoute,
     AuthenticatedSystemSettingsModelsIndexRoute:
       AuthenticatedSystemSettingsModelsIndexRoute,
     AuthenticatedSystemSettingsOperationsIndexRoute:

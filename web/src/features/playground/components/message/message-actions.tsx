@@ -25,7 +25,7 @@ import {
   RefreshCw,
   Trash2,
   type LucideIcon,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 

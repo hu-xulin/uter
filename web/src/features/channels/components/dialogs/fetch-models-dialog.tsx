@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { Loader2 } from '@/components/ui/hugeicon-adapter'
 import { useState, useEffect, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -26,15 +26,9 @@ import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { handleServerError } from '@/lib/handle-server-error'
 
-import {
-  fetchUpstreamModels,
-  getChannelModelPricing,
-  updateChannel,
-} from '../../api'
-import { useChannelModelSubstitutions } from '../../hooks/use-channel-model-substitutions'
+import { fetchUpstreamModels, updateChannel } from '../../api'
 import {
   channelsQueryKeys,
-  modelPriceAnomalies,
   normalizeModelName,
   parseModelsString,
 } from '../../lib'
@@ -79,19 +73,12 @@ export function FetchModelsDialog({
   const { t } = useTranslation()
   const { currentRow } = useChannels()
   const activeChannel = customFetcher ? null : currentRow
-  const { substitutionMap } = useChannelModelSubstitutions(
-    activeChannel?.id,
-    open
-  )
   const queryClient = useQueryClient()
   const [isFetching, setIsFetching] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [fetchedModels, setFetchedModels] = useState<string[]>([])
   const [candidateModels, setCandidateModels] = useState<string[]>([])
   const [selectedModels, setSelectedModels] = useState<string[]>([])
-  const [priceAnomalies, setPriceAnomalies] = useState<
-    Record<string, string[]>
-  >({})
 
   // Parse existing models
   const existingModels = useMemo(
@@ -111,11 +98,17 @@ export function FetchModelsDialog({
     (model) => !fetchedModelSet.has(model) && !redirectSourceSet.has(model)
   )
 
+  useEffect(() => {
+    if (open && (activeChannel || customFetcher)) {
+      handleFetchModels()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, activeChannel?.id, customFetcher])
+
   const handleFetchModels = async () => {
     if (!activeChannel && !customFetcher) return
 
     setIsFetching(true)
-    setPriceAnomalies({})
     try {
       if (customFetcher) {
         const list = await customFetcher()
@@ -130,24 +123,6 @@ export function FetchModelsDialog({
           setFetchedModels(list)
           setCandidateModels(existingModels)
           setSelectedModels(existingModels)
-          // A failed pricing lookup clears labels instead of claiming the
-          // channel confirmed a missing price.
-          try {
-            const priced = await getChannelModelPricing(activeChannel.id)
-            if (priced?.success) {
-              // Pass the channel mapping so aliased models resolve to the
-              // same billing identity the selection list looks up, matching
-              // the drawer's pricing-readiness path.
-              setPriceAnomalies(
-                modelPriceAnomalies(
-                  priced.data?.items ?? [],
-                  activeChannel?.model_mapping ?? undefined
-                )
-              )
-            }
-          } catch {
-            setPriceAnomalies({})
-          }
           toast.success(t('Fetched {{count}} models', { count: list.length }))
         } else {
           handleServerError(response, t('Failed to fetch models'))
@@ -161,15 +136,6 @@ export function FetchModelsDialog({
       setIsFetching(false)
     }
   }
-
-  useEffect(() => {
-    if (open && (activeChannel || customFetcher)) {
-      void (async () => {
-        await handleFetchModels()
-      })()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, activeChannel?.id, customFetcher])
 
   const handleSave = async () => {
     // If onModelsSelected callback is provided, use it (form filling mode)
@@ -264,8 +230,6 @@ export function FetchModelsDialog({
         existingModels={existingModels}
         redirectModels={redirectModels}
         redirectSourceModels={redirectSourceModels}
-        priceAnomalies={priceAnomalies}
-        substitutedModels={substitutionMap}
       />
     )
   }
@@ -286,9 +250,7 @@ export function FetchModelsDialog({
               {t('Cancel')}
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
-              {isSaving && (
-                <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
-              )}
+              {isSaving && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
               {isSaving ? t('Saving...') : t('Save Models')}
             </Button>
           </>

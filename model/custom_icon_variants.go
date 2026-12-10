@@ -4,8 +4,9 @@ package model
 // （由 @lobehub/icons 生成）之外的第二来源。
 //
 // 为什么需要这张表：前端 `web/src/lib/lobe-icon.tsx` 的 CUSTOM_ICONS 注册了若干
-// @lobehub/icons 没有的品牌（Wan、SGLang、Sub2API、Uter 系列），这些键在前端
-// 能正常渲染，但后端 lobeIconVariants 里没有它们。而 defaultProductIconForModel
+// @lobehub/icons 没有或被项目自定义覆盖的品牌（Wan、SGLang、Sub2API、ChatGLM、
+// KimiAdaptive、Uter 系列），这些键在前端能正常渲染，但后端 lobeIconVariants
+// 里没有或不应以生成表为准。而 defaultProductIconForModel
 // 与 NormalizeColorIconKey 都以「键是否登记在 lobeIconVariants」作为可渲染判据，
 // 于是这些品牌会被静默判定为不可渲染：
 //
@@ -19,21 +20,24 @@ package model
 // 「前端自定义图标」，与上游品牌清单本就是两个来源，分开维护才不会互相覆盖。
 //
 // 新增前端自定义图标时**必须**同步登记到这里，否则后端推断链会把它当不可渲染：
-// 前端加 Icon、这里加一行，两步缺一不可。两者的一致性由
-// TestCustomIconVariantsMatchFrontend 守护。
+// 前端加 Icon（单行组件或内联箭头函数均可）、这里加一行，两步缺一不可。两者的
+// 一致性由 TestCustomIconVariantsMatchFrontend 守护；该守卫会解析内联组件登记，
+// 不能只靠单行组件标识符推断「全部已覆盖」。
 //
 // 值统一为 {hasColor: true, hasAvatar: false}：自定义图标是整枚彩色 SVG，
 // 没有独立的彩色/头像变体之分，声明 hasColor 让 colorIconName / NormalizeColorIconKey
 // 把它升级成 "<Brand>.Color"，渲染时前端按 baseKey 命中 CUSTOM_ICONS 忽略后缀，
 // 走的就是那张整枚 SVG。
 var customIconVariants = map[string]lobeIconVariant{
-	"Wan":         {hasColor: true},
-	"SGLang":      {hasColor: true},
-	"Sub2API":     {hasColor: true},
-	"Uter":        {hasColor: true},
-	"UterBailian": {hasColor: true},
-	"UterClaude":  {hasColor: true},
-	"UterGPT":     {hasColor: true},
+	"Wan":          {hasColor: true},
+	"SGLang":       {hasColor: true},
+	"Sub2API":      {hasColor: true},
+	"ChatGLM":      {hasColor: true},
+	"KimiAdaptive": {hasColor: true},
+	"Uter":         {hasColor: true},
+	"UterBailian":  {hasColor: true},
+	"UterClaude":   {hasColor: true},
+	"UterGPT":      {hasColor: true},
 }
 
 // isRenderableIconKey 判断某个图标键能否真正渲染出来。

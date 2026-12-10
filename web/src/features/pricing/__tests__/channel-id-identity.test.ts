@@ -164,8 +164,8 @@ describe('applyChannelView stable channel identity', () => {
       }),
     ]
     const channels: PricingChannel[] = [
-      { id: 101, name: '共享渠道名', type: 67 },
-      { id: 202, name: '共享渠道名', type: 67 },
+      { id: 101, name: '共享渠道名', type: 1004 },
+      { id: 202, name: '共享渠道名', type: 1004 },
     ]
     expect(buildChannelIdByName(input, channels)).toEqual({
       共享渠道名: 202,

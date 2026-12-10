@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -50,11 +50,10 @@ export function ExtendDeploymentDialog({
   const queryClient = useQueryClient()
   const [hours, setHours] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [prevOpen, setPrevOpen] = useState(open)
-  if (prevOpen !== open) {
-    setPrevOpen(open)
+
+  useEffect(() => {
     if (open) setHours(1)
-  }
+  }, [open])
 
   const { data: detailsRes, isLoading: isLoadingDetails } = useQuery({
     queryKey: ['deployment-details-for-extend', deploymentId],
@@ -155,11 +154,7 @@ export function ExtendDeploymentDialog({
         queryClient.invalidateQueries({
           queryKey: deploymentsQueryKeys.lists(),
         })
-        // 与本弹窗读取的 deployment-details-for-extend 对齐，否则保存成功后
-        // 重开仍读到旧快照（"保存了却没回显"）。
-        queryClient.invalidateQueries({
-          queryKey: ['deployment-details-for-extend', deploymentId],
-        })
+        queryClient.invalidateQueries({ queryKey: ['deployment-details'] })
         onOpenChange(false)
         return
       }
@@ -187,7 +182,7 @@ export function ExtendDeploymentDialog({
           </Button>
           <Button onClick={() => void onSubmit()} disabled={!canSubmit}>
             {isSubmitting ? (
-              <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+              <Loader2 className='mr-2 h-4 w-4 animate-spin' />
             ) : null}
             {t('Extend')}
           </Button>
@@ -196,13 +191,13 @@ export function ExtendDeploymentDialog({
     >
       {isLoadingDetails ? (
         <div className='flex items-center justify-center py-10'>
-          <Loader2 className='text-muted-foreground size-8 animate-spin' />
+          <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
         </div>
       ) : (
         <div className='space-y-4'>
           <div className='text-muted-foreground text-sm'>
             {t('Deployment ID')}:{' '}
-            <span className='text-mono font-mono'>{deploymentId}</span>
+            <span className='font-mono'>{deploymentId}</span>
           </div>
 
           <div className='space-y-2'>

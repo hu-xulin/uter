@@ -18,13 +18,10 @@ For commercial licensing, please contact support@uter.ai
 */
 import type { FieldErrors, FieldPath } from 'react-hook-form'
 
+import type { TaskPluginOption } from '../api'
 import {
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_TASK_PLUGIN,
-  CHANNEL_TYPE_UTER_API,
-  CHANNEL_TYPE_UTER_CLAUDE,
-  CHANNEL_TYPE_UTER_GPT,
-  CHANNEL_TYPE_UTER_ROUTE,
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
   MODEL_FETCHABLE_TYPES,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
@@ -36,62 +33,12 @@ import { supportsResponsesWebSocket } from './responses-websocket'
 export type ChannelProviderTarget =
   | { kind: 'builtin'; type: number }
   | { kind: 'plugin'; key: string }
-  | { kind: 'uterapi'; type?: number }
-  | { kind: 'uterroute' }
-
-/**
- * 把已落库的渠道类型还原为“创建态供应商选择器”使用的 target。
- *
- * 创建时 target 由选择器给出：内置类型 -> builtin，任务插件 -> plugin，
- * Uter-API -> uterapi，Uter-Router -> uterroute。编辑时如果只按 channel.type
- * 反推成 builtin，就会把 64/65 这类特殊渠道识别成普通内置渠道，导致编辑态
- * 与创建态走不同的界面分支。编辑与创建共用这一函数，保证任何渠道类型在两条
- * 路径上得到完全相同的 target。
- */
-export function providerTargetFromChannelType(
-  type: number,
-  taskPluginKey?: string
-): ChannelProviderTarget {
-  if (type === CHANNEL_TYPE_TASK_PLUGIN) {
-    return { kind: 'plugin', key: taskPluginKey || '' }
-  }
-  if (type === CHANNEL_TYPE_UTER_API) {
-    return { kind: 'uterapi', type: CHANNEL_TYPE_UTER_API }
-  }
-  if (type === CHANNEL_TYPE_UTER_CLAUDE) {
-    return { kind: 'uterapi', type: CHANNEL_TYPE_UTER_CLAUDE }
-  }
-  if (type === CHANNEL_TYPE_UTER_GPT) {
-    return { kind: 'uterapi', type: CHANNEL_TYPE_UTER_GPT }
-  }
-  if (type === CHANNEL_TYPE_UTER_ROUTE) {
-    return { kind: 'uterroute' }
-  }
-  return { kind: 'builtin', type }
-}
-
-/** 选择器 target 对应的真实渠道类型；Uter 家族用 type 区分 64/66/67。 */
-export function channelTypeForProviderTarget(
-  target: ChannelProviderTarget | null | undefined
-): number | null {
-  if (!target) return null
-  if (target.kind === 'builtin') return target.type
-  if (target.kind === 'uterapi') return target.type ?? CHANNEL_TYPE_UTER_API
-  if (target.kind === 'uterroute') return CHANNEL_TYPE_UTER_ROUTE
-  return null
-}
 
 export type ChannelConfigurationSection =
   | 'connection'
-  | 'models'
-  | 'pricing'
-  | 'pricing_fetch'
-  | 'pricing_config'
-  | 'auto_update'
   | 'routing'
   | 'request'
   | 'other'
-  | 'review'
 
 export type ChannelConfigurationStatus =
   | 'idle'
@@ -100,18 +47,22 @@ export type ChannelConfigurationStatus =
   | 'error'
 
 const CONFIGURATION_BLOCKS = {
-  modelList: { section: 'models', fields: ['models'] },
-  modelMapping: { section: 'other', fields: ['model_mapping'] },
+  modelMapping: { section: 'routing', fields: ['model_mapping'] },
   routingStrategy: {
-    section: 'other',
+    section: 'routing',
     fields: ['priority', 'weight', 'test_model', 'auto_ban'],
   },
   overrideRules: {
-    section: 'other',
-    fields: ['status_code_mapping', 'param_override', 'header_override'],
+    section: 'request',
+    fields: [
+      'status_code_mapping',
+      'param_override',
+      'request_plugins',
+      'header_override',
+    ],
   },
   requestProcessing: {
-    section: 'other',
+    section: 'request',
     fields: [
       'force_format',
       'thinking_to_content',
@@ -123,7 +74,7 @@ const CONFIGURATION_BLOCKS = {
     ],
   },
   fieldPassthrough: {
-    section: 'other',
+    section: 'request',
     fields: [
       'allow_service_tier',
       'disable_store',
@@ -145,7 +96,7 @@ const CONFIGURATION_BLOCKS = {
     ],
   },
   upstreamModelDetection: {
-    section: 'auto_update',
+    section: 'other',
     fields: [
       'upstream_model_update_check_enabled',
       'upstream_model_update_auto_sync_enabled',
@@ -187,17 +138,25 @@ function hasConfiguredJson(value: string | undefined): boolean {
   return true
 }
 
+/**
+ * `keyOptional` is true when the form may save without a key: edits keep the
+ * stored key, and login plugins get theirs from the login dialog. `plugin` is
+ * the plugin a plugin channel is bound to; what it can serve decides which
+ * settings apply.
+ */
 export function getChannelConfigurationState(
   values: ChannelFormValues,
   errors: FieldErrors<ChannelFormValues>,
-  isEditing: boolean,
-  options?: { managedCredentials?: boolean }
+  keyOptional: boolean,
+  plugin?: Pick<TaskPluginOption, 'provider' | 'responsesWebsocket'>
 ) {
-  const managedCredentials = options?.managedCredentials === true
-  const openaiPassthrough = OPENAI_FIELD_PASSTHROUGH_TYPES.has(values.type)
-  const claudePassthrough = CLAUDE_FIELD_PASSTHROUGH_TYPES.has(values.type)
+  const pluginChannel = values.type === CHANNEL_TYPE_TASK_PLUGIN
+  const relays = !pluginChannel || plugin?.provider === true
+  const openaiPassthrough =
+    relays && OPENAI_FIELD_PASSTHROUGH_TYPES.has(values.type)
+  const claudePassthrough =
+    relays && CLAUDE_FIELD_PASSTHROUGH_TYPES.has(values.type)
   const configured: Record<ChannelConfigurationBlock, boolean> = {
-    modelList: Boolean(values.models.trim()),
     modelMapping: hasConfiguredJson(values.model_mapping),
     routingStrategy: Boolean(
       values.priority ||
@@ -208,13 +167,15 @@ export function getChannelConfigurationState(
     overrideRules:
       hasConfiguredJson(values.status_code_mapping) ||
       hasConfiguredJson(values.param_override) ||
+      Boolean(values.request_plugins?.length) ||
       hasConfiguredJson(values.header_override),
     requestProcessing: Boolean(
       (values.type === 1 && values.force_format) ||
       values.thinking_to_content ||
       (values.type !== CHANNEL_TYPE_ADVANCED_CUSTOM &&
         values.pass_through_body_enabled) ||
-      (supportsResponsesWebSocket(values.type) &&
+      ((supportsResponsesWebSocket(values.type) ||
+        (pluginChannel && plugin?.responsesWebsocket === true)) &&
         values.responses_websocket_enabled) ||
       (values.type === CHANNEL_TYPE_OLLAMA && values.ollama_openai_chat) ||
       values.system_prompt?.trim() ||
@@ -239,7 +200,8 @@ export function getChannelConfigurationState(
       values.disable_task_polling_sleep
     ),
     upstreamModelDetection:
-      MODEL_FETCHABLE_TYPES.has(values.type) &&
+      (MODEL_FETCHABLE_TYPES.has(values.type) ||
+        (pluginChannel && plugin?.provider === true)) &&
       Boolean(
         values.upstream_model_update_check_enabled ||
         values.upstream_model_update_auto_sync_enabled ||
@@ -256,15 +218,9 @@ export function getChannelConfigurationState(
     ChannelConfigurationStatus
   > = {
     connection: 'idle',
-    models: 'idle',
-    pricing: 'idle',
-    pricing_fetch: 'idle',
-    pricing_config: 'idle',
-    auto_update: 'idle',
     routing: 'idle',
     request: 'idle',
     other: 'idle',
-    review: 'idle',
   }
   for (const id of Object.keys(
     CONFIGURATION_BLOCKS
@@ -284,33 +240,23 @@ export function getChannelConfigurationState(
     !validation.success &&
     validation.error.issues.some(
       (issue) =>
-        getChannelConfigurationSection(String(issue.path[0])) ===
-          'connection' &&
-        !(
-          managedCredentials &&
-          (String(issue.path[0]) === 'key' ||
-            String(issue.path[0]) === 'base_url')
-        )
+        getChannelConfigurationSection(String(issue.path[0])) === 'connection'
     )
   if (
     !connectionInvalid &&
     values.name.trim() &&
     values.type > 0 &&
-    (isEditing || managedCredentials || values.key?.trim())
+    values.models.trim() &&
+    (keyOptional || values.key?.trim())
   ) {
     sections.connection = 'ready'
   }
-  const hasConnectionFieldError = Object.keys(errors).some((field) => {
-    if (managedCredentials && (field === 'key' || field === 'base_url')) {
-      return false
-    }
-    return getChannelConfigurationSection(field) === 'connection'
-  })
-  if (hasConnectionFieldError) {
+  if (
+    Object.keys(errors).some(
+      (field) => getChannelConfigurationSection(field) === 'connection'
+    )
+  ) {
     sections.connection = 'error'
-  }
-  if (sections.models === 'idle' && values.models.trim()) {
-    sections.models = 'configured'
   }
   return { blocks, sections }
 }

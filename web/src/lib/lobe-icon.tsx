@@ -41,6 +41,7 @@ import {
 } from 'react'
 
 import sglangLogo from '@/assets/brand-icons/sglang.svg'
+import { IconKimi } from '@/assets/custom/icon-kimi'
 import { IconSub2api } from '@/assets/custom/icon-sub2api'
 import { IconUter } from '@/assets/custom/icon-uter'
 import { IconUterBailian } from '@/assets/custom/icon-uter-bailian'
@@ -99,6 +100,10 @@ const CUSTOM_ICONS: Record<string, ComponentType<{ size?: number }>> = {
       className='object-contain'
     />
   ),
+  // Theme-adaptive Kimi product logo. Registered under its own key so the
+  // upstream `Kimi`/`Kimi.Color` variants stay untouched for any surface that
+  // explicitly asks for them; model surfaces resolve to this key instead.
+  KimiAdaptive: IconKimi,
   // Branded Advanced Custom variants. Each keeps its own glyph so the shared /
   // aggregate / proxy channels stay distinguishable wherever only the channel
   // type is known (type filter chips, provider button, logo fallback).
@@ -252,14 +257,15 @@ function isBareVariantSuffix(suffix: string): boolean {
  */
 const MODEL_ICON_BRAND_OVERRIDES: Record<string, string> = {
   // Kimi.Color paints its main glyph in #fff on a transparent canvas: it is a
-  // dark-background asset. On the light pricing cards only its tiny blue
-  // square survives (the rest is white-on-white). Kimi.Avatar pairs the same
-  // glyph with the brand background, so it stays legible on any surface.
-  kimi: 'Kimi.Avatar',
+  // dark-background asset, so on light surfaces only its tiny blue square
+  // survives. Kimi.Avatar stays legible but its solid black disc melts into
+  // dark surfaces. KimiAdaptive keeps the official geometry and brand blue
+  // while the glyph follows currentColor, so both themes stay readable.
+  kimi: 'KimiAdaptive',
   // kimi-k2.5 / k2.6 are stored with the vendor's company logo instead of the
   // product logo. Moonshot is a company, not a model product — normalize it to
   // Kimi so model surfaces never show a company mark.
-  moonshot: 'Kimi.Avatar',
+  moonshot: 'KimiAdaptive',
   // Z.AI is the company behind GLM; its product logo is ChatGLM (glm.svg).
   // Upstream metadata persists `ZAI.Avatar` for glm-5.1/5.2/5.3, which renders
   // the company mark on model cards. Model surfaces use the product logo only.

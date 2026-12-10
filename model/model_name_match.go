@@ -1,6 +1,7 @@
 package model
 
 import (
+	"sort"
 	"strings"
 )
 
@@ -56,6 +57,14 @@ func NewModelNameMatchCatalog(catalogKeys []string) *ModelNameMatchCatalog {
 		}
 		entries = append(entries, matchCatalogKey{original: key, normalized: normalized})
 	}
+	// 调用方常把 map 的 key 直接传进来；排序后同长度候选的择胜结果不再依赖
+	// map 遍历顺序，也使同一份目录在任何一次自动补资料里解析一致。
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].normalized == entries[j].normalized {
+			return entries[i].original < entries[j].original
+		}
+		return entries[i].normalized < entries[j].normalized
+	})
 	return &ModelNameMatchCatalog{entries: entries}
 }
 
@@ -99,7 +108,7 @@ func (c *ModelNameMatchCatalog) Match(query string) (string, bool) {
 		// Full-token prefix in either direction: key+sep or query+sep.
 		if strings.HasPrefix(norm, entry.normalized+modelNameMatchSeparator) ||
 			strings.HasPrefix(entry.normalized, norm+modelNameMatchSeparator) {
-			if len(entry.normalized) > bestLen {
+			if len(entry.normalized) > bestLen || (len(entry.normalized) == bestLen && (best == "" || entry.original < best)) {
 				best = entry.original
 				bestLen = len(entry.normalized)
 			}
@@ -108,7 +117,7 @@ func (c *ModelNameMatchCatalog) Match(query string) (string, bool) {
 		// Bounded token containment: ":key:" inside ":query:".
 		if strings.Contains(modelNameMatchSeparator+norm+modelNameMatchSeparator,
 			modelNameMatchSeparator+entry.normalized+modelNameMatchSeparator) {
-			if len(entry.normalized) > bestLen {
+			if len(entry.normalized) > bestLen || (len(entry.normalized) == bestLen && (best == "" || entry.original < best)) {
 				best = entry.original
 				bestLen = len(entry.normalized)
 			}

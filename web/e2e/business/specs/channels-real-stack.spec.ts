@@ -76,8 +76,8 @@ interface ApiEnvelope<T> {
   data?: T
 }
 
-const CHANNEL_TYPE_UTER_ROUTE = 65
-const CHANNEL_TYPE_UTER_API = 64
+const CHANNEL_TYPE_UTER_ROUTE = 1002
+const CHANNEL_TYPE_UTER_API = 1001
 const CHANNEL_TYPE_BAILIAN = 17
 
 /**
@@ -127,8 +127,8 @@ test.afterAll(async () => {
  * 创建一个临时渠道作为只读契约样本，ID 纳入 afterAll 统一清理。
  *
  * R1 验证的是「管理员能读取渠道列表 + 详情 + 模型」这条只读链路，样本本身
- * 由测试自备，而非依赖生产库恰好存有某个 type=65 渠道——隔离副本是生产的
- * 精确拷贝，本就不保证存在该渠道（历史上因此长期失败）。U4 已证明 type=65
+ * 由测试自备，而非依赖生产库恰好存有某个 type=1002 渠道——隔离副本是生产的
+ * 精确拷贝，本就不保证存在该渠道（历史上因此长期失败）。U4 已证明 type=1002
  * 可在隔离副本上真实创建，这里复用同一载荷。
  */
 async function createReadSampleChannel(
@@ -167,7 +167,7 @@ test('R1 隔离栈管理员可读取渠道列表，三类渠道详情字段完�
   expect(list.success).toBe(true)
   expect(list.data?.items).toBeTruthy()
 
-  // 优先用副本里已有的真实样本；没有则由测试自备一个临时 type=65 渠道，
+  // 优先用副本里已有的真实样本；没有则由测试自备一个临时 type=1002 渠道，
   // 使这条只读契约不依赖「生产库恰好有该渠道」这一脆弱前置条件。
   const existing = list.data?.items.find(
     (c) => c.type === CHANNEL_TYPE_UTER_ROUTE
@@ -343,7 +343,7 @@ test('U3 Uter-API 无效密钥创建返回真实上游 401 且不误报成功', 
   expect(body.data?.created ?? 0).toBe(0)
 })
 
-test('U3b Uter-API(type 64) 编辑态走通用 PUT：回读 → 更新 → 删除闭环', async ({
+test('U3b Uter-API(type 1001) 编辑态走通用 PUT：回读 → 更新 → 删除闭环', async ({
   adminApi,
 }) => {
   const suffix = Date.now().toString(36)
@@ -360,7 +360,7 @@ test('U3b Uter-API(type 64) 编辑态走通用 PUT：回读 → 更新 → 删�
 // 3. Uter Route 创建/编辑分支（模板渠道 65）
 // ---------------------------------------------------------------------------
 
-test('U4 Uter Route 创建（type 65）→ 回读 → 更新 → 删除闭环', async ({
+test('U4 Uter Route 创建（type 1002）→ 回读 → 更新 → 删除闭环', async ({
   adminApi,
 }) => {
   const suffix = Date.now().toString(36)

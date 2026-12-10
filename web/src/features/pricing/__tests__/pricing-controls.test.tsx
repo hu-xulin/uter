@@ -321,7 +321,7 @@ describe('pricing controls', () => {
       name: 'Name A to Z',
     })
     expect(ascendingActive).toHaveAttribute('aria-pressed', 'true')
-    expect(ascendingActive.querySelector('svg')).toHaveClass('lucide-arrow-up')
+    expect(ascendingActive.querySelector('svg')).toHaveAttribute('data-icon', 'ArrowUp')
     await user.click(ascendingActive)
     expect(props.onSortChange).toHaveBeenLastCalledWith('name-desc')
 
@@ -330,8 +330,8 @@ describe('pricing controls', () => {
       name: 'Name Z to A',
     })
     expect(descendingActive).toHaveAttribute('aria-pressed', 'true')
-    expect(descendingActive.querySelector('svg')).toHaveClass(
-      'lucide-arrow-down'
+    expect(descendingActive.querySelector('svg')).toHaveAttribute(
+      'data-icon', 'ArrowDown'
     )
     await user.click(descendingActive)
     expect(props.onSortChange).toHaveBeenLastCalledWith('name')

@@ -16,11 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import { formatCurrencyFromUSD, formatQuotaWithCurrency } from '@/lib/currency'
 import { formatTimestampToDate } from '@/lib/format'
 
 import {
-  BALANCE_QUERY_UNSUPPORTED_TYPES,
+  CHANNEL_STATUS_CONFIG,
   CHANNEL_TYPES,
+  MULTI_KEY_STATUS_CONFIG,
   RESPONSE_TIME_CONFIG,
   RESPONSE_TIME_THRESHOLDS,
   TYPE_TO_KEY_PROMPT,
@@ -41,27 +43,19 @@ export function getChannelTypeLabel(type: number): string {
 /**
  * Get channel type icon name for getLobeIcon
  * Maps channel types to Lobe icon names using type number (language-independent)
- *
- * `Uter*` keys resolve to the custom icons registered in `@/lib/lobe-icon`
- * (`@lobehub/icons` ships no "Uter" brand).
  */
-export function supportsBalanceQuery(channelType: number): boolean {
-  return !BALANCE_QUERY_UNSUPPORTED_TYPES.has(channelType)
-}
-
 export function getChannelTypeIcon(type: number): string {
   const TYPE_TO_ICON: Record<number, string> = {
     // OpenAI family
     1: 'OpenAI', // OpenAI
     6: 'OpenAI', // OpenAIMax
     7: 'OpenAI', // OhMyGPT
+    8: 'OpenAI', // Custom
     58: 'Uter', // Advanced Custom
     59: 'Sub2API', // Sub2API
-    60: 'Uter', // Uter.ai relay
-    64: 'Uter', // Uter-API gateway
-    65: 'Uter', // Uter-Router white-labelled gateway
-    66: 'UterClaude', // Uter-Claude (Anthropic catalogue family)
-    67: 'UterGPT', // Uter-GPT (OpenAI catalogue family)
+    60: 'Uter', // Uter.ai relay (legacy "New API" branding)
+    62: 'Vllm', // vLLM
+    63: 'SGLang', // SGLang
     3: 'Azure', // Azure
 
     // Anthropic
@@ -82,7 +76,6 @@ export function getChannelTypeIcon(type: number): string {
     16: 'Zhipu', // Zhipu
     26: 'Zhipu', // Zhipu V4
     17: 'Qwen', // Ali
-    68: 'UterBailian', // Uter-Bailian (Alibaba Bailian catalogue family)
     18: 'Spark', // Xunfei
     23: 'Hunyuan', // Tencent
     19: 'Ai360', // 360
@@ -111,7 +104,7 @@ export function getChannelTypeIcon(type: number): string {
     52: 'Vidu', // Vidu
     36: 'Suno', // SunoAPI
     55: 'OpenAI', // Sora
-    54: 'Doubao', // DoubaoVideo
+    54: 'Doubao', // Doubao
     56: 'Replicate', // Replicate
 
     // Tools & Platforms
@@ -132,35 +125,29 @@ export function getChannelTypeIcon(type: number): string {
   return TYPE_TO_ICON[type] || 'OpenAI'
 }
 
-/**
- * 是否使用 Uter 品牌母版图标（58/60/64/65 → `Uter`）。
- *
- * 判断基于 `getChannelTypeIcon` 的映射结果而非硬编码类型号，映射调整时不会
- * 漂移。`UterClaude`/`UterGPT`/`UterBailian`（66/67/68）是各自占满 viewBox
- * 的独立图标，不属于此列。
- */
-export function isUterBrandIconType(type: number): boolean {
-  return getChannelTypeIcon(type) === 'Uter'
-}
-
-/**
- * 渠道筛选栏里 Uter 品牌 logo 的渲染盒子尺寸。
- *
- * 定价页筛选栏中「渠道」与「厂商」两组图标并排展示，必须视觉等高。厂商图标
- * 走 LobeHub Mono（viewBox 24×24、图形高 22，占 91.7%）；由于按钮的
- * `[&_svg:not([class*='size-'])]:size-4.5` 兜底，它实际以 18px 盒子渲染，
- * 可视墨迹高约 18 × 22/24 = 16.5px，几乎顶满 22px 的文字行高。
- *
- * Uter 母版是横向扁环（viewBox 800×800、图形高 566，占 70.7%），要达到同样
- * 的 16.5px 可视墨迹高，盒子需 16.5 ÷ 0.707 ≈ 23.3 → 取 23px。母版几何保持
- * 不变形，仅放大渲染盒子；尺寸通过 inline style 生效（见 IconUter），避免被
- * 按钮兜底吞掉。此补偿只作用于筛选栏图标，不影响 header/sidebar 品牌 logo。
- */
-export const UTER_FILTER_ICON_SIZE = 23
-
 // ============================================================================
 // Status Utilities
 // ============================================================================
+
+/**
+ * Get status badge configuration
+ */
+export function getChannelStatusBadge(status: number) {
+  return (
+    CHANNEL_STATUS_CONFIG[status as keyof typeof CHANNEL_STATUS_CONFIG] ||
+    CHANNEL_STATUS_CONFIG[0]
+  )
+}
+
+/**
+ * Get multi-key status badge configuration
+ */
+export function getMultiKeyStatusBadge(status: number) {
+  return (
+    MULTI_KEY_STATUS_CONFIG[status as keyof typeof MULTI_KEY_STATUS_CONFIG] ||
+    MULTI_KEY_STATUS_CONFIG[1]
+  )
+}
 
 /**
  * Check if channel is enabled
@@ -179,6 +166,55 @@ export function isMultiKeyChannel(channel: Channel): boolean {
 // ============================================================================
 // Key Formatting
 // ============================================================================
+
+/**
+ * Format channel key for display
+ * Masks the key for security, showing only first and last few characters
+ */
+export function formatChannelKey(
+  key: string,
+  isMultiKey: boolean = false
+): string {
+  if (!key) {
+    return ''
+  }
+
+  if (isMultiKey) {
+    const keys = key.split('\n').filter((k) => k.trim())
+    return `${keys.length} keys`
+  }
+
+  if (key.length <= 16) {
+    // For short keys, mask middle part
+    return `${key.slice(0, 4)}...${key.slice(-4)}`
+  }
+
+  // For longer keys, show more context
+  return `${key.slice(0, 8)}...${key.slice(-8)}`
+}
+
+/**
+ * Format key preview for multi-key display
+ */
+export function formatKeyPreview(key: string, maxLength: number = 10): string {
+  if (!key) {
+    return ''
+  }
+  if (key.length <= maxLength) {
+    return key
+  }
+  return `${key.slice(0, maxLength)}...`
+}
+
+/**
+ * Count keys in multi-key string
+ */
+export function countKeys(key: string): number {
+  if (!key) {
+    return 0
+  }
+  return key.split('\n').filter((k) => k.trim()).length
+}
 
 // ============================================================================
 // Model & Group Parsing
@@ -220,6 +256,20 @@ export function parseGroupsList(groups: string): string[] {
   })
 }
 
+/**
+ * Format models array back to string
+ */
+export function formatModelsString(models: string[]): string {
+  return models.join(',')
+}
+
+/**
+ * Format groups array back to string
+ */
+export function formatGroupsString(groups: string[]): string {
+  return groups.join(',')
+}
+
 // ============================================================================
 // Settings Parsing
 // ============================================================================
@@ -257,43 +307,37 @@ export function parseChannelOtherSettings(
 }
 
 /**
- * Effective per-channel display branding (name + logo) rendered instead of the
- * built-in channel-type label/icon.
- *
- * Two editors write into `settings`, and they are mutually exclusive by type:
- *  - `branding`          — every channel type except Advanced Custom (58)
- *  - `advanced_custom`   — Advanced Custom channels (type 58) only
- *
- * The channels list previously read only `advanced_custom` and only for type
- * 58, so a logo configured through the generic branding editor (e.g. type 64)
- * was persisted but never displayed. Reading both sources here makes the
- * configured logo effective for every channel type.
- *
- * Priority, first non-empty wins so a generic branding value is never shadowed
- * by a stale advanced_custom value:
- *   display name: branding.display_name -> advanced_custom.display_name
- *   light logo:   branding.logo         -> advanced_custom.logo
- *   dark logo:    branding.logo_dark    -> advanced_custom.logo_dark -> light logo
+ * Validate JSON string
  */
-export function getChannelDisplayBranding(
-  settings: string | null | undefined,
-  isDark: boolean
-): { displayName: string; logo: string } {
-  const parsed = parseChannelOtherSettings(settings)
-  const branding = parsed?.branding
-  const advanced = parsed?.advanced_custom
-  const displayName =
-    branding?.display_name?.trim() || advanced?.display_name?.trim() || ''
-  const lightLogo = branding?.logo?.trim() || advanced?.logo?.trim() || ''
-  const darkLogo =
-    branding?.logo_dark?.trim() || advanced?.logo_dark?.trim() || ''
-  const logo = (isDark && darkLogo ? darkLogo : lightLogo) || ''
-  return { displayName, logo }
+export function validateChannelSettings(settings: string): boolean {
+  if (!settings || settings.trim() === '') {
+    return true
+  }
+  try {
+    JSON.parse(settings)
+    return true
+  } catch {
+    return false
+  }
 }
 
 // ============================================================================
 // Balance Formatting
 // ============================================================================
+
+/**
+ * Format balance with currency symbol
+ */
+export function formatBalance(balance: number | null | undefined): string {
+  if (balance == null || Number.isNaN(balance)) {
+    return '-'
+  }
+  return formatCurrencyFromUSD(balance, {
+    digitsLarge: 2,
+    digitsSmall: 4,
+    abbreviate: false,
+  })
+}
 
 /**
  * Get balance status color
@@ -443,13 +487,120 @@ export function formatTimestamp(timestamp: number): string {
 // Quota Formatting
 // ============================================================================
 
+/** Format quota units using the global currency display configuration. */
+export function formatQuota(quota: number): string {
+  return formatQuotaWithCurrency(quota, {
+    digitsLarge: 2,
+    digitsSmall: 4,
+    abbreviate: true,
+  })
+}
+
 // ============================================================================
 // Priority & Weight Utilities
 // ============================================================================
 
+/**
+ * Get priority display value
+ */
+export function getPriorityDisplay(
+  priority: number | null | undefined
+): string {
+  if (priority === null || priority === undefined) {
+    return '0'
+  }
+  return String(priority)
+}
+
+/**
+ * Get weight display value
+ */
+export function getWeightDisplay(weight: number | null | undefined): string {
+  if (weight === null || weight === undefined) {
+    return '0'
+  }
+  return String(weight)
+}
+
 // ============================================================================
 // Validation Utilities
 // ============================================================================
+
+/**
+ * Validate channel name
+ */
+export function validateChannelName(name: string): boolean {
+  return name.trim().length > 0
+}
+
+/**
+ * Validate API key format
+ */
+export function validateApiKey(key: string): boolean {
+  return key.trim().length > 0
+}
+
+/**
+ * Validate models list
+ */
+export function validateModels(models: string): boolean {
+  return parseModelsList(models).length > 0
+}
+
+/**
+ * Validate groups list
+ */
+export function validateGroups(groups: string): boolean {
+  return parseGroupsList(groups).length > 0
+}
+
+/**
+ * Check if channel needs attention (low balance, auto-disabled, etc.)
+ */
+export function channelNeedsAttention(channel: Channel): boolean {
+  // Auto-disabled
+  if (channel.status === 3) {
+    return true
+  }
+
+  // Low balance (less than $1)
+  if (channel.balance > 0 && channel.balance < 1) {
+    return true
+  }
+
+  // Multi-key channel with all keys disabled
+  if (
+    channel.channel_info?.is_multi_key &&
+    channel.channel_info.multi_key_status_list &&
+    Object.keys(channel.channel_info.multi_key_status_list).length >=
+      channel.channel_info.multi_key_size
+  ) {
+    return true
+  }
+
+  return false
+}
+
+/**
+ * Get attention reason for channel
+ */
+export function getAttentionReason(channel: Channel): string | null {
+  if (channel.status === 3) {
+    return 'Auto-disabled'
+  }
+  if (channel.balance > 0 && channel.balance < 1) {
+    return 'Low balance'
+  }
+  if (
+    channel.channel_info?.is_multi_key &&
+    channel.channel_info.multi_key_status_list &&
+    Object.keys(channel.channel_info.multi_key_status_list).length >=
+      channel.channel_info.multi_key_size
+  ) {
+    return 'All keys disabled'
+  }
+  return null
+}
 
 // ============================================================================
 // Tag Aggregation Utilities
@@ -627,51 +778,4 @@ export function deduplicateKeys(keysText: string): {
  */
 export function getKeyPromptForType(type: number): string {
   return TYPE_TO_KEY_PROMPT[type] || 'Enter API key for this channel'
-}
-
-// Operator-defined tier order for the families that have more than one
-// variant. Families not listed here keep the previous alphabetical order.
-const UTERAPI_GROUP_TIER_ORDER: Record<string, readonly string[]> = {
-  'Claude Code': ['经济', '福利', '标准', '高级'],
-  Codex: ['标准', '高级', '企业'],
-}
-
-/**
- * Sort Uter-API billing groups by model family so every variant of the same
- * model stays together. The family is the text before `·`; labels without the
- * separator are treated as a family of their own. Within Claude Code and Codex
- * the variants follow the operator-defined tier order instead of the label's
- * alphabetical order.
- */
-export function sortUterapiGroupSlots<T extends { label: string }>(
-  slots: readonly T[]
-): T[] {
-  const collator = new Intl.Collator('en', {
-    sensitivity: 'base',
-    numeric: true,
-  })
-  const familyOf = (label: string) => {
-    const separatorIndex = label.indexOf('·')
-    const family =
-      separatorIndex === -1 ? label : label.slice(0, separatorIndex)
-    return family.trim()
-  }
-  const tierRank = (family: string, label: string): number => {
-    const tiers = UTERAPI_GROUP_TIER_ORDER[family]
-    if (!tiers) return -1
-    const detail = label.slice(label.indexOf('·') + 1).trim()
-    const rank = tiers.findIndex((tier) => detail.startsWith(tier))
-    return rank === -1 ? tiers.length : rank
-  }
-
-  return [...slots].sort((left, right) => {
-    const leftFamily = familyOf(left.label)
-    const rightFamily = familyOf(right.label)
-    const familyOrder = collator.compare(leftFamily, rightFamily)
-    if (familyOrder !== 0) return familyOrder
-    const rankOrder =
-      tierRank(leftFamily, left.label) - tierRank(rightFamily, right.label)
-    if (rankOrder !== 0) return rankOrder
-    return collator.compare(left.label, right.label)
-  })
 }

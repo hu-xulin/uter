@@ -221,6 +221,9 @@ export type AuthSettings = {
   'passkey.attachment_preference': '' | 'platform' | 'cross-platform'
   AdminAccount: string
   AdminPassword: string
+  // Uter-Bailian 阿里云 AccessKey：与渠道设置共享同一组 option key。
+  'channel_provider.uterbailian.access_key_id': string
+  'channel_provider.uterbailian.access_key_secret': string
 }
 
 export type ContentSettings = {

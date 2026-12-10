@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { LucideProvider } from 'lucide-react'
+import { LucideProvider } from '@/components/ui/hugeicon-adapter'
 
 /**
  * 图标基线（规范 §2.2，2026-10-28 13:24 版）。

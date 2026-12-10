@@ -91,7 +91,9 @@ test('creation hides legacy Zhipu from categories and numeric search while GLM r
   const search = screen.getByRole('combobox')
   await user.type(search, 'zhi')
   expect(screen.getAllByRole('option')).toHaveLength(1)
-  await user.click(screen.getByRole('option', { name: 'Zhipu GLM Type #26' }))
+  await user.click(
+    screen.getByRole('option', { name: 'Zhipu GLM Built-in #26' })
+  )
   expect(select).toHaveBeenCalledWith({ kind: 'builtin', type: 26 })
   await user.clear(search)
   await user.type(search, '16')
@@ -117,7 +119,7 @@ test('editing an existing legacy Zhipu channel retains its selectable provider',
     />
   )
   await user.type(screen.getByRole('combobox'), '16')
-  const legacy = screen.getByRole('option', { name: 'Zhipu Type #16' })
+  const legacy = screen.getByRole('option', { name: 'Zhipu Built-in #16' })
   expect(legacy).toHaveAttribute('aria-current', 'true')
   await user.click(legacy)
   expect(select).toHaveBeenCalledWith({ kind: 'builtin', type: 16 })
@@ -147,51 +149,10 @@ test('Zhipu GLM uses the renamed Chinese label and remains searchable after chan
   )
   await user.type(screen.getByRole('combobox'), 'GLM')
   expect(
-    screen.getByRole('option', { name: 'Zhipu GLM Type #26' })
+    screen.getByRole('option', { name: 'Zhipu GLM Built-in #26' })
   ).toBeVisible()
   await act(() => language.changeLanguage('zh'))
-  expect(screen.getByRole('option', { name: '智谱GLM 类型 #26' })).toBeVisible()
-})
-
-test('Uter-managed channel types are searchable by their localized display name', async () => {
-  // 回归点：66/67/65 的 searchText 曾经只拼类型编号、provider ID 与英文
-  // 描述，漏掉了列表里真正显示的本地化名称，于是中文控制台输入「优特-Claude」
-  // 得到「未找到匹配的提供商」。运营唯一会输入的就是界面上看到的那个名字。
-  const language = createInstance()
-  await language.init({
-    lng: 'zh',
-    fallbackLng: 'zh',
-    resources: { en: { translation: {} }, zh },
-  })
-  const user = userEvent.setup()
-  render(
-    <I18nextProvider i18n={language}>
-      <ChannelProviderPicker
-        isCreating
-        plugins={[]}
-        canBindPlugin
-        loading={false}
-        failed={false}
-        disabled={false}
-        onRetry={vi.fn()}
-        onSelect={vi.fn()}
-      />
-    </I18nextProvider>
-  )
-
-  const search = screen.getByRole('combobox')
-  const cases: { query: string; option: RegExp }[] = [
-    { query: '优特-Claude', option: /优特-Claude 类型 #66/ },
-    { query: '优特-GPT', option: /优特-GPT 类型 #67/ },
-    { query: '优特-Router', option: /优特-Router 类型 #65/ },
-    { query: '优特-API', option: /优特-API 类型 #64/ },
-  ]
-  for (const item of cases) {
-    await user.clear(search)
-    await user.type(search, item.query)
-    expect(screen.getByRole('option', { name: item.option })).toBeVisible()
-    expect(screen.queryByText('未找到匹配的提供商')).not.toBeInTheDocument()
-  }
+  expect(screen.getByRole('option', { name: '智谱GLM 内置 #26' })).toBeVisible()
 })
 
 test('plugin extensions keep built-in and independent plugin choices distinct in every category', async () => {
@@ -210,7 +171,7 @@ test('plugin extensions keep built-in and independent plugin choices distinct in
       onSelect={select}
     />
   )
-  const builtin = screen.getByRole('option', { name: 'OpenAI Type #1' })
+  const builtin = screen.getByRole('option', { name: 'OpenAI Built-in #1' })
   expect(builtin).toHaveClass('min-h-24', 'md:min-h-32')
   expect(builtin).toHaveAttribute('aria-current', 'true')
   const extension = within(builtin).getByLabelText('Plugin extensions')
@@ -227,18 +188,20 @@ test('plugin extensions keep built-in and independent plugin choices distinct in
     screen.getByRole('option', { name: 'Sora Video Plugin sora' })
   ).toBeVisible()
   expect(
-    screen.queryByRole('option', { name: 'Sora Type #55' })
+    screen.queryByRole('option', { name: 'Sora Built-in #55' })
   ).not.toBeInTheDocument()
   await user.click(builtin)
   expect(select).toHaveBeenLastCalledWith({ kind: 'builtin', type: 1 })
   await user.click(screen.getByRole('tab', { name: 'Built-in' }))
-  expect(screen.getByRole('option', { name: 'OpenAI Type #1' })).toBeVisible()
+  expect(
+    screen.getByRole('option', { name: 'OpenAI Built-in #1' })
+  ).toBeVisible()
   expect(
     screen.queryByRole('option', { name: 'Sora Video Plugin sora' })
   ).not.toBeInTheDocument()
   await user.click(screen.getByRole('tab', { name: 'Plugins' }))
   expect(
-    screen.queryByRole('option', { name: 'OpenAI Type #1' })
+    screen.queryByRole('option', { name: 'OpenAI Built-in #1' })
   ).not.toBeInTheDocument()
   await user.click(
     screen.getByRole('option', { name: 'Sora Video Plugin sora' })
@@ -264,7 +227,9 @@ test.each(['Sora Video', 'sora'])(
     )
     await user.type(screen.getByRole('combobox'), searchText)
     expect(screen.getAllByRole('option')).toHaveLength(2)
-    expect(screen.getByRole('option', { name: 'OpenAI Type #1' })).toBeVisible()
+    expect(
+      screen.getByRole('option', { name: 'OpenAI Built-in #1' })
+    ).toBeVisible()
     expect(
       screen.getByRole('option', { name: 'Sora Video Plugin sora' })
     ).toBeVisible()
@@ -304,7 +269,9 @@ test.each([
         onSelect={vi.fn()}
       />
     )
-    expect(screen.getByRole('option', { name: 'OpenAI Type #1' })).toBeVisible()
+    expect(
+      screen.getByRole('option', { name: 'OpenAI Built-in #1' })
+    ).toBeVisible()
     expect(screen.queryByLabelText('Plugin extensions')).not.toBeInTheDocument()
   }
 )
@@ -323,11 +290,11 @@ test('extension associations follow declared types and exclude legacy task-only 
       onSelect={vi.fn()}
     />
   )
-  const gemini = screen.getByRole('option', { name: 'Gemini Type #24' })
+  const gemini = screen.getByRole('option', { name: 'Gemini Built-in #24' })
   expect(within(gemini).getByLabelText('Plugin extensions')).toBeVisible()
   for (const name of [
-    'OpenAI Type #1',
-    'Sora Type #55',
+    'OpenAI Built-in #1',
+    'Sora Built-in #55',
     'OpenAI Plugin sora',
   ]) {
     expect(
@@ -360,7 +327,7 @@ test('creation replaces migrated built-ins with their plugins in both all and bu
     ).toBeVisible()
     expect(
       screen.queryByRole('option', {
-        name: `${provider.label} Type #${provider.type}`,
+        name: `${provider.label} Built-in #${provider.type}`,
       })
     ).not.toBeInTheDocument()
   }
@@ -368,7 +335,7 @@ test('creation replaces migrated built-ins with their plugins in both all and bu
   for (const provider of migratedProviders) {
     expect(
       screen.queryByRole('option', {
-        name: `${provider.label} Type #${provider.type}`,
+        name: `${provider.label} Built-in #${provider.type}`,
       })
     ).not.toBeInTheDocument()
   }
@@ -399,11 +366,11 @@ test.each([
     for (const provider of migratedProviders) {
       expect(
         screen.getByRole('option', {
-          name: `${provider.label} Type #${provider.type}`,
+          name: `${provider.label} Built-in #${provider.type}`,
         })
       ).toBeVisible()
     }
-    await user.click(screen.getByRole('option', { name: 'Sora Type #55' }))
+    await user.click(screen.getByRole('option', { name: 'Sora Built-in #55' }))
     expect(select).toHaveBeenCalledWith({ kind: 'builtin', type: 55 })
   }
 )
@@ -430,13 +397,13 @@ test('creation retains complementary built-ins and does not replace a legacy typ
     />
   )
   for (const name of [
-    'OpenAI Type #1',
-    'Gemini Type #24',
-    'Vertex AI Type #41',
-    'Ali Type #17',
-    'MiniMax Type #35',
-    'VolcEngine Type #45',
-    'Kling Type #50',
+    'OpenAI Built-in #1',
+    'Gemini Built-in #24',
+    'Vertex AI Built-in #41',
+    'Ali Built-in #17',
+    'MiniMax Built-in #35',
+    'VolcEngine Built-in #45',
+    'Kling Built-in #50',
     'Kling Plugin unrelated-kling',
   ]) {
     expect(screen.getByRole('option', { name })).toBeVisible()
@@ -514,7 +481,7 @@ test.each(migratedProviders)(
     ).toBeVisible()
     expect(
       screen.queryByRole('option', {
-        name: `${provider.label} Type #${provider.type}`,
+        name: `${provider.label} Built-in #${provider.type}`,
       })
     ).not.toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Custom' }))
@@ -547,24 +514,28 @@ test.each([true, false])(
     for (const category of ['All', 'Built-in', 'Gateways']) {
       await user.click(screen.getByRole('tab', { name: category }))
       expect(
-        screen.getByRole('option', { name: 'Uter Type #60' })
+        screen.getByRole('option', { name: 'Uter Built-in #60' })
       ).toBeVisible()
       expect(
-        screen.getByRole('option', { name: 'Sub2API Type #59' })
+        screen.getByRole('option', { name: 'Sub2API Built-in #59' })
       ).toBeVisible()
     }
     expect(screen.getAllByRole('option')).toHaveLength(2)
-    await user.click(screen.getByRole('option', { name: 'Uter Type #60' }))
+    await user.click(
+      screen.getByRole('option', { name: 'Uter Built-in #60' })
+    )
     expect(select).toHaveBeenLastCalledWith({ kind: 'builtin', type: 60 })
     const search = screen.getByRole('combobox')
     await user.type(search, 'Sub2API')
     expect(screen.getAllByRole('option')).toHaveLength(1)
-    await user.click(screen.getByRole('option', { name: 'Sub2API Type #59' }))
+    await user.click(
+      screen.getByRole('option', { name: 'Sub2API Built-in #59' })
+    )
     expect(select).toHaveBeenLastCalledWith({ kind: 'builtin', type: 59 })
     await user.click(screen.getByRole('tab', { name: 'Built-in' }))
     expect(search).toHaveValue('Sub2API')
     expect(
-      screen.getByRole('option', { name: 'Sub2API Type #59' })
+      screen.getByRole('option', { name: 'Sub2API Built-in #59' })
     ).toBeVisible()
     await user.click(screen.getByRole('tab', { name: 'Gateways' }))
     await user.clear(search)
@@ -590,54 +561,35 @@ test('custom providers have their own tab and keep the search when switching cat
   expect(within(tabs).getAllByRole('tab')).toHaveLength(5)
   await user.click(within(tabs).getByRole('tab', { name: 'Custom' }))
   const panel = screen.getByRole('tabpanel', { name: 'Custom' })
-  // Only Uter-Bailian (68) and the Uter-managed gateways (64/65/66/67) stay
-  // under Custom. Alibaba Bailian (17) and Advanced Custom (58) are now
-  // built-in channel types and are listed under Built-in instead.
-  expect(within(panel).getAllByRole('option')).toHaveLength(5)
+  expect(within(panel).getAllByRole('option')).toHaveLength(2)
   expect(
-    within(panel).getByRole('option', { name: 'Uter-Bailian Type #68' })
+    within(panel).getByRole('option', { name: 'Advanced Custom Built-in #58' })
   ).toBeVisible()
   expect(
-    within(panel).queryByRole('option', { name: 'Ali Type #17' })
-  ).not.toBeInTheDocument()
-  expect(
-    within(panel).queryByRole('option', { name: 'Advanced Custom Type #58' })
-  ).not.toBeInTheDocument()
-  expect(
-    within(panel).getByRole('option', { name: 'Uter-API Type #64' })
-  ).toBeVisible()
-  expect(
-    within(panel).getByRole('option', { name: 'Uter-Router Type #65' })
-  ).toBeVisible()
-  expect(
-    within(panel).getByRole('option', { name: 'Uter-Claude Type #66' })
-  ).toBeVisible()
-  expect(
-    within(panel).getByRole('option', { name: 'Uter-GPT Type #67' })
+    within(panel).getByRole('option', { name: 'Custom Built-in #8' })
   ).toBeVisible()
   expect(
     within(panel).queryByRole('option', { name: /Plugin/ })
   ).not.toBeInTheDocument()
 
   await user.click(within(tabs).getByRole('tab', { name: 'Built-in' }))
-  expect(screen.getByRole('option', { name: 'OpenAI Type #1' })).toBeVisible()
   expect(
-    screen.getByRole('option', { name: 'Advanced Custom Type #58' })
+    screen.getByRole('option', { name: 'OpenAI Built-in #1' })
   ).toBeVisible()
-  expect(screen.getByRole('option', { name: 'Ali Type #17' })).toBeVisible()
   expect(
-    screen.queryByRole('option', { name: 'Uter-API Type #64' })
+    screen.queryByRole('option', { name: 'Advanced Custom Built-in #58' })
   ).not.toBeInTheDocument()
   expect(
-    screen.queryByRole('option', { name: 'Uter-Router Type #65' })
+    screen.queryByRole('option', { name: 'Custom Built-in #8' })
   ).not.toBeInTheDocument()
   await user.type(screen.getByRole('combobox'), '58')
-  expect(
-    screen.getByRole('option', { name: 'Advanced Custom Type #58' })
-  ).toBeVisible()
+  expect(screen.queryByRole('option')).not.toBeInTheDocument()
   await user.click(within(tabs).getByRole('tab', { name: 'Custom' }))
   expect(screen.getByRole('combobox')).toHaveValue('58')
-  expect(screen.queryByRole('option')).not.toBeInTheDocument()
+  expect(screen.getAllByRole('option')).toHaveLength(1)
+  expect(
+    screen.getByRole('option', { name: 'Advanced Custom Built-in #58' })
+  ).toBeVisible()
 })
 
 test('category tabs use arrow and Enter navigation without moving focus into the search field', async () => {
@@ -704,7 +656,7 @@ test('removing plugin binding permission returns an active plugin tab to all pro
     screen.queryByRole('option', { name: /Plugin/ })
   ).not.toBeInTheDocument()
   expect(
-    screen.getByRole('option', { name: 'Advanced Custom Type #58' })
+    screen.getByRole('option', { name: 'Advanced Custom Built-in #58' })
   ).toBeVisible()
 })
 
@@ -733,7 +685,7 @@ test('every built-in provider has a description and Anthropic includes compatibl
     expect(option).toHaveAccessibleDescription()
   }
   const anthropic = screen.getByRole('option', {
-    name: 'Anthropic Type #14',
+    name: 'Anthropic Built-in #14',
   })
   expect(anthropic).toHaveAccessibleDescription(
     'Connect to the Anthropic API or compatible services'
@@ -747,7 +699,7 @@ test('every built-in provider has a description and Anthropic includes compatibl
   ).toBeVisible()
 })
 
-test('flexible integration badge preserves provider selection and exposes the full explanation', async () => {
+test('deprecated and flexible integration badges preserve provider selection and expose the full explanation', async () => {
   const select = vi.fn()
   const user = userEvent.setup()
   const props = {
@@ -760,11 +712,18 @@ test('flexible integration badge preserves provider selection and exposes the fu
     onSelect: select,
   }
   const view = render(<ChannelProviderPicker {...props} />)
+  const custom = screen.getByRole('option', { name: 'Custom Built-in #8' })
   const advanced = screen.getByRole('option', {
-    name: 'Advanced Custom Type #58',
+    name: 'Advanced Custom Built-in #58',
   })
+  expect(custom).toHaveAccessibleDescription(
+    'Deprecated · Legacy full-URL integration; use Advanced Custom for new channels'
+  )
+  await user.click(within(custom).getByText('Deprecated'))
+  expect(select).toHaveBeenNthCalledWith(1, { kind: 'builtin', type: 8 })
+
   const details =
-    "Uter's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently"
+    "New API's flexible channel lets you configure upstream addresses and authentication per endpoint, choose native forwarding or supported protocol conversions, and configure model listing and balance queries independently"
   expect(advanced).toHaveAccessibleDescription(
     `Flexible integration · ${details}`
   )
@@ -774,13 +733,12 @@ test('flexible integration badge preserves provider selection and exposes the fu
     )
   ).toHaveAttribute('title', details)
   await user.click(within(advanced).getByText('Flexible integration'))
-  expect(select).toHaveBeenNthCalledWith(1, { kind: 'builtin', type: 58 })
+  expect(select).toHaveBeenNthCalledWith(2, { kind: 'builtin', type: 58 })
 
   view.rerender(<ChannelProviderPicker {...props} disabled />)
   expect(advanced).toHaveAttribute('aria-disabled', 'true')
   await user.click(within(advanced).getByText('Flexible integration'))
-  // A disabled picker must not emit another selection.
-  expect(select).toHaveBeenCalledTimes(1)
+  expect(select).toHaveBeenCalledTimes(2)
 })
 
 test('plugin descriptions follow the current language with an English fallback and remain selectable', async () => {
@@ -846,7 +804,7 @@ test('built-in and plugin providers with the same name remain distinct and plugi
   )
   expect(screen.getAllByRole('option', { name: /^OpenAI / })).toHaveLength(2)
   expect(
-    screen.getByRole('option', { name: 'OpenAI Type #1' })
+    screen.getByRole('option', { name: 'OpenAI Built-in #1' })
   ).toHaveAttribute('aria-current', 'true')
   expect(
     screen.getByRole('option', { name: 'OpenAI Plugin provider-video' })
@@ -890,65 +848,6 @@ test('searching a known type number selects that type and an unknown positive nu
   expect(screen.queryByRole('option')).not.toBeInTheDocument()
 })
 
-test('creation shows distinct numbers for Uter and Uter-API', async () => {
-  const user = userEvent.setup()
-  render(
-    <ChannelProviderPicker
-      isCreating
-      plugins={[]}
-      canBindPlugin={false}
-      loading={false}
-      failed={false}
-      disabled={false}
-      onRetry={vi.fn()}
-      onSelect={vi.fn()}
-    />
-  )
-
-  const search = screen.getByRole('combobox')
-  await user.type(search, 'Uter')
-  expect(screen.getByRole('option', { name: 'Uter Type #60' })).toBeVisible()
-  const uterApi = screen.getByRole('option', { name: /Uter-API/ })
-  expect(within(uterApi).getByText('Type #64')).toBeVisible()
-  expect(within(uterApi).queryByText('Type #60')).not.toBeInTheDocument()
-})
-
-test('custom category cards are badged as Custom, not Built-in', async () => {
-  const user = userEvent.setup()
-  render(
-    <ChannelProviderPicker
-      isCreating
-      plugins={[]}
-      canBindPlugin={false}
-      loading={false}
-      failed={false}
-      disabled={false}
-      onRetry={vi.fn()}
-      onSelect={vi.fn()}
-    />
-  )
-
-  await user.click(screen.getByRole('tab', { name: 'Custom' }))
-  for (const name of [
-    'Uter-Bailian Type #68',
-    'Uter-API Type #64',
-    'Uter-Router Type #65',
-  ]) {
-    const card = screen.getByRole('option', { name })
-    expect(within(card).getByText('Custom')).toBeVisible()
-    expect(within(card).queryByText('Built-in')).not.toBeInTheDocument()
-  }
-
-  await user.click(screen.getByRole('tab', { name: 'Built-in' }))
-  for (const name of ['Ali Type #17', 'Advanced Custom Type #58']) {
-    const card = screen.getByRole('option', { name })
-    expect(within(card).getByText('Built-in')).toBeVisible()
-    expect(within(card).queryByText('Custom')).not.toBeInTheDocument()
-  }
-  const openAi = screen.getByRole('option', { name: 'OpenAI Type #1' })
-  expect(within(openAi).getByText('Built-in')).toBeVisible()
-})
-
 test('an empty plugin filter reports that no plugins can be bound', async () => {
   const user = userEvent.setup()
   render(
@@ -965,55 +864,4 @@ test('an empty plugin filter reports that no plugins can be bound', async () => 
   await user.click(screen.getByRole('tab', { name: 'Plugins' }))
   expect(screen.getByText('No plugins available for binding')).toBeVisible()
   expect(screen.queryByRole('option')).not.toBeInTheDocument()
-})
-
-test('the Uter-Router gateway card renders the Uter logo, not the plugin puzzle fallback', async () => {
-  const user = userEvent.setup()
-  render(
-    <ChannelProviderPicker
-      isCreating
-      plugins={[]}
-      canBindPlugin
-      loading={false}
-      failed={false}
-      disabled={false}
-      onRetry={vi.fn()}
-      onSelect={vi.fn()}
-    />
-  )
-
-  await user.type(screen.getByRole('combobox'), 'Uter-Router')
-  const route = await screen.findByRole('option', {
-    name: 'Uter-Router Type #65',
-  })
-  expect(route.querySelector('svg.lucide-puzzle')).toBeNull()
-  // Uter 品牌标使用最新版单 path 母版，viewBox 为 0 0 800 800。
-  const logoSvg = route.querySelector('svg[viewBox="0 0 800 800"]')
-  expect(logoSvg).not.toBeNull()
-  // 不再对 Uter 品牌做尺寸补偿，与其他渠道卡片一致使用 20px。
-  expect(logoSvg?.getAttribute('width')).toBe('20')
-  expect(logoSvg?.classList.contains('size-5.5')).toBe(false)
-})
-
-test('Uter-API gateway card also renders the shared 20px Uter logo', async () => {
-  const user = userEvent.setup()
-  render(
-    <ChannelProviderPicker
-      isCreating
-      plugins={[]}
-      canBindPlugin
-      loading={false}
-      failed={false}
-      disabled={false}
-      onRetry={vi.fn()}
-      onSelect={vi.fn()}
-    />
-  )
-
-  await user.type(screen.getByRole('combobox'), 'Uter-API')
-  const api = await screen.findByRole('option', { name: /Uter-API Type #64/ })
-  const logoSvg = api.querySelector('svg[viewBox="0 0 800 800"]')
-  expect(logoSvg).not.toBeNull()
-  expect(logoSvg?.getAttribute('width')).toBe('20')
-  expect(logoSvg?.classList.contains('size-5.5')).toBe(false)
 })

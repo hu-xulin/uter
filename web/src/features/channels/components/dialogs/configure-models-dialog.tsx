@@ -32,9 +32,6 @@ type ConfigureModelsDialogProps = {
   models: string[]
   plugins?: TaskPluginOption[]
   initialPluginKey?: string
-  substitutedModels?: Record<string, string>
-  /** 已确认的价格缺失（无官方价/无渠道价），按归一化模型名索引。 */
-  priceAnomalies?: Record<string, string[]>
   onOpenChange: (open: boolean) => void
   onApply: (models: string[]) => void
   /** Called after the selection is applied when the user starts a redirect for a model. */
@@ -80,8 +77,6 @@ export function ConfigureModelsDialog(props: ConfigureModelsDialogProps) {
       onChange={setSelected}
       onRedirectModel={handleRedirect}
       showChanges={false}
-      substitutedModels={props.substitutedModels}
-      priceAnomalies={props.priceAnomalies}
       summaryText={
         plugins.length > 0
           ? t('Selected {{selected}} / {{total}}', {

@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, Trash2 } from 'lucide-react'
 import { useMemo } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -32,6 +31,8 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { FormLabelTierProvider } from '@/components/ui/form-label-tier'
+import { Plus, Trash2 } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
@@ -327,16 +328,23 @@ export function EmailSettingsSection({
                     disabled={isSaving}
                     className='grid-cols-1 gap-3 sm:grid-cols-2'
                   >
+                    {/* UDS8-S20 §2/§8：选中态不能只靠 16px 的 radio 圆点表达，
+                        卡片本身必须给出品牌描边 + 浅底；UDS8-S19 §3 要求单选项
+                        文字显式声明 default 档，否则会继承设置页 field 档
+                        （16/600），与旁边 14/500 的普通标签不同号。
+                        UDS8-S07 §2 规则 3：Card 圆角为 xl（10px），不是 lg（8px）。 */}
                     <Label
-                      className='flex cursor-pointer items-center gap-3 rounded-lg border p-4'
+                      className='has-data-checked:border-primary has-data-checked:bg-primary-subtle hover:bg-muted/40 flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50'
                       htmlFor='email-provider-smtp'
+                      tier='default'
                     >
                       <RadioGroupItem value='smtp' id='email-provider-smtp' />
                       SMTP
                     </Label>
                     <Label
-                      className='flex cursor-pointer items-center gap-3 rounded-lg border p-4'
+                      className='has-data-checked:border-primary has-data-checked:bg-primary-subtle hover:bg-muted/40 flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50'
                       htmlFor='email-provider-resend'
+                      tier='default'
                     >
                       <RadioGroupItem
                         value='resend'
@@ -603,10 +611,16 @@ export function EmailSettingsSection({
                   {fields.map((fieldItem, index) => (
                     <div
                       key={fieldItem.id}
-                      className='space-y-4 rounded-lg border p-4'
+                      className='space-y-4 rounded-xl border p-4'
                     >
                       <div className='flex items-center justify-between gap-2'>
-                        <Label tier='default'>
+                        {/* UDS8-S16 信息层级：每张账号卡是一个配置项组，卡片
+                            标题必须 ≥ 卡内字段标签。此前标题显式降到 default
+                            （14/500），而卡内 FormLabel 继承 field（16/600），
+                            出现「标题比自己的字段还小」的倒挂；这里让标题继承
+                            field（16/600），卡内字段由下方 Provider 降为 row
+                            （14/600），形成 16/600 → 14/600 → 14/400 三层。 */}
+                        <Label>
                           {t('Account {{index}}', { index: index + 1 })}
                           {(() => {
                             const row = form.getValues(
@@ -635,110 +649,114 @@ export function EmailSettingsSection({
                           <Trash2 />
                         </Button>
                       </div>
-                      <div className='grid gap-4 sm:grid-cols-2'>
-                        <FormField
-                          control={form.control}
-                          name={`SMTPAccounts.${index}.account`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>{t('Sender account')}</FormLabel>
-                              <FormControl>
-                                <Input
-                                  autoComplete='off'
-                                  type='email'
-                                  mono
-                                  placeholder='info@uter.ai'
-                                  disabled={isSaving}
-                                  {...field}
-                                />
-                              </FormControl>
-                              <FormDescription>
-                                {t(
-                                  'Account used when authenticating with the SMTP server'
-                                )}
-                              </FormDescription>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name={`SMTPAccounts.${index}.from`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>{t('From Address')}</FormLabel>
-                              <FormControl>
-                                <Input
-                                  autoComplete='off'
-                                  mono
-                                  placeholder={t('Uter <noreply@example.com>')}
-                                  disabled={isSaving}
-                                  {...field}
-                                />
-                              </FormControl>
-                              <FormDescription>
-                                {t(
-                                  'Display name and email used in outgoing messages'
-                                )}
-                              </FormDescription>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name={`SMTPAccounts.${index}.dailyLimit`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>{t('Daily send limit')}</FormLabel>
-                              <FormControl>
-                                <Input
-                                  autoComplete='off'
-                                  type='number'
-                                  min={0}
-                                  disabled={isSaving}
-                                  {...field}
-                                  onChange={(event) =>
-                                    field.onChange(event.target.value)
-                                  }
-                                />
-                              </FormControl>
-                              <FormDescription>
-                                {t(
-                                  '0 uses the default limit of 400 emails per day.'
-                                )}
-                              </FormDescription>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name={`SMTPAccounts.${index}.token`}
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>
-                                {t('Password / Access Token')}
-                              </FormLabel>
-                              <FormControl>
-                                <SecretInput
-                                  optionKey={`SMTPAccounts.${index}.token`}
-                                  value={field.value ?? ''}
-                                  onChange={field.onChange}
-                                  disabled={isSaving}
-                                  placeholder={t('Enter new token to update')}
-                                />
-                              </FormControl>
-                              <FormDescription>
-                                {t(
-                                  'Leave blank to keep the existing credential'
-                                )}
-                              </FormDescription>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </div>
+                      <FormLabelTierProvider tier='row'>
+                        <div className='grid gap-4 sm:grid-cols-2'>
+                          <FormField
+                            control={form.control}
+                            name={`SMTPAccounts.${index}.account`}
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>{t('Sender account')}</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    autoComplete='off'
+                                    type='email'
+                                    mono
+                                    placeholder='info@uter.ai'
+                                    disabled={isSaving}
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <FormDescription>
+                                  {t(
+                                    'Account used when authenticating with the SMTP server'
+                                  )}
+                                </FormDescription>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name={`SMTPAccounts.${index}.from`}
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>{t('From Address')}</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    autoComplete='off'
+                                    mono
+                                    placeholder={t(
+                                      'Uter <noreply@example.com>'
+                                    )}
+                                    disabled={isSaving}
+                                    {...field}
+                                  />
+                                </FormControl>
+                                <FormDescription>
+                                  {t(
+                                    'Display name and email used in outgoing messages'
+                                  )}
+                                </FormDescription>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name={`SMTPAccounts.${index}.dailyLimit`}
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>{t('Daily send limit')}</FormLabel>
+                                <FormControl>
+                                  <Input
+                                    autoComplete='off'
+                                    type='number'
+                                    min={0}
+                                    disabled={isSaving}
+                                    {...field}
+                                    onChange={(event) =>
+                                      field.onChange(event.target.value)
+                                    }
+                                  />
+                                </FormControl>
+                                <FormDescription>
+                                  {t(
+                                    '0 uses the default limit of 400 emails per day.'
+                                  )}
+                                </FormDescription>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={form.control}
+                            name={`SMTPAccounts.${index}.token`}
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>
+                                  {t('Password / Access Token')}
+                                </FormLabel>
+                                <FormControl>
+                                  <SecretInput
+                                    optionKey={`SMTPAccounts.${index}.token`}
+                                    value={field.value ?? ''}
+                                    onChange={field.onChange}
+                                    disabled={isSaving}
+                                    placeholder={t('Enter new token to update')}
+                                  />
+                                </FormControl>
+                                <FormDescription>
+                                  {t(
+                                    'Leave blank to keep the existing credential'
+                                  )}
+                                </FormDescription>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                      </FormLabelTierProvider>
                     </div>
                   ))}
                 </div>
@@ -760,7 +778,14 @@ export function EmailSettingsSection({
                   {t('Add sender account')}
                 </Button>
                 {form.formState.errors.SMTPAccounts?.root?.message && (
-                  <p className='text-destructive text-sm'>
+                  // UDS8-S19 §4 / §9、UDS8-S21 §7：错误必须可被读屏播报，
+                  // 不能只靠红色文字；`data-slot='form-message'` 同时让提交
+                  // 失败时的「聚焦第一个错误」逻辑能定位到这条组级错误。
+                  <p
+                    role='alert'
+                    data-slot='form-message'
+                    className='text-destructive text-sm'
+                  >
                     {form.formState.errors.SMTPAccounts.root.message}
                   </p>
                 )}

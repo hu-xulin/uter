@@ -135,3 +135,57 @@ func TestSplitCatalogModalitiesRoundTripsStoredForm(t *testing.T) {
 	require.Nil(t, splitCatalogModalities(""))
 	require.Nil(t, splitCatalogModalities(" , "))
 }
+
+// 同分重复记录必须按稳定顺序择胜。否则同一份 models.dev 响应每次建索引都可能
+// 选中不同 provider 的规格，同步预览版本号随之漂移，应用时误报上游已变化。
+func TestModelsDevCatalogIndexDeterministicForEqualFillDuplicates(t *testing.T) {
+	providers := map[string]modelsDevProvider{
+		"alpha": {Models: map[string]modelsDevModel{
+			"tie-model": {
+				Limit:       modelsDevLimit{Context: 1000, Output: 100},
+				Knowledge:   "2024-01-01",
+				ReleaseDate: "2024-02-01",
+			},
+		}},
+		"zeta": {Models: map[string]modelsDevModel{
+			"tie-model": {
+				Limit:       modelsDevLimit{Context: 2000, Output: 200},
+				Knowledge:   "2025-01-01",
+				ReleaseDate: "2025-02-01",
+			},
+		}},
+	}
+
+	var fingerprint string
+	for i := 0; i < 50; i++ {
+		index := NewModelsDevCatalogIndex(providers)
+		values, ok := index.Lookup("tie-model")
+		require.True(t, ok)
+		require.Equal(t, 1000, values.ContextLength, "equal-fill duplicates must resolve deterministically")
+		require.Equal(t, "2024-01", values.KnowledgeCutoff)
+		require.Equal(t, "2024-02", values.ReleaseDate)
+		if i == 0 {
+			fingerprint = index.Fingerprint()
+			require.NotEmpty(t, fingerprint)
+			continue
+		}
+		require.Equal(t, fingerprint, index.Fingerprint(), "index fingerprint must be stable for identical input")
+	}
+}
+
+// 两个归一化 key 长度相同且都能匹配站内模型名时，择胜规则也必须稳定。
+func TestModelsDevCatalogIndexLookupBreaksEqualLengthTies(t *testing.T) {
+	index := NewModelsDevCatalogIndex(map[string]modelsDevProvider{
+		"zeta": {Models: map[string]modelsDevModel{
+			"beta-gamma": {Limit: modelsDevLimit{Context: 2000}},
+		}},
+		"alpha": {Models: map[string]modelsDevModel{
+			"alpha-beta": {Limit: modelsDevLimit{Context: 1000}},
+		}},
+	})
+	for i := 0; i < 50; i++ {
+		values, ok := index.Lookup("alpha-beta-gamma")
+		require.True(t, ok)
+		require.Equal(t, 1000, values.ContextLength, "equal-length key ties must resolve deterministically")
+	}
+}

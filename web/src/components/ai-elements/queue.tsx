@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { ChevronDownIcon, PaperclipIcon } from 'lucide-react'
+import { ChevronDownIcon, PaperclipIcon } from '@/components/ui/hugeicon-adapter'
 import type { ComponentProps } from 'react'
 
 import { Button } from '@/components/ui/button'

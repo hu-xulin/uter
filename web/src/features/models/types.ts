@@ -35,41 +35,6 @@ export interface BoundChannel {
  */
 export type ModelSquareState = 'visible' | 'unavailable' | 'hidden' | 'partial'
 
-/**
- * How a model row relates to the `models` metadata table.
- *
- * `has`  — a row exists in the table (`id > 0`).
- * `none` — the row is synthetic: the name is configured on a channel but was
- *          never given metadata, so the API returns it with `id === 0`.
- */
-export type ModelMetadataFilter = 'has' | 'none'
-
-/**
- * How a model is priced.
- *
- * `standard`      — ordinary per-token pricing: a `ModelRatio` (plus the
- *                   optional `CompletionRatio`/cache ratios), no expression.
- * `expression`    — a billing expression drives the price: either
- *                   `billing_mode === 'tiered_expr'` with a `billing_expr`,
- *                   or a per-call `ModelPrice` that overrides ratios.
- * `unset`         — neither a ratio nor a price is configured, and the
- *                   built-in fallback does not cover the name either.
- * `unconfigured`  — nothing is configured, but a built-in default exists, so
- *                   the platform would still serve the model at the default
- *                   rate. Distinguishing this from `unset` is what tells an
- *                   admin "this is covered" apart from "this will be
- *                   rejected at relay time".
- */
-export type ModelPricingFilter =
-  | 'standard'
-  | 'dynamic'
-  | 'special_expression'
-  | 'expression'
-  | 'unset'
-  | 'unconfigured'
-  | 'loading'
-  | 'error'
-
 export interface Model {
   square_state?: ModelSquareState
   has_metadata?: boolean
@@ -210,12 +175,6 @@ export type MetadataSyncField =
   | 'endpoints'
   | 'name_rule'
   | 'status'
-  | 'context_length'
-  | 'max_output_tokens'
-  | 'knowledge_cutoff'
-  | 'release_date'
-  | 'input_modalities'
-  | 'output_modalities'
 export type MetadataSyncValues = {
   description: string
   icon: string
@@ -224,17 +183,6 @@ export type MetadataSyncValues = {
   endpoints: string
   name_rule: number
   status: number
-  /**
-   * Catalog specs sourced from models.dev. 0 / '' means the upstream does not
-   * publish this fact; the sync diff uses that to decide whether a row differs.
-   */
-  context_length: number
-  max_output_tokens: number
-  knowledge_cutoff: string
-  release_date: string
-  /** Comma-joined modality list; the pricing API splits it into an array. */
-  input_modalities: string
-  output_modalities: string
 }
 export type MetadataSyncCandidate = {
   model_name: string
@@ -260,12 +208,6 @@ export type MetadataSyncSource = {
   models_url: string
   vendors_url: string
   version: string
-  /** Second upstream providing catalog specs (context window, modalities, ...). */
-  models_dev_url?: string
-  /** Populated when the spec source failed; the copy sync still succeeds. */
-  models_dev_error?: string
-  /** How many site models got spec fields merged from models.dev. */
-  spec_match_count: number
 }
 export type MetadataSyncPreview = {
   source: MetadataSyncSource
@@ -307,6 +249,21 @@ export interface MissingModelsResponse {
   data?: string[]
 }
 
+export type ModelSquareUsage = {
+  model_name: string
+  icon?: string
+  vendor_name?: string
+  vendor_icon?: string
+  requests: number
+  tokens: number
+}
+
+export interface ModelSquareUsageResponse {
+  success: boolean
+  message?: string
+  data?: ModelSquareUsage[]
+}
+
 /**
  * Prefill groups response
  */
@@ -319,6 +276,24 @@ export interface PrefillGroupsResponse {
 // ============================================================================
 // Form Data Types
 // ============================================================================
+
+/**
+ * Model form schema
+ */
+export const modelFormSchema = z.object({
+  id: z.number().optional(),
+  model_name: z.string().min(1, 'Model name is required'),
+  description: z.string().default(''),
+  icon: z.string().default(''),
+  tags: z.array(z.string()).default([]),
+  vendor_id: z.number().optional(),
+  endpoints: z.string().default(''),
+  name_rule: z.number().min(0).max(3).default(0),
+  status: z.boolean().default(true),
+  sync_official: z.boolean().default(true),
+})
+
+export type ModelFormValues = z.infer<typeof modelFormSchema>
 
 /**
  * Vendor form schema
@@ -361,8 +336,16 @@ export type PrefillGroupFormValues = z.infer<typeof prefillGroupFormSchema>
  * Name rule type
  */
 export type NameRule = 0 | 1 | 2 | 3 // exact, prefix, contains, suffix
-// disabled, enabled
-// usage-based, per-call
+
+/**
+ * Model status type
+ */
+export type ModelStatus = 0 | 1 // disabled, enabled
+
+/**
+ * Quota type
+ */
+export type QuotaType = 0 | 1 // usage-based, per-call
 
 /**
  * Sync locale
@@ -443,5 +426,22 @@ export interface ListDeploymentsResponse {
     page?: number
     page_size?: number
     status_counts?: Record<string, number>
+  }
+}
+
+/**
+ * Deployment logs response
+ */
+export interface DeploymentLogsResponse {
+  success: boolean
+  message?: string
+  data?: {
+    logs?: Array<{
+      timestamp?: string
+      level?: string
+      message?: string
+      source?: string
+    }>
+    cursor?: string
   }
 }

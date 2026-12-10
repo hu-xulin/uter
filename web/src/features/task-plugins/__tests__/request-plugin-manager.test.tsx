@@ -55,7 +55,7 @@ vi.mock('@/components/json-code-editor', () => ({
   ),
 }))
 
-vi.mock('@/features/channels/api', () => ({
+vi.mock('@/features/channel-settings/api', () => ({
   getTaskPluginOptions: vi.fn(async () => [
     {
       key: 'demo',

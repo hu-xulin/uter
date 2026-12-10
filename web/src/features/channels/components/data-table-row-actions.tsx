@@ -33,7 +33,7 @@ import {
   Trash2,
   RefreshCw,
   Loader2,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import { useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -59,7 +59,10 @@ import {
 } from '@/lib/admin-permissions'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { MODEL_FETCHABLE_TYPES } from '../constants'
+import {
+  useChannelBalanceQueryable,
+  useChannelModelFetchable,
+} from '../hooks/use-task-plugin-option'
 import {
   channelsQueryKeys,
   handleDeleteChannel,
@@ -67,7 +70,6 @@ import {
   handleToggleChannelStatus,
   isChannelEnabled,
   isMultiKeyChannel,
-  supportsBalanceQuery,
 } from '../lib'
 import type { Channel } from '../types'
 import { ChannelRowActionsLayoutContext } from './channel-row-actions-context'
@@ -81,6 +83,8 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
   const { t } = useTranslation()
   const layout = useContext(ChannelRowActionsLayoutContext)
   const channel = row.original
+  const modelFetchable = useChannelModelFetchable(channel)
+  const balanceQueryable = useChannelBalanceQueryable(channel)
   const { setOpen, setCurrentRow, upstream } = useChannels()
   const queryClient = useQueryClient()
   const currentUser = useAuthStore((s) => s.auth.user)
@@ -179,7 +183,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
               />
             }
           >
-            <Pencil className='size-4.5' />
+            <Pencil className='size-4' />
           </TooltipTrigger>
           <TooltipContent>{t('Edit')}</TooltipContent>
         </Tooltip>
@@ -198,9 +202,9 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           }
         >
           {isTesting ? (
-            <Loader2 className='size-4.5 animate-spin' />
+            <Loader2 className='size-4 animate-spin' />
           ) : (
-            <Gauge className='size-4.5' />
+            <Gauge className='size-4' />
           )}
         </TooltipTrigger>
         <TooltipContent>{t('Test Connection')}</TooltipContent>
@@ -221,7 +225,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
               />
             }
           >
-            <PlugZap className='size-4.5' />
+            <PlugZap className='size-4' />
           </TooltipTrigger>
           <TooltipContent>{t('Test Channel Connection')}</TooltipContent>
         </Tooltip>
@@ -255,13 +259,12 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
         <DropdownMenuTrigger
           render={
             <Button
-              size='icon-sm'
               variant='ghost'
-              className='data-popup-open:bg-muted flex p-0'
+              className='data-popup-open:bg-muted flex h-(--ds-control-sm) w-(--ds-control-sm) p-0'
             />
           }
         >
-          <MoreHorizontal className='h-4.5 w-4.5' />
+          <MoreHorizontal className='h-4 w-4' />
           <span className='sr-only'>{t('Open menu')}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' className='w-48'>
@@ -283,7 +286,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           </DropdownMenuItem>
 
           {/* Query Balance */}
-          {supportsBalanceQuery(channel.type) && (
+          {balanceQueryable && (
             <DropdownMenuItem onClick={handleQueryBalance}>
               {t('Query Balance')}
               <DropdownMenuShortcut>
@@ -301,7 +304,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           </DropdownMenuItem>
 
           {/* Detect Upstream Updates (only for fetchable channel types) */}
-          {MODEL_FETCHABLE_TYPES.has(channel.type) && (
+          {modelFetchable && (
             <DropdownMenuItem
               onClick={() => upstream.detectChannelUpdates(channel)}
             >

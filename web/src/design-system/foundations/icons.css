@@ -58,9 +58,10 @@ For commercial licensing, please contact support@uter.ai
  */
 
 @layer base {
-  /* 既没有 size prop、也没有 size class 的 Lucide 图标，
-   * 兜底到默认档 18px（避免落到 Lucide 默认的 24px）。 */
-  svg.lucide {
+  /* 既没有 size prop、也没有 size class 的 UDS8 适配层图标，
+   * 兜底到默认档 18px。适配层为每个图标渲染 data-icon 属性，
+   * 用它替代原 lucide 的 svg.lucide class 作为唯一选择器。 */
+  svg[data-icon] {
     width: var(--ds-icon-size, 1.125rem);
     height: var(--ds-icon-size, 1.125rem);
   }

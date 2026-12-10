@@ -24,7 +24,8 @@ import {
   ArrowRightLeft,
   PanelLeftOpen,
   AlertCircle,
-  CheckCheck,
+  Puzzle,
+  ChevronDown,
   ClipboardPaste,
   Loader2,
   Server,
@@ -40,7 +41,7 @@ import {
   Settings,
   SlidersHorizontal,
   Wand2,
-} from 'lucide-react'
+} from '@/components/ui/hugeicon-adapter'
 import {
   type ComponentProps,
   type ReactNode,
@@ -50,16 +51,10 @@ import {
   useCallback,
   useRef,
 } from 'react'
-import {
-  type Resolver,
-  type SubmitErrorHandler,
-  useForm,
-  useWatch,
-} from 'react-hook-form'
+import { type SubmitErrorHandler, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { ConfirmDialog } from '@/components/confirm-dialog'
 import {
   sideDrawerContentClassName,
   sideDrawerFooterClassName,
@@ -76,7 +71,7 @@ import { LoadingState } from '@/components/loading-state'
 import { MultiSelect } from '@/components/multi-select'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import {
   Form,
   FormControl,
@@ -88,7 +83,6 @@ import {
 } from '@/components/ui/form'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { PopoverDescription, PopoverTitle } from '@/components/ui/popover'
 import {
   Select,
@@ -111,13 +105,10 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { useTheme } from '@/context/theme-provider'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
-import { ChannelEditChangeSummary } from '@/features/channels/components/channel-edit-change-summary'
-import { ChannelKeyDisplay } from '@/features/channels/components/channel-key-display'
-import { useSystemOptions } from '@/features/system-settings/hooks/use-system-options'
-import { useOptionalNumberField } from '@/features/system-settings/utils/numeric-field'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
+import type { PluginIconInput } from '@/features/task-plugins/lib/plugin-icon'
+import { fromRequestPluginConfigDraft } from '@/features/task-plugins/lib/request-plugins'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useHiddenClickUnlock } from '@/hooks/use-hidden-click-unlock'
 import {
@@ -130,6 +121,7 @@ import {
   type ChannelConnectionInfo,
 } from '@/lib/channel-connection-info'
 import { handleServerError } from '@/lib/handle-server-error'
+import { resolveLocalizedText } from '@/lib/localized-text'
 import { ROLE } from '@/lib/roles'
 import {
   requireServerSuccess,
@@ -140,73 +132,37 @@ import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
-  applyBailianCatalog,
-  batchChannelModelPricing,
-  createChannel,
-  createChannelDraft,
-  createUterAPIChannels,
-  deleteChannel,
-  fetchModels,
   getAllModels,
   getChannel,
-  getChannelBatchPricingConfig,
   getChannelDefaultBaseURLs,
-  getChannelModelPricing,
-  getChannelPricingSchedule,
-  getChannelUpstreamBillingGroup,
   getGroups,
   getPrefillGroups,
-  probeChannelModelSubstitutions,
-  type ModelSubstitution,
-  getUterAPIPricePreview,
-  getUterAPIPricingGroups,
   getTaskPluginOptions,
-  getUterRouteEndpoint,
-  previewChannelPrices,
-  previewSavedChannelPrices,
-  syncUterRouteUpstream,
-  refreshBailianCatalog,
   refreshCodexCredential,
-  saveChannelBatchPricingConfig,
-  type ChannelBatchPricingConfig,
-  type ChannelPricingSchedule,
-  saveChannelUpstreamConsoleCredentials,
-  setChannelPricingSchedule,
-  syncChannelUpstreamPrices,
-  updateChannel,
 } from '../../api'
 import {
   ADD_MODE_OPTIONS,
   CLAUDE_FIELD_PASSTHROUGH_TYPES,
   CHANNEL_STATUS_LABELS,
-  CHANNEL_TYPES,
-  CHANNEL_TYPE_UTER_API,
-  CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_NEW_API,
   CHANNEL_TYPE_OLLAMA,
   CHANNEL_TYPE_OPTIONS,
   CHANNEL_TYPE_TASK_PLUGIN,
-  CHANNEL_TYPE_UTER,
   CHANNEL_TYPE_VLLM,
   CHANNEL_TYPE_SGLANG,
-  usesBailianCustomWizard,
   CHANNEL_TYPE_WARNINGS,
   ERROR_MESSAGES,
   FIELD_PASSTHROUGH_TYPES,
   FIELD_DESCRIPTIONS,
   FIELD_PLACEHOLDERS,
   MODEL_FETCHABLE_TYPES,
-  UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES,
   OPENAI_FIELD_PASSTHROUGH_TYPES,
-  isUterCustomWizardChannel,
-  usesSixPricePreview,
 } from '../../constants'
-import { buildChannelModelOptions } from '../../lib/model-options'
 import { useChannelKeyDisclosure } from '../../hooks/use-channel-key-disclosure'
 import {
   useChannelModelDiscovery,
   type ChannelModelDiscoveryRequest,
 } from '../../hooks/use-channel-model-discovery'
-import { useChannelModelSubstitutions } from '../../hooks/use-channel-model-substitutions'
 import { useChannelMutateForm } from '../../hooks/use-channel-mutate-form'
 import {
   REDIRECT_PANEL_MIN_VIEWPORT,
@@ -214,7 +170,7 @@ import {
 } from '../../hooks/use-redirect-panel-placement'
 import {
   CHANNEL_FORM_DEFAULT_VALUES,
-  isAdvancedCustomLikeChannelType,
+  CHANNEL_TYPE_ADVANCED_CUSTOM,
   channelFormSchema,
   channelsQueryKeys,
   getAdvancedCustomStats,
@@ -224,10 +180,6 @@ import {
   getKeyPromptForType,
   parseModelsString,
   formatModelsArray,
-  mergeUpstreamModelsWithRedirects,
-  normalizeSelectedModelsForRedirect,
-  normalizeModelName,
-  sortUterapiGroupSlots,
   mergeModelMappingPairs,
   type ModelMappingPair,
   extractRedirectModels,
@@ -236,14 +188,9 @@ import {
   findMissingModelsInMapping,
   validateModelMappingJson,
 } from '../../lib'
-import { invalidatePricingQueries } from '../../lib/channel-actions'
-import { fetchModelsWithCurrentAddress } from '../../lib/channel-address-refresh'
-import { transformFormDataToCreatePayload } from '../../lib/channel-form'
 import {
-  channelTypeForProviderTarget as providerTargetChannelType,
   getChannelConfigurationSection,
   getChannelConfigurationState,
-  providerTargetFromChannelType,
   type ChannelConfigurationStatus,
   type ChannelConfigurationSection,
   type ChannelProviderTarget,
@@ -253,72 +200,33 @@ import {
   supportsChannelPluginExtensions,
   supportsNewAPIUpstream,
 } from '../../lib/channel-plugin-extensions'
-import {
-  channelProviderGroupForTarget,
-  channelProviderSecretOptionKey,
-  findProviderAPIKeySourceForGroup,
-  readChannelProviderConnection,
-  resolveProviderAPIKeySources,
-  shouldUseProviderLoginURLAsBaseURL,
-} from '../../lib/channel-provider-prefill'
-import {
-  channelPricingIdentityChangedForEdit,
-  shouldBlockSubmitForPricing,
-} from '../../lib/channel-submit-guard'
 import { getChannelTypeConfig } from '../../lib/channel-type-config'
-import {
-  buildCredentialSlots,
-  createCredentialSlot,
-  type CredentialKeyMode,
-  type CredentialSlot,
-} from '../../lib/credential-slots'
-import {
-  modelPriceAnomalies,
-  selectPricingRowsForReadiness,
-  summarizeSelectedPricingReadiness,
-} from '../../lib/pricing-readiness'
-import { PRICING_MODES } from '../../lib/pricing-schedule'
 import {
   collectInvalidStatusCodeEntries,
   collectNewDisallowedStatusCodeRedirects,
 } from '../../lib/status-code-risk-guard'
-import { readChannelProviderKeyMask } from '../../lib/subscription-credential-mask'
 import {
   assessBaseUrlTrust,
   nextTaskPluginBaseUrl,
 } from '../../lib/task-plugin-base-url'
-import {
-  builtinBrandingPairFor,
-  getUterapiGroupBranding,
-} from '../../lib/uterapi-branding'
-import {
-  isUterRouteBaseUrl,
-  isUterRouteConfiguredBaseUrl,
-} from '../../lib/uterroute'
-import type { Channel, ChannelModelPricingRecord } from '../../types'
-import { BailianChannelPanel } from '../bailian-channel-panel'
-import { ChannelBrandingEditor } from '../channel-branding-editor'
-import { ChannelConsoleCredentialsSection } from '../channel-console-credentials-section'
+import type { Channel } from '../../types'
 import { ChannelPluginExtensions } from '../channel-plugin-extensions'
-import { ChannelPricingPanel } from '../channel-pricing-panel'
-import { ChannelPricingScheduleSection } from '../channel-pricing-schedule-section'
 import { ChannelQuickOptions } from '../channel-quick-options'
 import { ChannelTypeLogo } from '../channel-type-badge'
 import { useChannels } from '../channels-provider'
 import { AdvancedCustomEditorDialog } from '../dialogs/advanced-custom-editor-dialog'
-import { ChannelPluginConfigDialog } from '../dialogs/channel-plugin-config-dialog'
 import { ConfigureModelsDialog } from '../dialogs/configure-models-dialog'
+import {
+  MissingModelsConfirmationDialog,
+  type MissingModelsAction,
+} from '../dialogs/missing-models-confirmation-dialog'
 import { ParamOverrideEditorDialog } from '../dialogs/param-override-editor-dialog'
 import {
   PassthroughWarningDialog,
   type PassthroughKind,
 } from '../dialogs/passthrough-warning-dialog'
+import { PluginLoginDialog } from '../dialogs/plugin-login-dialog'
 import { StatusCodeRiskDialog } from '../dialogs/status-code-risk-dialog'
-import {
-  FetchedPricePreview,
-  PricePreviewTable,
-  SixPricePreviewTable,
-} from '../fetched-price-preview'
 import {
   ModelMappingBatchDialog,
   type ModelMappingBatchResult,
@@ -329,17 +237,17 @@ import {
   type ModelMappingDraftRequest,
 } from '../model-mapping-editor'
 import { ModelRedirectPanel } from '../model-redirect-panel'
-import { priceBasisI18nKey } from '../../lib/router-price-labels'
-import { PricingReadinessSummary } from '../pricing-readiness-summary'
+import { PluginChannelRoutes } from '../plugin-channel-routes'
 import { ResponsesWebSocketSetting } from '../responses-websocket-setting'
 import { UpstreamModelSelection } from '../upstream-model-selection'
-import { UterApiPricePreview } from '../uterapi-price-preview'
-import { UterRouteChannelPanel } from '../uterroute-channel-panel'
 import {
   ChannelConfiguration,
   ChannelConfigurationStatusIndicator,
 } from './channel-configuration'
+import { ChannelPluginConfigFields } from './channel-plugin-config-fields'
 import { ChannelProviderPicker } from './channel-provider-picker'
+import { ChannelRequestPluginsField } from './channel-request-plugins-field'
+import { PluginCredentialPanel } from './plugin-credential-panel'
 import {
   ChannelApiAccessSection,
   ChannelAuthSection,
@@ -347,7 +255,6 @@ import {
   ChannelEditorLoadingState,
   ChannelModelsSection,
 } from './sections'
-import { ChannelModelWeightInline } from './sections/channel-model-weight-inline'
 
 type ChannelMutateDrawerProps = {
   open: boolean
@@ -370,24 +277,37 @@ const createEmptyModelMappingGuardrail = (): ModelMappingGuardrail => ({
   exposedTargetModels: [],
 })
 
+// Mappings already reflected in the model list count as synced, so the
+// redirect sync only reverts changes it made for the channel being edited.
+const getModelMappingSyncBaseline = (
+  mapping: string,
+  modelsValue: string
+): { aliases: Set<string>; targets: Set<string> } => {
+  const aliases = new Set<string>()
+  const targets = new Set<string>()
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(mapping.trim() || '{}')
+  } catch {
+    return { aliases, targets }
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { aliases, targets }
+  }
+  const models = new Set(parseModelsString(modelsValue))
+  for (const [rawFrom, rawTo] of Object.entries(parsed)) {
+    if (typeof rawTo !== 'string') continue
+    const from = rawFrom.trim()
+    const to = rawTo.trim()
+    if (!from || !to) continue
+    if (models.has(from)) aliases.add(from)
+    if (!models.has(to)) targets.add(to)
+  }
+  return { aliases, targets }
+}
+
 const formatModelNames = (models: string[]): string =>
   models.map((model) => `"${model}"`).join(', ')
-
-/** Uter 家族共享创建向导，但头部/名称必须跟随实际选中的品牌。 */
-function channelTypeI18nKey(type: number): string {
-  return CHANNEL_TYPES[type as keyof typeof CHANNEL_TYPES] || 'Uter-API'
-}
-
-// The form type a confirmed provider selection will write. Uter-API / Uter-Router
-// are rejected while editing, so they keep the current type here.
-function channelTypeForProviderTarget(
-  target: ChannelProviderTarget,
-  currentType: number
-): number {
-  if (target.kind === 'builtin') return target.type
-  if (target.kind === 'plugin') return CHANNEL_TYPE_TASK_PLUGIN
-  return currentType
-}
 
 const MODEL_MAPPING_PREVIEW_FALLBACK: Array<{
   source: string
@@ -437,12 +357,10 @@ const SENSITIVE_FORM_FIELDS = [
   'upstream_model_update_check_enabled',
   'upstream_model_update_auto_sync_enabled',
   'upstream_model_update_ignored_models',
-  'console_login_url',
-  'console_username',
-  'console_password',
+  'plugin_config',
+  'plugin_routes',
+  'plugin_config_draft',
 ] satisfies (keyof ChannelFormValues)[]
-
-const baseChannelFormResolver = zodResolver(channelFormSchema)
 
 function parseSettingsRecord(
   settings: string | undefined
@@ -490,7 +408,9 @@ function CardHeading(props: {
           {props.icon}
         </IconBadge>
       )}
-      <h3 className='min-w-0 flex-1 text-lg font-semibold'>{props.title}</h3>
+      <h3 className='min-w-0 flex-1 text-base font-semibold font-semibold'>
+        {props.title}
+      </h3>
       {props.status && (
         <ChannelConfigurationStatusIndicator status={props.status} />
       )}
@@ -507,11 +427,11 @@ function SubHeading(props: {
   return (
     <div className='flex items-center gap-2'>
       {props.icon && (
-        <IconBadge tone={props.iconTone} size='xs'>
+        <IconBadge tone={props.iconTone} size='sm'>
           {props.icon}
         </IconBadge>
       )}
-      <h4 className='text-muted-foreground text-sm font-medium uppercase'>
+      <h4 className='text-muted-foreground text-xs font-medium uppercase'>
         {props.title}
       </h4>
       {props.status && (
@@ -524,39 +444,12 @@ function SubHeading(props: {
 /** Stable empty list so memoized consumers do not re-run on every render. */
 const NO_UPSTREAM_MODELS: string[] = []
 
-// One API key per line; blank lines and duplicates are ignored.
-function splitKeyLines(raw: string): string[] {
-  return [
-    ...new Set(
-      raw
-        .split('\n')
-        .map((value) => value.trim())
-        .filter(Boolean)
-    ),
-  ]
-}
-
-function credentialModeDescriptionKey(mode: CredentialKeyMode): string {
-  if (mode === 'batch') {
-    return 'One key per line, each key creates one channel'
-  }
-  if (mode === 'multi_to_single') {
-    return 'All keys on separate lines share one channel'
-  }
-  return 'Only the first key is used for a single-key channel'
-}
-
 export function ChannelMutateDrawer({
   open,
   onOpenChange,
   currentRow,
 }: ChannelMutateDrawerProps) {
-  // 该向导含大量条件分支、命令式副作用与表单联动，RHF 订阅已统一为 useWatch。
-  // 显式声明退出 React Compiler 自动优化：既避免 Compiler 对这类复杂组件
-  // 误判（refs/effect/memo 规则），也保持与既有运行时行为完全一致。
-  'use no memo'
-  const { t } = useTranslation()
-  const { resolvedTheme } = useTheme()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const { setOpen } = useChannels()
   const currentUser = useAuthStore((s) => s.auth.user)
@@ -578,9 +471,7 @@ export function ChannelMutateDrawer({
   const canRevealChannelKey = currentUser?.role === ROLE.SUPER_ADMIN
   const [isCodexCredentialRefreshing, setIsCodexCredentialRefreshing] =
     useState(false)
-  // 编辑态初始模型列表在 render 期用于展示「原有模型」，必须用 state：
-  // ref 在 render 期读取会触发 react(refs)，且 ref 更新不会重渲染。
-  const [initialModels, setInitialModels] = useState<string[]>([])
+  const initialModelsRef = useRef<string[]>([])
   const initialModelMappingRef = useRef<string>('')
   const initialStatusCodeMappingRef = useRef<string>('')
   const [statusCodeRiskOpen, setStatusCodeRiskOpen] = useState(false)
@@ -595,6 +486,11 @@ export function ChannelMutateDrawer({
   const passthroughWarningResolveRef = useRef<
     ((confirmed: boolean) => void) | null
   >(null)
+  const [missingModelsDialogOpen, setMissingModelsDialogOpen] = useState(false)
+  const [missingModelsList, setMissingModelsList] = useState<string[]>([])
+  const missingModelsResolveRef = useRef<
+    ((action: MissingModelsAction) => void) | null
+  >(null)
   const channelFormRef = useRef<HTMLFormElement>(null)
   const [modelConfiguration, setModelConfiguration] = useState<{
     pluginKey?: string
@@ -604,10 +500,16 @@ export function ChannelMutateDrawer({
     useState(false)
   const [clipboardConnectionInfo, setClipboardConnectionInfo] =
     useState<ChannelConnectionInfo | null>(null)
+  // Outlives the drawer: "Save and log in" closes it, then logs in.
+  const [loginRequest, setLoginRequest] = useState<{
+    channelId: number
+    keyIndex: number | null
+    add?: boolean
+    plugin: PluginIconInput
+  } | null>(null)
 
   const isEditing = Boolean(currentRow)
-  // 创建与编辑共用同一套向导，抽屉也必须从同一侧滑入。
-  const requestedSide = 'right'
+  const requestedSide = isEditing ? 'left' : 'right'
   const [drawerSide, setDrawerSide] = useState<'left' | 'right'>(requestedSide)
   // The parent clears currentRow as soon as closing starts. Keep the last
   // open direction until the next opening, including the entire exit animation.
@@ -615,164 +517,12 @@ export function ChannelMutateDrawer({
     setDrawerSide(requestedSide)
   }
   const channelId = currentRow?.id ?? null
-  const [draftChannelId, setDraftChannelId] = useState<number | null>(null)
-  const draftChannelIdRef = useRef<number | null>(null)
-  const draftPromiseRef = useRef<Promise<number> | null>(null)
-  // One stable key per draft session. The backend reuses an existing draft
-  // carrying the same key, so a remount/retry cannot produce duplicate drafts.
-  const draftIdempotencyKeyRef = useRef<string | null>(null)
-  if (draftIdempotencyKeyRef.current === null) {
-    draftIdempotencyKeyRef.current = crypto.randomUUID()
-  }
-  // Draft creation only happens inside the submit pipeline now, so its
-  // progress and failure are surfaced there instead of being pre-created while
-  // the operator fills the form.
-  const effectiveChannelId = channelId ?? draftChannelId
   const sensitiveLocked = isEditing && !canEditSensitive
-  // 自动发现「只触发一次」守卫用 state：effect 内读写 ref 会触发
-  // react(immutability)，state 守卫语义等价且能被 Compiler 正确追踪。
-  // 声明必须早于下方 reset effect，否则初始化期访问会形成 TDZ。
-  const [autoDiscoveryDone, setAutoDiscoveryDone] = useState(false)
-  useEffect(() => {
-    if (open && !isEditing) {
-      // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
-      setDraftChannelId(null)
-      draftChannelIdRef.current = null
-      draftPromiseRef.current = null
-      draftIdempotencyKeyRef.current = crypto.randomUUID()
-      setAutoDiscoveryDone(false)
-    }
-  }, [open, isEditing])
   const [providerTarget, setProviderTarget] =
     useState<ChannelProviderTarget | null>(null)
-  // 派生值直接用 const；event callback 捕获当前渲染的值，语义与旧 ref 一致
-  // （旧实现每次渲染都覆盖 ref，回调读到的就是最近一次渲染的值）。
-  const managedCredentials = providerTarget?.kind === 'uterapi' && !isEditing
-  // One row per upstream group. Each row carries its own key mode so a single
-  // submission can create channels for several groups with different keys.
-  const [credentialSlots, setCredentialSlots] = useState<CredentialSlot[]>([
-    createCredentialSlot(),
-  ])
-  const [uterapiGroupName, setUterapiGroupName] = useState('')
-  // 记录每个槽位里当前密钥是否由「选择分组自动填入」写入，避免切换分组时
-  // 覆盖用户手工输入；由自动填入按钮/分组选择写入时则允许随分组更新。
-  const autoFilledGroupBySlot = useRef<Record<string, string>>({})
-  // Uter-API 的分组 logo 只是新建渠道的初始值。只有当前 logo 为空、或仍是
-  // 上一次按分组自动写入的值时才随分组切换；用户手工填过的 logo 永不覆盖。
-  const autoBrandingLogoRef = useRef<{ light: string; dark: string } | null>(
-    null
-  )
-  // 定价面板把当前规则快照交给抽屉：主保存时兜底落库，避免用户改完立刻
-  // 点保存时 600ms 防抖尚未触发、规则从未写入后端（重开显示默认 0.6）。
-  const pricingConfigSnapshotRef = useRef<ChannelBatchPricingConfig | null>(
-    null
-  )
-  // 确认页要在渲染期间展示定价规则摘要，而 ref 在 render 中读取既不被
-  // React Compiler 允许，也不会触发重渲染——运营在第 4 步改完规则切回确认
-  // 页时可能仍看到旧值。这里把同一份快照同时放进 state：ref 继续服务保存
-  // 路径（不需要渲染），state 只服务确认页展示。
-  const [pricingConfigForReview, setPricingConfigForReview] =
-    useState<ChannelBatchPricingConfig | null>(null)
-  const handlePricingConfigSnapshot = useCallback(
-    (config: ChannelBatchPricingConfig) => {
-      pricingConfigSnapshotRef.current = config
-      setPricingConfigForReview(config)
-    },
-    []
-  )
-  // Automatic-update cadence is staged locally and committed with the channel
-  // save. Editing must not write it earlier, and creation has no row yet.
-  const scheduleDraftRef = useRef<ChannelPricingSchedule | null>(null)
-  const handleScheduleSnapshot = useCallback(
-    (schedule: ChannelPricingSchedule) => {
-      scheduleDraftRef.current = schedule
-    },
-    []
-  )
-  // Strict save mode stages Apply instead of rewriting price rows. The parent
-  // runs it right after the channel update succeeds.
-  const pendingPricingApplyRef = useRef<
-    Parameters<typeof batchChannelModelPricing>[1] | null
-  >(null)
-  const handleDeferPricingApply = useCallback(
-    (payload: Parameters<typeof batchChannelModelPricing>[1]) => {
-      pendingPricingApplyRef.current = payload
-    },
-    []
-  )
-  // The operator may change the rule after pressing Apply but before saving
-  // the channel. Drop the stale staged payload so the save executes exactly
-  // the rule that is persisted, not an earlier one.
-  const handlePricingRuleInvalidated = useCallback(() => {
-    pendingPricingApplyRef.current = null
-  }, [])
-  // Console login credentials are encrypted by their dedicated endpoint, so
-  // they cannot ride on the generic channel PUT. Editing stages them here and
-  // writes only when the operator saves the channel.
-  const consoleCredentialsDraftRef = useRef<{
-    login_url: string
-    username: string
-    password: string
-  } | null>(null)
-  const isBailianTarget =
-    providerTarget?.kind === 'builtin' &&
-    usesBailianCustomWizard(providerTarget.type)
-  const isUterRouteCredentialTarget = providerTarget?.kind === 'uterroute'
-  const isProviderManagedCredentialTarget =
-    providerTarget?.kind === 'uterapi' ||
-    isBailianTarget ||
-    isUterRouteCredentialTarget
-  // 系统设置里三类托管渠道已存的连接信息（登录地址/用户名/API 地址）与 key
-  // 掩码（浏览器拿不到明文）。新建态用于「留空将使用系统设置中的 key」提示；
-  // 编辑态同样需要它：连接区与控制台区的「从系统设置自动填入」按钮在此读取
-  // 已存连接信息。若仅因编辑态禁用查询，按钮点击会拿到空 options 并误报
-  // 「系统设置仍在加载中」。掩码提示本身已各自用 !isEditing 门控，不会误显。
-  const systemOptionsQuery = useSystemOptions(
-    open && isProviderManagedCredentialTarget
-  )
-  // 系统设置里每个上游分组各存一把密钥；提示区与提交兜底都必须按分组取
-  // 对应来源，不能把所有分组的密钥汇总后来判断或用。
-  const subscriptionKeySources = useMemo(
-    () =>
-      resolveProviderAPIKeySources(
-        systemOptionsQuery.data?.data,
-        'subscription'
-      ),
-    [systemOptionsQuery.data]
-  )
-  const featuredKeyMask = useMemo(
-    () => readChannelProviderKeyMask(systemOptionsQuery.data?.data, 'featured'),
-    [systemOptionsQuery.data]
-  )
-  // The Uter-Bailian brand (68) reads its own credential group. Legacy Ali (17)
-  // reverted to new-api logic and no longer has a managed credential group.
-  const bailianCredentialPrefix = 'uterbailian'
-  const bailianKeyMask = useMemo(
-    () =>
-      readChannelProviderKeyMask(
-        systemOptionsQuery.data?.data,
-        bailianCredentialPrefix
-      ),
-    [systemOptionsQuery.data, bailianCredentialPrefix]
-  )
   const [choosingProvider, setChoosingProvider] = useState(true)
-  const [pluginSettingsOpen, setPluginSettingsOpen] = useState(false)
-  const [closeConfirm, setCloseConfirm] = useState(false)
   const [configurationSection, setConfigurationSection] =
     useState<ChannelConfigurationSection>('connection')
-  const [showDraftPricing, setShowDraftPricing] = useState(false)
-  const [pricingSubmitBlocked, setPricingSubmitBlocked] = useState(false)
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
-    if (open) setPricingSubmitBlocked(false)
-  }, [open])
-  // Editing keeps the saved-settings discovery path until the operator
-  // confirms a different provider on the picker. Remember the type loaded from
-  // the channel so merely opening/closing the drawer never changes that path.
-  const initialLoadedTypeRef = useRef<number | null>(null)
-  const [editedProviderTypeChanged, setEditedProviderTypeChanged] =
-    useState(false)
-  const editedTypeDiscoveryRef = useRef<number | null>(null)
   const [pendingErrorFocus, setPendingErrorFocus] = useState<string | null>(
     null
   )
@@ -786,6 +536,16 @@ export function ChannelMutateDrawer({
   const [redirectSyncModels, setRedirectSyncModels] = useState(true)
   const syncedAliasesRef = useRef(new Set<string>())
   const syncedTargetsRef = useRef(new Set<string>())
+  // The drawer stays mounted between channels, so the sync baseline must be
+  // rebuilt whenever another channel is loaded.
+  const resetModelMappingSync = useCallback(
+    (mapping = '', modelsValue = '') => {
+      const baseline = getModelMappingSyncBaseline(mapping, modelsValue)
+      syncedAliasesRef.current = baseline.aliases
+      syncedTargetsRef.current = baseline.targets
+    },
+    []
+  )
   const [viewportWide, setViewportWide] = useState(
     () => window.innerWidth >= REDIRECT_PANEL_MIN_VIEWPORT
   )
@@ -803,27 +563,19 @@ export function ChannelMutateDrawer({
   )
   const redirectPanelActive =
     redirectPanelOpen && viewportWide && redirectPanelPlacement !== null
-  // 编辑与创建走完全相同的流程：先确认供应商，再进入六步骤向导。
-  // 无敏感字段写入权限的编辑者直接进入只读配置，避免被禁用选项卡住。
   const showProviderPicker =
-    choosingProvider &&
-    (!isEditing || Boolean(providerTarget)) &&
-    (canEditSensitive || !isEditing)
-  const providerDisplayRef = useRef<HTMLDivElement>(null)
+    choosingProvider && (!isEditing || Boolean(providerTarget))
+  const providerControlRef = useRef<HTMLButtonElement>(null)
   const previousProviderPicker = useRef(false)
   useEffect(() => {
     if (open && previousProviderPicker.current && !showProviderPicker) {
-      providerDisplayRef.current?.focus({ preventScroll: true })
+      providerControlRef.current?.focus({ preventScroll: true })
     }
     previousProviderPicker.current = showProviderPicker
   }, [open, showProviderPicker])
   const loadedForm = useRef<{ channelId: number; snapshot: string } | null>(
     null
   )
-  // 创建态表单只在本会话首次打开时初始化一次。切步骤、草稿 channelId 变化、
-  // channelData 引用变化都不得 reset —— 否则运营填好的 Base URL / 名称 / 密钥
-  // 会在切换向导步骤后被清空（SOP 里"切 tab 会清空 API 地址"的根因）。
-  const createInitOpenRef = useRef(false)
 
   const { data: defaultBaseURLs } = useQuery({
     queryKey: channelsQueryKeys.defaultBaseURLs(),
@@ -870,120 +622,26 @@ export function ChannelMutateDrawer({
 
   const { copyToClipboard } = useCopyToClipboard()
 
-  const {
-    channelKey,
-    isChannelKeyLoading,
-    handleRevealKey,
-    handleRevealProviderCredential,
-    verification,
-  } = useChannelKeyDisclosure(open, channelId)
-
-  // 后端下发的逐行脱敏密钥：默认即可展示星号，无需二次验证（与 API 密钥列表一致）。
-  const maskedKey = channelData?.data?.masked_key ?? null
-  const maskedKeyLines = maskedKey
-    ? maskedKey
-        .split('\n')
-        .map((line) => line.trim())
-        .filter(Boolean)
-    : []
-  // 后端脱敏后只在 settings 里保留 has_password 标记，用它显示"已存密码"星号。
-  const consoleHasPassword = (() => {
-    const raw = channelData?.data?.settings
-    if (!raw) return false
-    try {
-      const parsed = JSON.parse(raw) as {
-        upstream_console?: { has_password?: boolean }
-      }
-      return parsed.upstream_console?.has_password === true
-    } catch {
-      return false
-    }
-  })()
+  const { channelKey, isChannelKeyLoading, handleRevealKey, verification } =
+    useChannelKeyDisclosure(open, channelId)
 
   // Check if this is a multi-key channel
   const isMultiKeyChannel =
     isEditing && channelData?.data?.channel_info?.is_multi_key === true
 
-  // Uter-API owns its gateway address and credentials in server-side options.
-  // The shared schema still requires base_url/key for generic New API channels,
-  // so strip only those two issues while this managed create flow is active.
-  const channelFormResolver = useCallback<Resolver<ChannelFormValues>>(
-    async (values, context, options) => {
-      const result = await baseChannelFormResolver(values, context, options)
-      if (!managedCredentials || !result.errors) {
-        return result
-      }
-      const errors = { ...result.errors }
-      delete errors.key
-      delete errors.base_url
-      if (Object.keys(errors).length === 0) {
-        return { values, errors: {} }
-      }
-      return { values: {}, errors }
-    },
-    [managedCredentials]
-  )
-
   // Form setup
   const form = useForm<ChannelFormValues>({
-    resolver: channelFormResolver,
+    resolver: zodResolver(channelFormSchema),
     defaultValues: CHANNEL_FORM_DEFAULT_VALUES,
   })
 
-  // 按上游分组家族更新渠道 logo，创建态与编辑态共用。
-  // 仅在 logo 为空、或仍是本渠道按分组自动写入的值时才更新；用户手填的
-  // 自定义 logo 永不覆盖（autoBrandingLogoRef 为 null 且值非空即判定手填）。
-  const applyUterapiGroupBranding = useCallback(
-    (groupKey: string) => {
-      const branding = groupKey ? getUterapiGroupBranding(groupKey) : null
-      const light = form.getValues('branding_logo')?.trim() ?? ''
-      const dark = form.getValues('branding_logo_dark')?.trim() ?? ''
-      const auto = autoBrandingLogoRef.current
-      const stillAutoOwned = auto
-        ? light === auto.light && dark === auto.dark
-        : !light && !dark
-      if (!stillAutoOwned) return
-      const nextLight = branding?.logo ?? ''
-      const nextDark = branding?.logoDark ?? ''
-      form.setValue('branding_logo', nextLight, {
-        shouldDirty: true,
-        shouldValidate: true,
-      })
-      form.setValue('branding_logo_dark', nextDark, {
-        shouldDirty: true,
-        shouldValidate: true,
-      })
-      autoBrandingLogoRef.current = branding
-        ? { light: nextLight, dark: nextDark }
-        : null
-    },
-    [form]
-  )
-
-  // Read formState during render so React Hook Form subscribes the drawer to
-  // dirty-state updates. Reading it only inside a callback yields a stale value.
-  const formIsDirty = form.formState.isDirty
-
-  // Optional numeric fields: blank must stay blank instead of collapsing to 0.
-  const priorityField = useOptionalNumberField(form, 'priority')
-  const weightField = useOptionalNumberField(form, 'weight')
-
   // Watch values once for conditional fields and configuration indicators.
-  // 无参 form.watch() 会返回不可安全 memoize 的函数（react(incompatible-library)）；
-  // useWatch 订阅全量字段是等价替代。它返回 DeepPartial，但订阅的是整个表单，
-  // 运行时字段与 form.watch() 一致，断言回完整类型以保持下游既有类型契约。
-  const formValues = useWatch({
-    control: form.control,
-  }) as ChannelFormValues
+  const formValues = form.watch()
   const multiKeyMode = formValues.multi_key_mode
   const multiKeyType = formValues.multi_key_type
   const keyMode = formValues.key_mode
   const currentGroups = formValues.group
   const currentType = formValues.type
-  // Only channel types 64-68 keep Uter's six-step pricing wizard. Every other
-  // type must render the upstream new-api four-step configuration, including
-  // every slot injected into it by this shared drawer.
-  const isUterWizardChannel = isUterCustomWizardChannel(currentType)
   const baseUrlPlaceholder = [CHANNEL_TYPE_VLLM, CHANNEL_TYPE_SGLANG].includes(
     currentType
   )
@@ -997,176 +655,6 @@ export function ChannelMutateDrawer({
   const currentTaskPluginKey = formValues.task_plugin_key
   const currentTaskExtendPluginKeys = formValues.task_extend_plugin_keys
   const currentKey = formValues.key
-  const isUterApiTarget = providerTarget?.kind === 'uterapi'
-  const activeUterAPIType = providerTargetChannelType(providerTarget)
-  // Uter-API billing groups are operational data: the gateway can add, rename
-  // or retire groups without a code release. Read them from the same upstream
-  // catalogue the create flow validates against, never from a hard-coded list.
-  const uterapiGroupsQuery = useQuery({
-    queryKey: ['uterapi-pricing-groups', activeUterAPIType],
-    queryFn: async () => {
-      const response = requireServerSuccess(
-        await getUterAPIPricingGroups(activeUterAPIType ?? undefined)
-      )
-      return response.data?.groups ?? []
-    },
-    // Editing an existing Uter-API channel also needs the group list: the
-    // edit view renders the group selector so the operator can see/change the
-    // upstream billing group bound to the channel.
-    enabled: open && isUterApiTarget,
-    staleTime: 5 * 60 * 1000,
-    retry: false,
-    meta: { errorToast: false },
-  })
-  // Upstream billing group bound to the channel being edited. The backend
-  // stores it per channel (GenericUpstreamBillingGroups), not on the channel
-  // row itself, so the edit view must read it through its dedicated endpoint.
-  const editingBillingGroupQuery = useQuery({
-    queryKey: ['channel-upstream-billing-group', channelId],
-    queryFn: async () => {
-      if (channelId == null) return ''
-      const response = await getChannelUpstreamBillingGroup(channelId)
-      return response.data?.group ?? ''
-    },
-    enabled: open && isEditing && isUterApiTarget && channelId != null,
-    staleTime: 0,
-    retry: false,
-    meta: { errorToast: false },
-  })
-  const uterapiGroupSlots = useMemo(
-    () =>
-      sortUterapiGroupSlots(
-        (uterapiGroupsQuery.data ?? []).map((group) => ({
-          name: `Uter-API-${group.key}`,
-          label: group.name || group.key,
-          group: group.key,
-        }))
-      ),
-    [uterapiGroupsQuery.data]
-  )
-  const selectedUterapiGroup = uterapiGroupSlots.find(
-    (slot) => slot.name === uterapiGroupName
-  )
-  const selectedUterapiGroupKey = selectedUterapiGroup?.group ?? ''
-  // 编辑态的上游分组独立存储：创建态用 slot.name（Uter-API-<key>），编辑态
-  // 直接保存 group key，二者互斥。用户改过之后不再被异步读取结果覆盖。
-  const [editingBillingGroup, setEditingBillingGroup] = useState('')
-  const [editingBillingGroupTouched, setEditingBillingGroupTouched] =
-    useState(false)
-  useEffect(() => {
-    if (!open) {
-      // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
-      setEditingBillingGroupTouched(false)
-      setEditingBillingGroup('')
-    }
-  }, [open, channelId])
-  useEffect(() => {
-    if (editingBillingGroupTouched) return
-    // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
-    setEditingBillingGroup(editingBillingGroupQuery.data ?? '')
-  }, [editingBillingGroupQuery.data, editingBillingGroupTouched])
-  // 编辑态已绑定的上游分组可能已从当前 upstream 目录移除。若它不在选项列表
-  // 里，Base UI 会直接显示原始 value（Uter-API-<key>）而非分组名。参照 Uter
-  // Route 面板：把当前分组补进选项，保证存量渠道永远能回显可读名称。
-  const editGroupSlots = useMemo(() => {
-    if (!editingBillingGroup) return uterapiGroupSlots
-    if (uterapiGroupSlots.some((slot) => slot.group === editingBillingGroup)) {
-      return uterapiGroupSlots
-    }
-    return [
-      ...uterapiGroupSlots,
-      {
-        name: `Uter-API-${editingBillingGroup}`,
-        label: editingBillingGroup,
-        group: editingBillingGroup,
-      },
-    ]
-  }, [uterapiGroupSlots, editingBillingGroup])
-  const isUterRouteTarget = providerTarget?.kind === 'uterroute'
-  const isBailianProvider = usesBailianCustomWizard(currentType)
-  const uterRouteEndpointQuery = useQuery({
-    queryKey: ['uterroute-endpoint'],
-    queryFn: getUterRouteEndpoint,
-    staleTime: Infinity,
-    retry: false,
-    meta: { errorToast: false },
-  })
-  const isUterRouteProvider =
-    isUterRouteTarget ||
-    currentType === CHANNEL_TYPE_UTER_ROUTE ||
-    (isAdvancedCustomLikeChannelType(currentType) &&
-      (uterRouteEndpointQuery.data?.base_url
-        ? isUterRouteConfiguredBaseUrl(
-            currentBaseUrl,
-            uterRouteEndpointQuery.data.base_url
-          )
-        : isUterRouteBaseUrl(
-            currentBaseUrl,
-            uterRouteEndpointQuery.data?.host
-          )))
-  // Providers whose catalog and prices can be read automatically run the whole
-  // pipeline during creation; only credentials still need the operator.
-  const canAutoProvision =
-    !isEditing &&
-    !isUterApiTarget &&
-    MODEL_FETCHABLE_TYPES.has(currentType) &&
-    !isBailianProvider &&
-    !isUterRouteProvider
-
-  // Validation still speaks the editing section names; map them onto the six
-  // shared creation steps so a focused field is never hidden in an unreachable tab.
-  const resolveStepSection = useCallback(
-    (
-      section: ChannelConfigurationSection,
-      field?: string
-    ): ChannelConfigurationSection => {
-      if (field?.startsWith('upstream_model_update')) return 'auto_update'
-      if (section === 'connection' || section === 'models') return section
-      if (section === 'pricing') return 'pricing_config'
-      if (section === 'routing' || section === 'request') {
-        // Uter 六步向导把这些字段放进最后一步的折叠块；upstream 四步向导
-        // 使用独立标签页，跳转必须落到对应标签而不是笼统的「其他设置」。
-        return isUterCustomWizardChannel(currentType) ? 'other' : section
-      }
-      if (
-        section === 'pricing_fetch' ||
-        section === 'pricing_config' ||
-        section === 'auto_update' ||
-        section === 'other'
-      ) {
-        return section
-      }
-      return 'other'
-    },
-    [currentType]
-  )
-  // Routing and request settings now live inside collapsibles on the shared
-  // last step, so jump actions must expand the block that holds the fix.
-  const [expandedAdvancedBlocks, setExpandedAdvancedBlocks] = useState<
-    Partial<Record<'routing' | 'request', boolean>>
-  >({})
-  const openAdvancedBlock = useCallback(
-    (block: 'routing' | 'request') => {
-      // Uter 六步向导把路由/请求折叠块放在最后一步；upstream 四步向导
-      // 使用独立的 Routing & Mapping / Request & Response 标签页。
-      setConfigurationSection(
-        isUterCustomWizardChannel(currentType) ? 'other' : block
-      )
-      setExpandedAdvancedBlocks((previous) =>
-        previous[block] ? previous : { ...previous, [block]: true }
-      )
-    },
-    [currentType, setConfigurationSection, setExpandedAdvancedBlocks]
-  )
-  const onAdvancedBlockChange = useCallback(
-    (block: 'routing' | 'request', expanded: boolean) => {
-      setExpandedAdvancedBlocks((previous) => ({
-        ...previous,
-        [block]: expanded,
-      }))
-    },
-    [setExpandedAdvancedBlocks]
-  )
   const currentModels = formValues.models
   const currentModelMapping = formValues.model_mapping
   const awsKeyType = formValues.aws_key_type
@@ -1177,7 +665,6 @@ export function ChannelMutateDrawer({
   const currentAdvancedCustom = formValues.advanced_custom
   const currentHeaderOverride = formValues.header_override
   const currentProxy = formValues.proxy
-  const currentPricingEngine = formValues.pricing_engine || 'inherit'
   const currentHttpProtocol = formValues.http_protocol
   const {
     unlocked: doubaoApiEditUnlocked,
@@ -1233,8 +720,7 @@ export function ChannelMutateDrawer({
   }, [applyConnectionInfo, t])
 
   useEffect(() => {
-    if (!open || showProviderPicker || (isEditing && !canEditSensitive)) {
-      // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
+    if (!open || isEditing || showProviderPicker) {
       setClipboardConnectionInfo(null)
       return
     }
@@ -1257,7 +743,7 @@ export function ChannelMutateDrawer({
     return () => {
       cancelled = true
     }
-  }, [canEditSensitive, isEditing, open, showProviderPicker])
+  }, [isEditing, open, showProviderPicker])
 
   // Helper computed values
   const isBatchMode =
@@ -1330,90 +816,6 @@ export function ChannelMutateDrawer({
     [currentModels]
   )
 
-  // 模型替换证据有两条来源：已保存渠道读取真实计费日志（零额外 token），
-  // 草稿或需要复核时由操作员显式点击探测（每次都会产生极小上游调用）。
-  const [probedSubstitutions, setProbedSubstitutions] = useState<
-    ModelSubstitution[]
-  >([])
-  const [isProbingSubstitutions, setIsProbingSubstitutions] = useState(false)
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
-    setProbedSubstitutions([])
-  }, [open, effectiveChannelId])
-  const { substitutionMap: loggedSubstitutionMap } =
-    useChannelModelSubstitutions(effectiveChannelId, open)
-  const substitutionMap = useMemo(() => {
-    const map: Record<string, string> = { ...loggedSubstitutionMap }
-    for (const item of probedSubstitutions) {
-      const key = normalizeModelName(item.requested_model)
-      if (key && item.returned_model) map[key] = item.returned_model
-    }
-    return map
-  }, [loggedSubstitutionMap, probedSubstitutions])
-
-  // Shares the panel's cache key so the readiness summary and the inline
-  // preview table see the same rows the operator just fetched.
-  const pricingReadinessQuery = useQuery({
-    queryKey: ['channel-model-pricing', effectiveChannelId],
-    queryFn: () => getChannelModelPricing(effectiveChannelId ?? 0),
-    enabled: open && effectiveChannelId != null,
-    retry: false,
-    meta: { errorToast: false },
-  })
-  const uterapiPreviewReadinessQuery = useQuery({
-    queryKey: [
-      'uterapi-price-preview',
-      activeUterAPIType,
-      selectedUterapiGroupKey,
-    ],
-    queryFn: () =>
-      getUterAPIPricePreview(
-        selectedUterapiGroupKey,
-        activeUterAPIType ?? undefined
-      ),
-    // The draft channel is auto-provisioned during creation, so readiness must
-    // keep the preview query alive even after effectiveChannelId appears.
-    enabled:
-      open &&
-      isUterApiTarget &&
-      !isEditing &&
-      selectedUterapiGroupKey.trim() !== '',
-    retry: false,
-    meta: { errorToast: false },
-  })
-  const savedPricingRows = pricingReadinessQuery.data?.data?.items
-  const previewPricingRows = uterapiPreviewReadinessQuery.data?.data?.items
-  const pricingRows = useMemo(
-    () =>
-      selectPricingRowsForReadiness(
-        previewPricingRows ?? [],
-        savedPricingRows ?? [],
-        isUterApiTarget && !isEditing
-      ),
-    [previewPricingRows, savedPricingRows, isUterApiTarget, isEditing]
-  )
-  // The pricing catalogue carries the upstream model family from the official
-  // provider. Pass it to the picker so Qwen-domain, Wan and HappyHorse models
-  // are grouped by their real family instead of a name-only guess.
-  const modelProviderByModel = useMemo(() => {
-    const map: Record<string, string> = {}
-    for (const row of pricingRows) {
-      const name = normalizeModelName(row.model_name)
-      const provider = (row.model_provider || row.provider || '').trim()
-      if (name && provider) map[name] = provider
-    }
-    return map
-  }, [pricingRows])
-  const pricingReadiness = useMemo(
-    () =>
-      summarizeSelectedPricingReadiness(
-        pricingRows,
-        currentModelsArray,
-        currentModelMapping
-      ),
-    [pricingRows, currentModelsArray, currentModelMapping]
-  )
-
   const currentTypeLabel = useMemo(
     () =>
       CHANNEL_TYPE_OPTIONS.find((option) => option.value === currentType)
@@ -1451,128 +853,47 @@ export function ChannelMutateDrawer({
     boundTaskPlugin?.name ||
     (currentType === CHANNEL_TYPE_TASK_PLUGIN && currentTaskPluginKey) ||
     t(currentTypeLabel)
-  const brandingDisplayName = (formValues.branding_display_name || '').trim()
-  const brandingLogo = (
-    resolvedTheme === 'dark'
-      ? formValues.branding_logo_dark || formValues.branding_logo
-      : formValues.branding_logo
-  )?.trim()
-  const channelHeaderLabel = brandingDisplayName || providerLabel
-  let channelHeaderIcon = (
-    <ChannelTypeLogo type={currentType} plugin={boundTaskPlugin} size={18} />
+  // Credentials of a plugin with its own login come from that login, so a
+  // credential panel replaces the key input.
+  const pluginLogin = boundTaskPlugin?.login === true
+  // Login acts on the saved channel, so a plugin picked in this edit waits
+  // for the save.
+  const loginChannelId =
+    isEditing &&
+    !form.formState.dirtyFields.type &&
+    !form.formState.dirtyFields.task_plugin_key
+      ? channelId
+      : null
+  const pluginConfigSchema =
+    boundTaskPlugin?.channelConfig &&
+    Object.keys(boundTaskPlugin.channelConfig.properties ?? {}).length > 0
+      ? boundTaskPlugin.channelConfig
+      : undefined
+  const pluginKeyHint = resolveLocalizedText(
+    boundTaskPlugin?.keyHint,
+    i18n.language
   )
-  if (brandingLogo) {
-    channelHeaderIcon = (
-      <img
-        src={brandingLogo}
-        alt=''
-        aria-hidden='true'
-        className='size-4.5 shrink-0 rounded-full object-cover'
-      />
-    )
-  }
+  const responsesWebsocketSupported =
+    currentType === CHANNEL_TYPE_TASK_PLUGIN
+      ? boundTaskPlugin?.responsesWebsocket === true
+      : undefined
+  // Batch mode makes one channel per key line, and a login plugin has none.
+  const keyAddModeOptions = pluginLogin
+    ? addModeOptions.filter((option) => option.value !== 'batch')
+    : addModeOptions
 
   const selectProvider = useCallback(
     (target: ChannelProviderTarget) => {
       if (!canEditSensitive) return
-      // Two providers are "the same" only when their builtin type (or plugin
-      // key / uterapi identity) matches.
-      const sameBuiltinProvider =
-        target.kind === 'builtin' &&
-        providerTarget?.kind === 'builtin' &&
-        target.type === providerTarget.type
-      const samePluginProvider =
-        target.kind === 'plugin' &&
-        providerTarget?.kind === 'plugin' &&
-        target.key === providerTarget.key
-      const sameUterAPIProvider =
-        target.kind === 'uterapi' &&
-        providerTarget?.kind === 'uterapi' &&
-        (target.type ?? CHANNEL_TYPE_UTER_API) ===
-          (providerTarget.type ?? CHANNEL_TYPE_UTER_API)
-      const sameUterRouteProvider =
-        target.kind === 'uterroute' && providerTarget?.kind === 'uterroute'
       if (
-        sameBuiltinProvider ||
-        samePluginProvider ||
-        sameUterAPIProvider ||
-        sameUterRouteProvider
+        (target.kind === 'builtin' &&
+          providerTarget?.kind === 'builtin' &&
+          target.type === providerTarget.type) ||
+        (target.kind === 'plugin' &&
+          providerTarget?.kind === 'plugin' &&
+          target.key === providerTarget.key)
       ) {
         setChoosingProvider(false)
-        return
-      }
-      // 从 Uter-API 改选其他供应商时，撤掉上次按分组写入的初始 logo；
-      // 用户手工填的 logo 仍由下面的 untouched 判断保留。
-      if (providerTarget?.kind === 'uterapi' && target.kind !== 'uterapi') {
-        const auto = autoBrandingLogoRef.current
-        if (
-          auto &&
-          (form.getValues('branding_logo')?.trim() ?? '') === auto.light &&
-          (form.getValues('branding_logo_dark')?.trim() ?? '') === auto.dark
-        ) {
-          form.setValue('branding_logo', '', { shouldDirty: true })
-          form.setValue('branding_logo_dark', '', { shouldDirty: true })
-        }
-        autoBrandingLogoRef.current = null
-      }
-      if (target.kind === 'uterapi') {
-        if (isEditing) return
-        const targetType =
-          providerTargetChannelType(target) ?? CHANNEL_TYPE_UTER_API
-        const targetLabel = t(channelTypeI18nKey(targetType))
-        form.setValue('type', targetType, { shouldDirty: true })
-        // Uter-API resolves its gateway from the server-side option. Leaving
-        // the form address empty prevents a stale hard-coded host from being
-        // used by generic model discovery or saved into the channel.
-        form.setValue('base_url', '', {
-          shouldDirty: true,
-          shouldValidate: true,
-        })
-        // Default name follows the selected brand and active locale:
-        // zh 优特-Claude / 优特-GPT, en Uter-Claude / Uter-GPT.
-        form.setValue('name', targetLabel)
-        form.setValue('branding_display_name', targetLabel)
-        form.setValue('models', '')
-        form.setValue('key', '')
-        // The base_url validation above runs before providerTarget is updated,
-        // so clear its transient error now that managed mode is active.
-        form.clearErrors(['key', 'base_url'])
-        setUterapiGroupName('')
-        setProviderTarget(target)
-        setChoosingProvider(false)
-        setShowDraftPricing(false)
-        return
-      }
-      if (target.kind === 'uterroute') {
-        if (isEditing) return
-        form.setValue('type', CHANNEL_TYPE_UTER_ROUTE, { shouldDirty: true })
-        // Default name follows the active locale: zh 优特-Router, en Uter-Router.
-        form.setValue('name', t('Uter-Router'))
-        form.setValue('branding_display_name', t('Uter-Router'))
-        form.setValue('models', '')
-        form.setValue('key', '')
-        const endpoint = uterRouteEndpointQuery.data
-        if (endpoint?.base_url) {
-          form.setValue('base_url', endpoint.base_url, {
-            shouldDirty: true,
-            shouldValidate: true,
-          })
-        } else {
-          form.setValue('base_url', '')
-          void getUterRouteEndpoint()
-            .then((data) => {
-              if (data.base_url) {
-                form.setValue('base_url', data.base_url, {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                })
-              }
-            })
-            .catch(() => undefined)
-        }
-        setProviderTarget(target)
-        setChoosingProvider(false)
-        setShowDraftPricing(false)
         return
       }
       if (target.kind === 'plugin') {
@@ -1581,11 +902,26 @@ export function ChannelMutateDrawer({
           (item) => item.key === target.key
         )
         if (!plugin) return
+        const previousKey = form.getValues('task_plugin_key')
         const previousPlugin = taskPluginOptionsQuery.data?.find(
-          (item) => item.key === form.getValues('task_plugin_key')
+          (item) => item.key === previousKey
         )
         form.setValue('type', CHANNEL_TYPE_TASK_PLUGIN, { shouldDirty: true })
         form.setValue('task_plugin_key', plugin.key, { shouldDirty: true })
+        // Settings belong to the plugin that declared them.
+        if (previousKey !== plugin.key) {
+          form.setValue('plugin_config', {}, { shouldDirty: true })
+          form.setValue('plugin_routes', {}, { shouldDirty: true })
+          form.setValue('plugin_config_draft', null, { shouldDirty: true })
+        }
+        if (!plugin.responsesWebsocket) {
+          form.setValue('responses_websocket_enabled', false, {
+            shouldDirty: true,
+          })
+        }
+        if (plugin.login && form.getValues('multi_key_mode') === 'batch') {
+          form.setValue('multi_key_mode', 'single', { shouldDirty: true })
+        }
         if (!isEditing && !providerTarget && !form.getValues('name').trim()) {
           form.setValue('name', plugin.name)
         }
@@ -1605,7 +941,7 @@ export function ChannelMutateDrawer({
             shouldValidate: true,
           })
         }
-      } else if (target.kind === 'builtin') {
+      } else {
         if (
           !Number.isSafeInteger(target.type) ||
           target.type <= 0 ||
@@ -1621,20 +957,8 @@ export function ChannelMutateDrawer({
           form.setValue('name', label ? t(label) : `#${target.type}`)
         }
       }
-      if (isEditing) {
-        const nextType = channelTypeForProviderTarget(
-          target,
-          form.getValues('type')
-        )
-        const typeChanged =
-          initialLoadedTypeRef.current !== null &&
-          nextType !== initialLoadedTypeRef.current
-        setEditedProviderTypeChanged(typeChanged)
-        if (typeChanged) editedTypeDiscoveryRef.current = null
-      }
       setProviderTarget(target)
       setChoosingProvider(false)
-      setShowDraftPricing(false)
     },
     [
       canBindTaskPlugin,
@@ -1644,7 +968,6 @@ export function ChannelMutateDrawer({
       form,
       t,
       taskPluginOptionsQuery.data,
-      uterRouteEndpointQuery.data,
     ]
   )
   // The plugin author proposes the destination host once a default is
@@ -1659,8 +982,8 @@ export function ChannelMutateDrawer({
   const configuration = getChannelConfigurationState(
     formValues,
     formErrors,
-    isEditing,
-    { managedCredentials: isUterApiTarget && !isEditing }
+    isEditing || pluginLogin,
+    boundTaskPlugin
   )
 
   // Extract redirect models from model_mapping (target values)
@@ -1752,6 +1075,35 @@ export function ChannelMutateDrawer({
     return aliases
   }, [modelMappingGuardrail.entries])
 
+  // Transform models to multi-select options. Redirected models carry their
+  // upstream target as a hint so the picker shows which names are aliases.
+  const modelOptions = useMemo(() => {
+    const targetBySource = new Map(
+      modelMappingGuardrail.entries.map((entry) => [entry.source, entry.target])
+    )
+    const allModels = new Set([
+      ...allModelsList,
+      ...currentModelsArray,
+      ...pluginExtensions.flatMap((plugin) => plugin.models),
+    ])
+    return [...allModels].map((model) => {
+      const target = targetBySource.get(model)
+      return {
+        value: model,
+        label: model,
+        hint: target
+          ? t('Redirects to {{model}}', { model: target })
+          : undefined,
+      }
+    })
+  }, [
+    allModelsList,
+    currentModelsArray,
+    pluginExtensions,
+    modelMappingGuardrail.entries,
+    t,
+  ])
+
   const upstreamUpdateMeta = useMemo(() => {
     const settings = parseSettingsRecord(currentSettings)
     const detectedModels = Array.isArray(
@@ -1779,20 +1131,14 @@ export function ChannelMutateDrawer({
   // Load channel data into form when editing
   useEffect(() => {
     if (!open) {
-      // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
       setModelConfiguration(null)
       form.reset(CHANNEL_FORM_DEFAULT_VALUES)
-      autoBrandingLogoRef.current = null
       loadedForm.current = null
-      createInitOpenRef.current = false
       setProviderTarget(null)
       setChoosingProvider(true)
       setConfigurationSection('connection')
-      setShowDraftPricing(false)
       setPendingErrorFocus(null)
-      initialLoadedTypeRef.current = null
-      setEditedProviderTypeChanged(false)
-      editedTypeDiscoveryRef.current = null
+      resetModelMappingSync()
       return
     }
     if (isEditing && channelData?.data) {
@@ -1807,58 +1153,37 @@ export function ChannelMutateDrawer({
       }
       const defaults = transformChannelToFormDefaults(channelData.data)
       form.reset(defaults)
-      // 编辑态初始化 logo 归属：落库 logo 若正好是某个分组的内置 pair，
-      // 视为自动写入，改分组时可随家族更新；手填的自定义 logo 保持 null，
-      // 从而不会被随后的分组切换覆盖。
-      autoBrandingLogoRef.current =
-        defaults.type === CHANNEL_TYPE_UTER_API
-          ? builtinBrandingPairFor(
-              defaults.branding_logo,
-              defaults.branding_logo_dark
-            )
-          : null
+      resetModelMappingSync(defaults.model_mapping, defaults.models)
       loadedForm.current = {
         channelId: channelData.data.id,
         snapshot: JSON.stringify(form.getValues()),
       }
-      // 编辑态与创建态共用同一映射：创建时 target 由供应商选择器给出，
-      // 编辑时按落库类型还原。否则 64/65 等类型会被当成普通 builtin，
-      // 使编辑态走与创建态不同的界面分支（1256 即是 Uter-Router type 65）。
       setProviderTarget(
-        providerTargetFromChannelType(
-          defaults.type,
-          defaults.task_plugin_key || ''
-        )
+        defaults.type === CHANNEL_TYPE_TASK_PLUGIN
+          ? { kind: 'plugin', key: defaults.task_plugin_key || '' }
+          : { kind: 'builtin', type: defaults.type }
       )
       if (isNewChannel) {
         setModelConfiguration(null)
-        // 与创建渠道一致：加载完已有配置后先停在供应商确认页，
-        // 用户确认当前供应商（或改选）后才进入六步骤向导。
-        setChoosingProvider(true)
+        setChoosingProvider(false)
         setConfigurationSection('connection')
-        setShowDraftPricing(false)
         setPendingErrorFocus(null)
-        initialLoadedTypeRef.current = defaults.type
-        setEditedProviderTypeChanged(false)
-        editedTypeDiscoveryRef.current = null
       }
       // Store initial values for comparison
-      setInitialModels(parseModelsString(channelData.data.models || ''))
+      initialModelsRef.current = parseModelsString(
+        channelData.data.models || ''
+      )
       initialModelMappingRef.current = channelData.data.model_mapping || ''
       initialStatusCodeMappingRef.current =
         channelData.data.status_code_mapping || ''
     } else if (!isEditing) {
-      // 只在本次抽屉打开后首次进入创建态时重置表单。后续 channelId（草稿）
-      // 生成、channelData 引用变化、向导步骤切换都不得清空用户已填的字段。
-      if (!createInitOpenRef.current) {
-        createInitOpenRef.current = true
-        form.reset(CHANNEL_FORM_DEFAULT_VALUES)
-        setInitialModels([])
-        initialModelMappingRef.current = ''
-        initialStatusCodeMappingRef.current = ''
-      }
+      form.reset(CHANNEL_FORM_DEFAULT_VALUES)
+      resetModelMappingSync()
+      initialModelsRef.current = []
+      initialModelMappingRef.current = ''
+      initialStatusCodeMappingRef.current = ''
     }
-  }, [isEditing, channelId, channelData, form, open])
+  }, [isEditing, channelId, channelData, form, open, resetModelMappingSync])
 
   // Handle type change - set default values for specific types
   useEffect(() => {
@@ -1908,7 +1233,7 @@ export function ChannelMutateDrawer({
     const timer = setTimeout(() => {
       toast.warning(
         t(
-          'Warning: Base URL should not end with /v1. Uter will handle it automatically. This may cause request failures.'
+          'Warning: Base URL should not end with /v1. New API will handle it automatically. This may cause request failures.'
         ),
         { duration: 5000 }
       )
@@ -1976,350 +1301,17 @@ export function ChannelMutateDrawer({
     [currentModelsArray, form]
   )
 
-  // The draft channel is an internal prerequisite for pricing. Creating it (or
-  // refreshing the fields it was created with) is idempotent so every entry point
-  // can call it freely without producing duplicate drafts or stale credentials.
-  const createDraftChannel = useCallback(() => {
-    if (draftPromiseRef.current) return draftPromiseRef.current
-    const run = (async (): Promise<number> => {
-      const values = form.getValues()
-      const payload = {
-        name: values.name,
-        type: values.type,
-        base_url: values.base_url,
-        key: values.key,
-        models: Array.isArray(values.models)
-          ? values.models.join(',')
-          : values.models,
-        group: Array.isArray(values.group)
-          ? values.group.join(',')
-          : values.group,
-        // The draft is the real channel row the wizard keeps editing. Its
-        // multi-key state must be decided at creation time, otherwise the
-        // final save inherits IsMultiKey=false and sends newline-joined keys
-        // as a single Authorization header (net/http rejects it).
-        mode: values.multi_key_mode,
-        multi_key_mode:
-          values.multi_key_mode === 'multi_to_single'
-            ? values.multi_key_type
-            : undefined,
-        idempotency_key: draftIdempotencyKeyRef.current ?? undefined,
-      }
-      const existing = draftChannelIdRef.current
-      if (existing) {
-        const updated = await updateChannel(existing, payload)
-        if (updated.success === false) {
-          throw new Error(updated.message || 'Failed to update draft channel')
-        }
-        return existing
-      }
-      const response = await createChannelDraft(payload)
-      if (!response.success || !response.data?.id) {
-        throw new Error(response.message || 'Failed to create draft channel')
-      }
-      draftChannelIdRef.current = response.data.id
-      setDraftChannelId(response.data.id)
-      return response.data.id
-    })()
-    draftPromiseRef.current = run
-    void run
-      .catch(() => undefined)
-      .finally(() => {
-        if (draftPromiseRef.current === run) draftPromiseRef.current = null
-      })
-    return run
-  }, [form])
-
-  const [savingConsoleCredentials, setSavingConsoleCredentials] =
-    useState(false)
-
-  // Create-wizard "save credentials" step: persist the console login triple so
-  // the following cross-check / upstream-login steps can use them before the
-  // whole channel is submitted. In edit mode nothing may be written before the
-  // operator presses Update, so the triple is staged instead.
-  const handleSaveConsoleCredentials = useCallback(async () => {
-    const values = form.getValues()
-    const loginUrl = values.console_login_url?.trim() || ''
-    const username = values.console_username?.trim() || ''
-    if (!loginUrl || !username) {
-      toast.error(t('Enter console login URL and username before saving'))
-      return
-    }
-    const credentials = {
-      login_url: loginUrl,
-      username,
-      password: values.console_password || '',
-    }
-    if (isEditing) {
-      consoleCredentialsDraftRef.current = credentials
-      toast.success(
-        t('Console credentials staged; they are saved with the channel')
-      )
-      return
-    }
-    setSavingConsoleCredentials(true)
-    try {
-      // The draft row only exists after the operator presses Create; before
-      // that there is nothing to write, so the form value is the source of
-      // truth and the submit pipeline persists it with the channel.
-      const channelId = effectiveChannelId
-      if (!channelId) {
-        consoleCredentialsDraftRef.current = credentials
-        toast.success(
-          t('Console credentials staged; they are saved with the channel')
-        )
-        return
-      }
-      await saveChannelUpstreamConsoleCredentials(channelId, credentials)
-      toast.success(t('Console credentials saved'))
-    } catch (error) {
-      handleServerError(error, t('Failed to save console credentials'))
-    } finally {
-      setSavingConsoleCredentials(false)
-    }
-  }, [form, effectiveChannelId, isEditing, t])
-
-  // 三类托管渠道在 System Settings → Channels 里各有一个分组。按钮触发时
-  // 明文连接信息直接填入，密钥走绑定 option key 的 step-up 揭示后填入。
-  // 编辑态同样展示按钮：编辑时 providerTarget 由落库类型还原，用户可主动
-  // 一键补齐系统设置里的连接信息；不自动覆盖任何已填字段。
-  const providerGroup = useMemo(
-    () => channelProviderGroupForTarget(providerTarget),
-    [providerTarget]
-  )
-  const providerPasswordMask = useMemo(
-    () =>
-      providerGroup
-        ? readChannelProviderKeyMask(
-            systemOptionsQuery.data?.data,
-            providerGroup,
-            'password'
-          )
-        : [],
-    [providerGroup, systemOptionsQuery.data]
-  )
-  const [autoFillingCredentials, setAutoFillingCredentials] = useState(false)
-  const [autoFillingConsole, setAutoFillingConsole] = useState(false)
-
-  const handleAutoFillCredentials = useCallback(async () => {
-    if (!providerGroup || sensitiveLocked || autoFillingCredentials) return
-    const options = systemOptionsQuery.data?.data
-    if (!options) {
-      toast.error(t('System settings are still loading'))
-      return
-    }
-    const connection = readChannelProviderConnection(options, providerGroup)
-    const apiKeySources = resolveProviderAPIKeySources(options, providerGroup)
-    if (
-      !connection.apiUrl &&
-      !connection.loginUrl &&
-      apiKeySources.length === 0
-    ) {
-      toast.error(
-        t('No saved credentials for this provider in System Settings')
-      )
-      return
-    }
-    setAutoFillingCredentials(true)
-    try {
-      // 只有独立的 API 地址能填进 base_url（用于获取模型/价格）；控制台
-      // 登录地址绝不当作 API 地址。保留 shouldUseProviderLoginURLAsBaseURL
-      // 调用以兼容既有契约，但它对三类托管渠道恒为 false。
-      if (
-        connection.apiUrl &&
-        !shouldUseProviderLoginURLAsBaseURL(providerGroup)
-      ) {
-        form.setValue('base_url', connection.apiUrl, {
-          shouldDirty: true,
-          shouldValidate: true,
-        })
-      }
-      // Uter-API 的密钥按分组在身份验证区选择后揭示填入；这个按钮只负责
-      // 填入 API 地址，不预先展开所有分组槽位。
-      if (providerTarget?.kind === 'uterapi') {
-        if (!connection.apiUrl) {
-          toast.error(
-            t('No saved API address for this provider in System Settings')
-          )
-          return
-        }
-        toast.success(t('API address filled from System Settings'))
-        return
-      }
-      // 没有已存密钥时只填明文，不弹无意义的验证对话框。
-      if (apiKeySources.length === 0) {
-        toast.success(t('Credentials filled from System Settings'))
-        return
-      }
-      // Uter-Router / 百炼不区分上游分组：只揭示第一条并填入主 key。
-      const revealed = await handleRevealProviderCredential(
-        apiKeySources[0].optionKey
-      )
-      if (revealed === null) return
-      if (revealed.trim()) {
-        form.setValue('key', revealed, { shouldDirty: true })
-      }
-      toast.success(t('Credentials filled from System Settings'))
-    } finally {
-      setAutoFillingCredentials(false)
-    }
-  }, [
-    providerGroup,
-    providerTarget,
-    sensitiveLocked,
-    autoFillingCredentials,
-    systemOptionsQuery.data,
-    form,
-    handleRevealProviderCredential,
-    t,
-  ])
-
-  const handleAutoFillConsole = useCallback(async () => {
-    if (!providerGroup || sensitiveLocked || autoFillingConsole) return
-    const options = systemOptionsQuery.data?.data
-    if (!options) {
-      toast.error(t('System settings are still loading'))
-      return
-    }
-    const connection = readChannelProviderConnection(options, providerGroup)
-    if (
-      !connection.loginUrl &&
-      !connection.username &&
-      providerPasswordMask.length === 0
-    ) {
-      toast.error(
-        t('No saved credentials for this provider in System Settings')
-      )
-      return
-    }
-    setAutoFillingConsole(true)
-    try {
-      if (connection.loginUrl) {
-        form.setValue('console_login_url', connection.loginUrl, {
-          shouldDirty: true,
-        })
-      }
-      if (connection.username) {
-        form.setValue('console_username', connection.username, {
-          shouldDirty: true,
-        })
-      }
-      // 没有已存密码时只填明文，不弹无意义的验证对话框。
-      if (providerPasswordMask.length > 0) {
-        // 控制台密码单独走一次 step-up（proof 绑定 password option key）。
-        const revealed = await handleRevealProviderCredential(
-          channelProviderSecretOptionKey(providerGroup, 'password')
-        )
-        if (revealed === null) return
-        if (revealed.trim()) {
-          form.setValue('console_password', revealed, { shouldDirty: true })
-        }
-      }
-
-      // 严格保存契约：编辑态只把凭据暂存到表单，随「更新渠道」一并加密落库，
-      // 填入动作本身绝不改写正在运行的渠道。创建态在提交时才生成渠道行，
-      // 同样由提交管线落库。
-      const values = form.getValues()
-      const staged = {
-        login_url: values.console_login_url?.trim() || '',
-        username: values.console_username?.trim() || '',
-        password: values.console_password || '',
-      }
-      if (channelId) {
-        consoleCredentialsDraftRef.current = staged
-        toast.success(
-          t('Console credentials staged; they are saved with the channel')
-        )
-      } else {
-        consoleCredentialsDraftRef.current = staged
-        toast.success(t('Console credentials filled from System Settings'))
-      }
-    } finally {
-      setAutoFillingConsole(false)
-    }
-  }, [
-    providerGroup,
-    sensitiveLocked,
-    autoFillingConsole,
-    providerPasswordMask,
-    systemOptionsQuery.data,
-    form,
-    handleRevealProviderCredential,
-    channelId,
-    t,
-  ])
-
-  // 选择 Uter-API 分组时，把系统设置里该分组已保存的密钥揭示后填入当前槽位。
-  // 明文只能经二次验证取得；没有该分组的密钥时保持为空（后端仍按既有契约
-  // 使用已保存密钥）。用户手工输入的密钥绝不覆盖。
-  const handleCredentialGroupChange = useCallback(
-    async (slotId: string, groupName: string, index: number) => {
-      setCredentialSlots((current) =>
-        current.map((row) => (row.id === slotId ? { ...row, groupName } : row))
-      )
-      if (index === 0) {
-        setUterapiGroupName(groupName)
-        const selectedGroupKey = uterapiGroupSlots.find(
-          (slot) => slot.name === groupName
-        )?.group
-        applyUterapiGroupBranding(selectedGroupKey ?? '')
-      }
-
-      const group = uterapiGroupSlots.find(
-        (slot) => slot.name === groupName
-      )?.group
-      if (!group || sensitiveLocked) return
-
-      const slot = credentialSlots.find((row) => row.id === slotId)
-      if (slot?.keysText.trim() && !autoFilledGroupBySlot.current[slotId]) {
-        return
-      }
-
-      const options = systemOptionsQuery.data?.data
-      if (!options) return
-      const source = findProviderAPIKeySourceForGroup(
-        resolveProviderAPIKeySources(options, 'subscription'),
-        group
-      )
-      if (!source) return
-
-      const revealed = await handleRevealProviderCredential(source.optionKey)
-      if (revealed === null || !revealed.trim()) return
-
-      setCredentialSlots((current) =>
-        current.map((row) =>
-          row.id === slotId ? { ...row, groupName, keysText: revealed } : row
-        )
-      )
-      autoFilledGroupBySlot.current[slotId] = groupName
-      if (index === 0) {
-        form.setValue('key', splitKeyLines(revealed)[0] ?? '', {
-          shouldDirty: true,
-          shouldValidate: true,
-        })
-      }
-    },
-    [
-      credentialSlots,
-      form,
-      applyUterapiGroupBranding,
-      handleRevealProviderCredential,
-      sensitiveLocked,
-      systemOptionsQuery.data,
-      uterapiGroupSlots,
-    ]
-  )
-
   // Ordinary edits use the saved channel. Advanced Custom retains its existing
-  // preview path, and a provider reselected on the picker switches to preview
-  // as well: the form now carries a new type that the saved channel cannot
-  // discover. Both preview paths reuse the saved credential via channel_id.
+  // preview path, which reuses the saved credential on the server.
   const previewModels =
     !isEditing ||
-    (canEditSensitive &&
-      (isAdvancedCustomLikeChannelType(currentType) ||
-        editedProviderTypeChanged))
+    (currentType === CHANNEL_TYPE_ADVANCED_CUSTOM && canEditSensitive)
   const canDiscoverModels = previewModels ? canEditSensitive : canOperateChannel
+  // A plugin channel lists models when its plugin has relay routes. A plugin
+  // that logs in has no credential before the channel is saved.
+  const modelFetchable =
+    MODEL_FETCHABLE_TYPES.has(currentType) ||
+    (boundTaskPlugin?.provider === true && (isEditing || !pluginLogin))
   const previewKey = isEditing ? undefined : currentKey
   const previewRequest = useMemo<ChannelModelDiscoveryRequest>(
     () => ({
@@ -2328,6 +1320,10 @@ export function ChannelMutateDrawer({
         type: currentType,
         key: previewKey,
         channel_id: isEditing ? channelId || undefined : undefined,
+        task_plugin_key:
+          currentType === CHANNEL_TYPE_TASK_PLUGIN
+            ? currentTaskPluginKey
+            : undefined,
         base_url: currentBaseUrl || '',
         advanced_custom: currentAdvancedCustom,
         header_override: currentHeaderOverride,
@@ -2339,6 +1335,7 @@ export function ChannelMutateDrawer({
       previewKey,
       isEditing,
       channelId,
+      currentTaskPluginKey,
       currentBaseUrl,
       currentAdvancedCustom,
       currentHeaderOverride,
@@ -2349,83 +1346,16 @@ export function ChannelMutateDrawer({
     () => ({ kind: 'saved', channelId: channelId || 0 }),
     [channelId]
   )
-  const canDiscoverWithCurrentRequest =
-    open &&
-    canDiscoverModels &&
-    MODEL_FETCHABLE_TYPES.has(currentType) &&
-    (!isEditing || Boolean(channelData?.data))
   const discovery = useChannelModelDiscovery({
-    enabled: canDiscoverWithCurrentRequest,
+    enabled:
+      open &&
+      canDiscoverModels &&
+      modelFetchable &&
+      (!isEditing || Boolean(channelData?.data)),
     request: previewModels ? previewRequest : savedRequest,
   })
-  // "Fetch from Upstream" must report the complete upstream catalogue. A
-  // missing or non-billable price is a publishing concern, not a discovery
-  // filter: hiding those models made a 191-model upstream appear as 77 and
-  // prevented the operator from even seeing what the channel can call.
-  // Pricing readiness and draftPublishBlockers still warn/block an unpriced
-  // model at submit time, so exposing the full list does not bypass billing.
-  const upstreamModelList = useMemo(() => {
-    if (discovery.status !== 'success') return NO_UPSTREAM_MODELS
-    return discovery.models
-  }, [discovery.status, discovery.models])
-
-  // Transform models to multi-select options. Redirected models carry their
-  // upstream target as a hint so the picker shows which names are aliases.
-  // Uter 六步向导渠道（64-68）必须只看到本渠道上游/已选/插件/重定向模型，
-  // 不得从全局 /api/models 跨渠道挑走别的渠道模型（见 buildChannelModelOptions）。
-  const modelOptions = useMemo(() => {
-    const targetBySource = new Map(
-      modelMappingGuardrail.entries.map((entry) => [entry.source, entry.target])
-    )
-    const models = buildChannelModelOptions({
-      channelType: currentType,
-      allModels: allModelsList,
-      upstreamModels: upstreamModelList,
-      detectedModels: upstreamUpdateMeta.detectedModels,
-      selectedModels: currentModelsArray,
-      pluginModels: pluginExtensions.flatMap((plugin) => plugin.models),
-      mappingTargets: modelMappingGuardrail.entries.map(
-        (entry) => entry.target
-      ),
-    })
-    return models.map((model) => {
-      const target = targetBySource.get(model)
-      return {
-        value: model,
-        label: model,
-        hint: target
-          ? t('Redirects to {{model}}', { model: target })
-          : undefined,
-      }
-    })
-  }, [
-    currentType,
-    allModelsList,
-    upstreamModelList,
-    upstreamUpdateMeta.detectedModels,
-    currentModelsArray,
-    pluginExtensions,
-    modelMappingGuardrail.entries,
-    t,
-  ])
-
-  const upstreamPriceAnomalies = useMemo(
-    () => modelPriceAnomalies(pricingRows, currentModelMapping),
-    [pricingRows, currentModelMapping]
-  )
-  // 与「全部复制」保持同一语义：没有可执行的动作就禁用。
-  // 上游模型已全部选中时，「全部选择」不再产生任何变化。
-  const allUpstreamModelsSelected =
-    upstreamModelList.length > 0 &&
-    [
-      ...new Set(upstreamModelList.map(normalizeModelName).filter(Boolean)),
-    ].every((model) => currentModelsArray.includes(model))
-  let selectAllTitle: string | undefined
-  if (upstreamModelList.length === 0) {
-    selectAllTitle = t('Fetch upstream models first')
-  } else if (allUpstreamModelsSelected) {
-    selectAllTitle = t('All upstream models are already selected')
-  }
+  const upstreamModelList =
+    discovery.status === 'success' ? discovery.models : NO_UPSTREAM_MODELS
   const batchMappingSource: ModelMappingBatchSource =
     upstreamModelList.length > 0 ? 'upstream' : 'channel'
   const canBatchMap =
@@ -2433,7 +1363,7 @@ export function ChannelMutateDrawer({
   const fetchDiscoveredModels = discovery.fetch
   const handleFetchModels = useCallback(async () => {
     const type = form.getValues('type')
-    if (!MODEL_FETCHABLE_TYPES.has(type)) {
+    if (!modelFetchable) {
       toast.error(t('This channel type does not support fetching models'))
       return
     }
@@ -2441,18 +1371,9 @@ export function ChannelMutateDrawer({
       toast.error(t("You don't have necessary permission"))
       return
     }
-    // 托管渠道（Uter-API / Uter-Router / 百炼）的密钥来自系统设置里已保存的
-    // 凭据，创建态可以留空（提交时用兜底密钥）。过去这里无条件要求 form.key
-    // 非空，导致 Uter-API 创建时在「获取模型」步骤点「同步模型信息」被跳回
-    // 连接步骤，模型无法全选。与 onSubmit 的托管豁免保持一致。
-    const managedKeyTarget =
-      providerTarget?.kind === 'uterapi' ||
-      isUterRouteCredentialTarget ||
-      isBailianProvider
     if (
       !isEditing &&
-      !isAdvancedCustomLikeChannelType(type) &&
-      !managedKeyTarget &&
+      type !== CHANNEL_TYPE_ADVANCED_CUSTOM &&
       !form.getValues('key')?.trim()
     ) {
       form.setError('key', {
@@ -2463,366 +1384,27 @@ export function ChannelMutateDrawer({
       setPendingErrorFocus('key')
       return
     }
-    const fetched = await fetchDiscoveredModels()
-    // Editing a Bailian channel used to keep the catalog coverage computed
-    // from the snapshot saved before discovery. The newly discovered models
-    // were then reported as unmatched/REVIEW_REQUIRED until the operator
-    // manually synced the catalog. Refresh the coverage query after a
-    // successful discovery so the counts follow what the operator just saw.
-    if (fetched && isEditing && isBailianProvider && channelId != null) {
-      void queryClient.invalidateQueries({
-        queryKey: ['bailian-catalog-coverage', channelId],
-      })
-      void queryClient.invalidateQueries({ queryKey: ['bailian-sync-status'] })
-    }
+    await fetchDiscoveredModels()
   }, [
     isEditing,
-    isBailianProvider,
-    isUterRouteCredentialTarget,
-    providerTarget,
-    channelId,
-    queryClient,
     canDiscoverModels,
+    modelFetchable,
     form,
     t,
     fetchDiscoveredModels,
   ])
 
-  const handleProbeSubstitutions = useCallback(async () => {
-    const models = upstreamModelList.slice(0, 200)
-    if (!models.length) {
-      toast.error(t('Fetch upstream models first'))
-      return
-    }
-    const values = form.getValues()
-    setIsProbingSubstitutions(true)
-    try {
-      const report = await probeChannelModelSubstitutions({
-        channel_id: effectiveChannelId ?? undefined,
-        key_index: 0,
-        base_url: values.base_url,
-        key: values.key,
-        channel_type: values.type,
-        model_mapping: values.model_mapping || '',
-        models,
-      })
-      setProbedSubstitutions(report.substitutions)
-      toast.success(
-        t(
-          'Substitution probe complete: {{substitutions}} of {{checked}} models replaced',
-          {
-            substitutions: report.substitutions.length,
-            checked: report.checked,
-          }
-        )
-      )
-    } catch (error) {
-      toast.error(
-        getServerErrorMessage(error, t('Failed to probe substitutions'))
-      )
-    } finally {
-      setIsProbingSubstitutions(false)
-    }
-  }, [
-    effectiveChannelId,
-    form,
-    t,
-    upstreamModelList,
-    setIsProbingSubstitutions,
-    setProbedSubstitutions,
-  ])
-
-  // Editing a Uter-Router channel used to keep reading the saved Base URL, so a
-  // changed gateway address never refreshed the model list. Offer an explicit
-  // refresh that sends the form's current address with the saved channel id
-  // (the server reuses the stored credential).
-  const normalizeAddress = (value: string) =>
-    String(value || '')
-      .trim()
-      .replace(/\/+$/, '')
-  const savedBaseUrl = isEditing ? currentRow?.base_url || '' : ''
-  const baseUrlChanged =
-    isEditing &&
-    isUterRouteProvider &&
-    normalizeAddress(currentBaseUrl || '') !== normalizeAddress(savedBaseUrl)
-  const [isRefreshingAddress, setIsRefreshingAddress] = useState(false)
-  const refreshModelsFromNewAddress = useCallback(async () => {
-    if (!channelId) return
-    setIsRefreshingAddress(true)
-    try {
-      const models = await fetchModelsWithCurrentAddress(
-        async (data) => fetchModels(data),
-        {
-          channelId,
-          baseUrl: currentBaseUrl || '',
-          type: currentType,
-          advancedCustom: currentAdvancedCustom,
-          headerOverride: currentHeaderOverride,
-          proxy: currentProxy,
-        }
-      )
-      updateModels(models)
-      toast.success(t('Models refreshed from the new address'))
-    } catch (error) {
-      handleServerError(
-        error,
-        t('Failed to refresh models from the new address')
-      )
-    } finally {
-      setIsRefreshingAddress(false)
-    }
-  }, [
-    channelId,
-    currentBaseUrl,
-    currentType,
-    currentAdvancedCustom,
-    currentHeaderOverride,
-    currentProxy,
-    updateModels,
-    t,
-  ])
-
-  const discoveryFetchModels = discovery.fetch
-  // Editing used to discover models only on an explicit click. Once the
-  // operator confirms a different provider, the model step must refetch once
-  // with the new type so the list reflects the newly selected model.
-  useEffect(() => {
-    if (!isEditing || !editedProviderTypeChanged) return
-    // 四步向导的模型列表在 Connection & Models 标签页；六步向导才有独立的
-    // Fetch models 步骤。改选供应商后必须在当前可见的模型区域重新发现。
-    const discoverySection = isUterCustomWizardChannel(currentType)
-      ? 'models'
-      : 'connection'
-    if (configurationSection !== discoverySection) return
-    if (!canDiscoverWithCurrentRequest) return
-    if (editedTypeDiscoveryRef.current === currentType) return
-    editedTypeDiscoveryRef.current = currentType
-    void discoveryFetchModels()
-  }, [
-    isEditing,
-    editedProviderTypeChanged,
-    configurationSection,
-    canDiscoverWithCurrentRequest,
-    currentType,
-    discoveryFetchModels,
-  ])
-
-  // Editing must show the operator's previously selected models as checked as
-  // soon as the model step opens. The candidate list only renders after a
-  // successful discovery, so fetch once on the first visit to this step.
-  // Guarded by a ref so revisiting the step or a refetch never re-runs it, and
-  // skipped in tests where discovery is driven explicitly.
-  const editedDiscoveryRef = useRef<number | null>(null)
-  useEffect(() => {
-    if (process.env.NODE_ENV === 'test') return
-    if (!isEditing || effectiveChannelId == null) return
-    if (editedDiscoveryRef.current === effectiveChannelId) return
-    if (configurationSection !== 'models') return
-    if (!canDiscoverWithCurrentRequest || discovery.status !== 'idle') return
-    editedDiscoveryRef.current = effectiveChannelId
-    void discoveryFetchModels()
-  }, [
-    isEditing,
-    effectiveChannelId,
-    configurationSection,
-    canDiscoverWithCurrentRequest,
-    discovery.status,
-    discoveryFetchModels,
-  ])
-
-  // The create wizard never persists a channel before the operator presses
-  // Create. Prices are read through the read-only preview endpoint, so this
-  // effect only discovers the catalogue (a preview request, no channel row).
-  const autoProvisionRuntime = process.env.NODE_ENV !== 'test'
-  useEffect(() => {
-    if (!autoProvisionRuntime || !canAutoProvision) return
-    if (configurationSection !== 'models') return
-    if (!currentKey.trim()) return
-    if (discovery.status !== 'idle') return
-    if (autoDiscoveryDone) return
-    // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
-    setAutoDiscoveryDone(true)
-    void discoveryFetchModels()
-  }, [
-    autoProvisionRuntime,
-    canAutoProvision,
-    configurationSection,
-    currentKey,
-    currentType,
-    currentBaseUrl,
-    discovery.status,
-    discoveryFetchModels,
-    autoDiscoveryDone,
-  ])
-
-  // The create wizard has no draft channel before the final Create action.
-  // Pricing and automatic-update controls therefore stay local: their rules are
-  // snapshotted and written only when the operator submits.
-  const requiresDraftForPricing =
-    !isEditing &&
-    (isUterApiTarget ||
-      isBailianProvider ||
-      canAutoProvision ||
-      isUterRouteProvider)
-
-  // Provider catalogues and prices are no longer fetched while creating: there
-  // is no channel row to write them to, and the wizard must not create one.
-  // The read-only preview endpoint renders the same numbers, and the
-  // authoritative sync runs inside the submit pipeline right after the draft
-  // is created.
-  const [pricePreview, setPricePreview] = useState<{
-    status: 'idle' | 'loading' | 'done' | 'error'
-    items: ChannelModelPricingRecord[]
-    error?: string
-  }>({ status: 'idle', items: [] })
-  const pricePreviewSignatureRef = useRef('')
-  useEffect(() => {
-    if (isEditing || !providerTarget) return
-    if (configurationSection !== 'pricing_fetch') return
-    if (!requiresDraftForPricing) return
-    const models = currentModelsArray
-    if (models.length === 0) {
-      // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
-      setPricePreview({ status: 'idle', items: [] })
-      return
-    }
-    const key = currentKey.trim()
-    const needsKey = !isUterApiTarget && !isUterRouteProvider
-    if (needsKey && !key) {
-      setPricePreview({ status: 'idle', items: [] })
-      return
-    }
-    const signature = [
-      currentType,
-      currentBaseUrl,
-      isUterApiTarget ? selectedUterapiGroupKey : '',
-      isUterApiTarget ? '' : key,
-      models.join(','),
-      currentModelMapping,
-    ].join('|')
-    if (pricePreviewSignatureRef.current === signature) return
-    pricePreviewSignatureRef.current = signature
-    setPricePreview({ status: 'loading', items: [] })
-    void previewChannelPrices({
-      type: currentType,
-      base_url: currentBaseUrl,
-      key: isUterApiTarget || isUterRouteProvider ? undefined : key,
-      group: isUterApiTarget ? selectedUterapiGroupKey : undefined,
-      models,
-      model_mapping: currentModelMapping,
-    })
-      .then((items) => {
-        if (pricePreviewSignatureRef.current !== signature) return
-        setPricePreview({ status: 'done', items })
-      })
-      .catch((error) => {
-        if (pricePreviewSignatureRef.current !== signature) return
-        setPricePreview({
-          status: 'error',
-          items: [],
-          error: getServerErrorMessage(error, t('Failed to fetch prices')),
-        })
-      })
-  }, [
-    isEditing,
-    providerTarget,
-    configurationSection,
-    requiresDraftForPricing,
-    currentModelsArray,
-    currentKey,
-    currentType,
-    currentBaseUrl,
-    currentModelMapping,
-    isUterApiTarget,
-    isUterRouteProvider,
-    selectedUterapiGroupKey,
-    t,
-  ])
-
-  // 编辑态只读官方价预览：与创建态的 pricePreview 完全对称，但走服务端按
-  // channelId 解析已存密钥的只读端点，浏览器只持有掩码密钥、绝不回传凭据。
-  // 它只用于展示当前官方价/渠道价，不写任何价格行或版本，也不触碰表单的
-  // 未提交状态；Uter-API 已有独立的目录预览组件，这里不重复拉取。
-  const [savedPricePreview, setSavedPricePreview] = useState<{
-    status: 'idle' | 'loading' | 'done' | 'error'
-    items: ChannelModelPricingRecord[]
-    error?: string
-  }>({ status: 'idle', items: [] })
-  const savedPricePreviewSignatureRef = useRef('')
-  useEffect(() => {
-    if (!isEditing || effectiveChannelId == null) return
-    if (isUterApiTarget) return
-    if (configurationSection !== 'pricing_fetch') return
-    const signature = [effectiveChannelId, currentModelsArray.join(',')].join(
-      '|'
-    )
-    if (savedPricePreviewSignatureRef.current === signature) return
-    savedPricePreviewSignatureRef.current = signature
-    setSavedPricePreview({ status: 'loading', items: [] })
-    void previewSavedChannelPrices(effectiveChannelId, currentModelsArray)
-      .then((items) => {
-        if (savedPricePreviewSignatureRef.current !== signature) return
-        setSavedPricePreview({ status: 'done', items })
-      })
-      .catch((error) => {
-        if (savedPricePreviewSignatureRef.current !== signature) return
-        setSavedPricePreview({
-          status: 'error',
-          items: [],
-          error: getServerErrorMessage(error, t('Failed to fetch prices')),
-        })
-      })
-  }, [
-    isEditing,
-    effectiveChannelId,
-    isUterApiTarget,
-    configurationSection,
-    currentModelsArray,
-    t,
-  ])
-
-  // Edit-mode Uter-API prices follow the form model selection through the
-  // read-only catalogue preview rendered below. Never seed persisted price
-  // rows here: the saved channel and its billing group are not committed until
-  // the operator presses Save, so writing now would silently rewrite a live
-  // channel even if the operator cancels or the save fails.
-
   // Handle model operations
   const handleFillRelatedModels = useCallback(() => {
-    // Uter 六步向导渠道（64-68）：「填入相关模型」只允许本渠道上游/已选/
-    // 插件/重定向模型，绝不把全局 /api/models 的其他渠道模型灌进来。
-    const candidates = isUterCustomWizardChannel(currentType)
-      ? buildChannelModelOptions({
-          channelType: currentType,
-          allModels: [],
-          upstreamModels: upstreamModelList,
-          detectedModels: upstreamUpdateMeta.detectedModels,
-          selectedModels: currentModelsArray,
-          pluginModels: pluginExtensions.flatMap((plugin) => plugin.models),
-          mappingTargets: modelMappingGuardrail.entries.map(
-            (entry) => entry.target
-          ),
-        })
-      : basicModels
-    if (!candidates.length) {
+    if (!basicModels.length) {
       toast.info(t('No related models available for this channel type'))
       return
     }
-    updateModels(candidates)
+    updateModels(basicModels)
     toast.success(
-      t('Filled {{count}} related model(s)', { count: candidates.length })
+      t('Filled {{count}} related model(s)', { count: basicModels.length })
     )
-  }, [
-    currentType,
-    upstreamModelList,
-    upstreamUpdateMeta.detectedModels,
-    currentModelsArray,
-    pluginExtensions,
-    modelMappingGuardrail.entries,
-    basicModels,
-    updateModels,
-    t,
-  ])
+  }, [basicModels, updateModels, t])
 
   const handleClearModels = useCallback(() => {
     form.setValue('models', '')
@@ -2837,24 +1419,6 @@ export function ChannelMutateDrawer({
     }
     await copyToClipboard(models)
   }, [form, copyToClipboard, t])
-
-  // Select every model returned by upstream discovery without dropping
-  // manually added or previously saved models.
-  const handleSelectAllUpstreamModels = useCallback(() => {
-    // 已被批量重定向的上游原名由请求别名代表，不能再追加回列表，
-    // 否则同一模型会以原名和别名各占一格，把 82 个模型翻倍成 164。
-    const models = mergeUpstreamModelsWithRedirects(
-      parseModelsString(form.getValues('models') || ''),
-      upstreamModelList.map(normalizeModelName).filter(Boolean),
-      form.getValues('model_mapping') || ''
-    )
-    const additions = models.filter(
-      (model) => !currentModelsArray.includes(model)
-    )
-    if (!additions.length) return
-    const count = updateModels(additions, true)
-    toast.success(t('Selected {{count}} upstream model(s)', { count }))
-  }, [upstreamModelList, updateModels, t, form, currentModelsArray])
 
   // Handle adding prefill group models
   const handleAddPrefillGroup = useCallback(
@@ -2882,16 +1446,10 @@ export function ChannelMutateDrawer({
     [updateModels, t]
   )
 
-  // Handle model selection change from MultiSelect. Applying a fresh selection
-  // must not re-expose upstream names that a redirect already publishes as an
-  // alias; normalize them to the request name the channel actually serves.
+  // Handle model selection change from MultiSelect
   const handleModelsChange = useCallback(
     (selected: string[]) => {
-      const normalized = normalizeSelectedModelsForRedirect(
-        selected,
-        form.getValues('model_mapping') || ''
-      )
-      form.setValue('models', formatModelsArray(normalized))
+      form.setValue('models', selected.join(','))
     },
     [form]
   )
@@ -2943,20 +1501,20 @@ export function ChannelMutateDrawer({
         from,
         to,
         focus,
-        token: mappingDraftTokenRef.current, // git-sec-allow: React ref counter not credential, owner=uter-ai, expires=2027-12-03
+        token: mappingDraftTokenRef.current,
       })
     },
     []
   )
 
   // Open a mapping row for a model the user picked elsewhere and hand focus to
-  // the editor in the routing block. Drafts are saved once both names are set.
+  // the editor on the routing tab. Drafts are saved once both names are set.
   const requestMappingDraft = useCallback(
     (from: string, to: string) => {
-      openAdvancedBlock('routing')
+      setConfigurationSection('routing')
       raiseMappingDraft(from, to)
     },
-    [raiseMappingDraft, openAdvancedBlock]
+    [raiseMappingDraft]
   )
 
   // Keep the model list in step with mappings edited from the redirect panel:
@@ -3002,15 +1560,18 @@ export function ChannelMutateDrawer({
 
   const applyMappingPairs = useCallback(
     (pairs: ModelMappingPair[], sync: boolean) => {
-      const merged = mergeModelMappingPairs(
-        form.getValues('model_mapping') || '',
-        pairs
-      )
+      const current = form.getValues('model_mapping') || ''
+      const merged = mergeModelMappingPairs(current, pairs)
       if (merged === null) return
       form.setValue('model_mapping', merged, { shouldDirty: true })
-      if (sync) syncModelsWithMapping(merged)
+      if (sync) {
+        // Mapping edits made outside the redirect panel are not synced, so
+        // rebase on the current values and revert only this batch's changes.
+        resetModelMappingSync(current, form.getValues('models') || '')
+        syncModelsWithMapping(merged)
+      }
     },
-    [form, syncModelsWithMapping]
+    [form, resetModelMappingSync, syncModelsWithMapping]
   )
 
   const handleBatchMappingApply = useCallback(
@@ -3036,19 +1597,12 @@ export function ChannelMutateDrawer({
   const openRedirectPanel = useCallback(() => {
     // Pre-existing mappings count as already synced, so opening the panel
     // never rewrites the model list on its own.
-    const models = new Set(parseModelsString(form.getValues('models') || ''))
-    syncedAliasesRef.current = new Set(
-      modelMappingGuardrail.entries
-        .filter((entry) => models.has(entry.source))
-        .map((entry) => entry.source)
-    )
-    syncedTargetsRef.current = new Set(
-      modelMappingGuardrail.entries
-        .filter((entry) => !models.has(entry.target))
-        .map((entry) => entry.target)
+    resetModelMappingSync(
+      form.getValues('model_mapping') || '',
+      form.getValues('models') || ''
     )
     setRedirectPanelOpen(true)
-  }, [form, modelMappingGuardrail.entries])
+  }, [form, resetModelMappingSync])
 
   const closeRedirectPanel = useCallback(() => {
     setRedirectPanelOpen(false)
@@ -3067,63 +1621,40 @@ export function ChannelMutateDrawer({
     [requestMappingDraft, openRedirectPanel, raiseMappingDraft]
   )
 
-  // A create needs a row to hang pricing on before the real channel exists, so
-  // the wizard opens a draft and the final step either promotes it (publish) or
-  // writes new rows through a dedicated endpoint (Uter-API batch create). Only
-  // the first leaves nothing behind: a draft the submit never promoted stays in
-  // the channel list as a phantom second channel until the hourly expiry sweep
-  // reclaims it. Retire it right after the channels exist, and only on the
-  // success path — a failed submit keeps the draft so a retry reuses it.
-  const discardUnusedDraft = useCallback(
-    async (promotedDraftId?: number) => {
-      const draftId = draftChannelIdRef.current
-      if (draftId == null || draftId === promotedDraftId) return
-      draftChannelIdRef.current = null
-      setDraftChannelId(null)
-      try {
-        await deleteChannel(draftId)
-        queryClient.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
-      } catch {
-        // The expiry sweep is the backstop; a failed cleanup must not turn a
-        // successful creation into an error.
-      }
+  // Handle successful submission
+  const handleSuccess = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
+    if (channelId) {
+      queryClient.invalidateQueries({
+        queryKey: channelsQueryKeys.detail(channelId),
+      })
+    }
+    onOpenChange(false)
+    setOpen(null)
+  }, [channelId, queryClient, onOpenChange, setOpen])
+
+  // Show missing models confirmation dialog
+  const confirmMissingModelMappings = useCallback(
+    (missingModels: string[]): Promise<MissingModelsAction> => {
+      return new Promise((resolve) => {
+        setMissingModelsList(missingModels)
+        setMissingModelsDialogOpen(true)
+        missingModelsResolveRef.current = resolve
+      })
     },
-    [queryClient]
+    []
   )
 
-  // Cancelling the create wizard must retire the auto-created draft as well.
-  // Otherwise every abandoned configuration leaves a disabled "ghost" channel
-  // in the operator's list until the 24h expiry sweep. Editing has no draft id
-  // (it works on the persisted row), so this is create-only by construction.
-  // The delete is fire-and-forget: closing must stay responsive, and the
-  // ref is cleared before awaiting so a concurrent retry cannot reuse the id.
-  const discardDraftOnCancel = useCallback(() => {
-    if (isEditing) return
-    draftPromiseRef.current = null
-    void discardUnusedDraft()
-  }, [isEditing, discardUnusedDraft])
-
-  // Handle successful submission
-  const handleSuccess = useCallback(
-    async (promotedDraftId?: number) => {
-      await discardUnusedDraft(promotedDraftId)
-      setDraftChannelId(null)
-      queryClient.invalidateQueries({ queryKey: channelsQueryKeys.lists() })
-      if (channelId) {
-        queryClient.invalidateQueries({
-          queryKey: channelsQueryKeys.detail(channelId),
-        })
+  // Handle missing models dialog action
+  const handleMissingModelsAction = useCallback(
+    (action: MissingModelsAction) => {
+      setMissingModelsDialogOpen(false)
+      if (missingModelsResolveRef.current) {
+        missingModelsResolveRef.current(action)
+        missingModelsResolveRef.current = null
       }
-      // Creation returns before the async price gate writes rows. Drop both the
-      // aggregate pricing cache and every channel-model-pricing entry so an
-      // edit immediately reflects the re-verification result instead of a
-      // stale snapshot from before the save.
-      invalidatePricingQueries(queryClient)
-      queryClient.invalidateQueries({ queryKey: ['channel-model-pricing'] })
-      onOpenChange(false)
-      setOpen(null)
     },
-    [channelId, discardUnusedDraft, queryClient, onOpenChange, setOpen]
+    []
   )
 
   const confirmStatusCodeRisk = useCallback(
@@ -3182,149 +1713,10 @@ export function ChannelMutateDrawer({
     }
   }, [])
 
-  // The create wizard persists nothing until the operator presses Create. The
-  // draft is created at that moment, and this pipeline writes the catalogue
-  // prices the publish gate requires before the row is enabled. A failure keeps
-  // the draft (visible in the list) so the operator can retry instead of losing
-  // the whole configuration.
-  const provisionCreatedChannel = useCallback(
-    async (draftId: number) => {
-      if (isBailianProvider) {
-        const refreshed = await refreshBailianCatalog(draftId)
-        if (refreshed && refreshed.success === false) {
-          throw new Error(
-            refreshed.message || t('Failed to sync channel catalog')
-          )
-        }
-        const applied = await applyBailianCatalog(draftId)
-        if (applied && applied.success === false) {
-          throw new Error(
-            applied.message || t('Failed to apply catalog metadata')
-          )
-        }
-        return
-      }
-      if (isUterRouteProvider) {
-        await syncUterRouteUpstream(draftId, currentBaseUrl || undefined)
-        return
-      }
-      if (canAutoProvision) {
-        await syncChannelUpstreamPrices(draftId)
-      }
-    },
-    [
-      isBailianProvider,
-      isUterRouteProvider,
-      canAutoProvision,
-      currentBaseUrl,
-      t,
-    ]
-  )
-
-  // Uter-API creates its final channel(s) through the dedicated batch endpoint,
-  // which cannot reuse the wizard draft's channel id. The dedicated endpoint's
-  // price sync derives an AUTO sale price at x1.0, so the operator's Configure
-  // prices rule (default "official × 0.6") would otherwise never be applied —
-  // the pricing page keeps showing x1.0/0%. Apply the batch-pricing rule for
-  // real on every new channel, then carry over the rule config and schedule so
-  // Automatic updates keeps re-deriving the sale price with the same rule.
-  // Upstream official/channel quotes written by the dedicated endpoint stay
-  // untouched: batch pricing only re-derives the sale price from them.
-  const copyDraftPricingToChannels = useCallback(
-    async (
-      targetIds: number[],
-      sourceChannelId: number | null,
-      localConfig?: ChannelBatchPricingConfig | null,
-      localSchedule?: ChannelPricingSchedule | null
-    ) => {
-      if (targetIds.length === 0) return
-      // The create wizard has no draft channel anymore, so the operator's rule
-      // and cadence come from the local snapshots it staged.
-      const [batchConfig, scheduleResponse] = sourceChannelId
-        ? await Promise.all([
-            getChannelBatchPricingConfig(sourceChannelId).catch(() => null),
-            getChannelPricingSchedule(sourceChannelId).catch(() => null),
-          ])
-        : [
-            localConfig ?? null,
-            localSchedule ? { schedule: localSchedule } : null,
-          ]
-
-      // Honor the operator's wizard rule when present; otherwise fall back to
-      // the product default (official × 0.6). The draft panel seeds the same
-      // default, so a fresh wizard lands on 0.6 either way.
-      const parsedValue = batchConfig ? Number(batchConfig.value) : Number.NaN
-      const rule = {
-        basis: batchConfig?.basis ?? ('official' as const),
-        mode: batchConfig?.mode ?? 'multiply',
-        value: Number.isFinite(parsedValue) ? parsedValue : 0.6,
-        ...(batchConfig?.dimensions && batchConfig.dimensions.length > 0
-          ? { dimensions: batchConfig.dimensions }
-          : {}),
-      }
-
-      await Promise.all(
-        targetIds.map(async (targetId) => {
-          try {
-            const applied = await batchChannelModelPricing(targetId, {
-              ...rule,
-              dry_run: false,
-            })
-            // 规则没落到任何一行时必须让运营看见。历史实现只 catch 了异常，
-            // 连「updated=0 + 全部 skipped」也当成成功，于是渠道建好了、
-            // 售价却停在同步时的换算值，界面上没有任何提示。静默失败比报错
-            // 更难排查：运营以为 0.3 倍率已经生效。
-            if (
-              applied &&
-              applied.updated === 0 &&
-              (applied.skipped?.length ?? 0) > 0
-            ) {
-              toast.warning(
-                t(
-                  'Pricing rule was not applied to any model; check the pricing step before going live'
-                )
-              )
-            }
-          } catch {
-            // Keep going: a pricing-rule failure must not fail channel creation,
-            // but it must never be silent either.
-            toast.warning(
-              t(
-                'Pricing rule could not be applied to the new channel; check the pricing step before going live'
-              )
-            )
-          }
-          if (batchConfig) {
-            try {
-              await saveChannelBatchPricingConfig(targetId, batchConfig)
-            } catch {
-              // Keep going: the upstream price sync remains authoritative.
-            }
-          }
-          if (scheduleResponse?.schedule) {
-            try {
-              await setChannelPricingSchedule(
-                targetId,
-                scheduleResponse.schedule
-              )
-            } catch {
-              // Keep going: a schedule failure must not fail channel creation.
-            }
-          }
-        })
-      )
-    },
-    [t]
-  )
-
   const channelMutation = useChannelMutateForm({
     currentRow,
     isEditing,
     isMultiKeyChannel,
-    isUterApiChannel: isUterApiTarget,
-    draftChannelId,
-    upstreamBillingGroup: editingBillingGroup,
-    upstreamBillingGroupTouched: editingBillingGroupTouched,
     onSuccess: handleSuccess,
   })
 
@@ -3335,226 +1727,8 @@ export function ChannelMutateDrawer({
     async (data: ChannelFormValues) => {
       if (isEditing && !channelData?.data) return
       if (!isEditing && (!providerTarget || !canEditSensitive)) return
-
-      // Uter-Bailian also has no draft: the generic create endpoint inserts
-      // the real channel and the backend runs the Bailian catalogue sync.
-      if (!isEditing && isBailianProvider) {
-        try {
-          const response = await createChannel(
-            transformFormDataToCreatePayload(data)
-          )
-          if (!response.success) {
-            toast.error(response.message || t('Failed to create channel'))
-            return
-          }
-          const createdId = response.data?.id ?? response.data?.ids?.[0]
-          if (!createdId) {
-            toast.error(t('Failed to create channel'))
-            return
-          }
-          await copyDraftPricingToChannels(
-            [createdId],
-            null,
-            pricingConfigSnapshotRef.current,
-            scheduleDraftRef.current
-          )
-          await handleSuccess()
-        } catch (error) {
-          handleServerError(error, t('Failed to create channel'))
-        }
-        return
-      }
-
-      // Uter-Router uses the same dedicated create endpoint as Uter-Claude:
-      // one real channel is created, priced and activated in one request.
-      // No draft row and no publish call exist for this provider.
-      if (!isEditing && isUterRouteProvider) {
-        const pricingConfig = pricingConfigSnapshotRef.current
-        const pricingValue = Number(pricingConfig?.value)
-        if (!pricingConfig || !Number.isFinite(pricingValue)) {
-          toast.error(t('Failed to create channel'))
-          setConfigurationSection('pricing_config')
-          return
-        }
-        const keys = String(data.key ?? '')
-          .split(/\r?\n/)
-          .map((key) => key.trim())
-          .filter(Boolean)
-        try {
-          const response = await createUterAPIChannels({
-            type: CHANNEL_TYPE_UTER_ROUTE,
-            name: data.name?.trim() || t('Uter-Router'),
-            slots: [{ name: data.name?.trim() || t('Uter-Router'), group: 'default', keys }],
-            group: (data.group ?? []).join(',') || 'default',
-            base_url: data.base_url,
-            pricing_rule: {
-              basis: pricingConfig.basis,
-              base_price_kind: pricingConfig.base_price_kind,
-              mode: pricingConfig.mode,
-              value: pricingValue,
-              dimensions: pricingConfig.dimensions,
-              dimension_values: pricingConfig.dimension_values,
-            },
-            models: data.models,
-            model_mapping: data.model_mapping,
-            idempotency_key: draftIdempotencyKeyRef.current ?? undefined,
-          })
-          if (response.success === false || (response.data?.created ?? 0) === 0) {
-            toast.error(response.message || t('Failed to create channel'))
-            return
-          }
-          const createdIds = (response.data?.channels ?? [])
-            .map((channel) => channel.channel_id)
-            .filter((id): id is number => typeof id === 'number' && id > 0)
-          await copyDraftPricingToChannels(
-            createdIds,
-            null,
-            pricingConfigSnapshotRef.current,
-            scheduleDraftRef.current
-          )
-          await handleSuccess()
-        } catch (error) {
-          handleServerError(error, t('Failed to create channel'))
-        }
-        return
-      }
-
-      if (!isEditing && providerTarget?.kind === 'uterapi') {
-        // A name the operator typed (or picked from the browser's history)
-        // must survive creation. Selecting the Uter-API provider only seeds a
-        // placeholder name via setValue without marking it dirty, so isDirty
-        // cleanly distinguishes an operator choice from that placeholder.
-        const nameState = form.getFieldState('name')
-        const targetType =
-          providerTargetChannelType(providerTarget) ?? CHANNEL_TYPE_UTER_API
-        // 64 保留历史上按上游分组生成的名称；66/67 是新品牌，默认名必须
-        // 跟随所选渠道，否则会创建出「Uter-API-…」的 Claude/GPT 渠道。
-        const defaultName =
-          targetType === CHANNEL_TYPE_UTER_API
-            ? undefined
-            : t(channelTypeI18nKey(targetType))
-        const operatorName =
-          nameState.isDirty && data.name?.trim()
-            ? data.name.trim()
-            : defaultName
-        const built = buildCredentialSlots(
-          credentialSlots,
-          (groupName) =>
-            uterapiGroupSlots.find(
-              (candidate) => candidate.name === groupName
-            ) ?? null,
-          // 兜底密钥按分组精确匹配：别的分组存了密钥不能给本行放行。
-          (group) =>
-            findProviderAPIKeySourceForGroup(subscriptionKeySources, group) !==
-            null,
-          operatorName
-        )
-        // A row with no key may still fall back to the saved server key. Only
-        // block when no group was chosen at all, or a row has neither a key nor
-        // a saved fallback.
-        if (built.empty || built.hasMissingKey) {
-          toast.error(
-            built.empty
-              ? t('Choose a group and enter at least one API key')
-              : t(
-                  'Enter an API key for every group, or leave it empty to use the saved key'
-                )
-          )
-          setConfigurationSection('connection')
-          return
-        }
-        // Only an operator-edited branding is sent: otherwise each slot keeps
-        // its own group's built-in logo on the backend (a batch can mix Claude
-        // and Codex groups). Explicit empty strings are kept so clearing a logo
-        // in the editor also survives creation.
-        const operatorBranding = (() => {
-          const light = data.branding_logo?.trim() ?? ''
-          const dark = data.branding_logo_dark?.trim() ?? ''
-          const auto = autoBrandingLogoRef.current
-          const untouched = auto
-            ? light === auto.light && dark === auto.dark
-            : !light && !dark
-          return untouched ? undefined : { logo: light, logo_dark: dark }
-        })()
-        try {
-          const response = await createUterAPIChannels({
-            type:
-              providerTargetChannelType(providerTarget) ??
-              CHANNEL_TYPE_UTER_API,
-            slots: built.slots,
-            group: (data.group ?? []).join(',') || 'default',
-            models: data.models ?? '',
-            model_mapping: data.model_mapping ?? '',
-            // Same stable key the draft flow uses: a retried submit must reuse
-            // the channels created by the first attempt, never duplicate them.
-            idempotency_key: draftIdempotencyKeyRef.current ?? undefined,
-            branding: operatorBranding,
-          })
-          const created = response.data?.created ?? 0
-          // The create endpoint answers with a business-level ApiError
-          // (success:false) when no channel could be created, and the action
-          // config opts out of the global business-error toast. Surface it here
-          // so a zero-create result is never reported as success.
-          if (response.success === false || created === 0) {
-            toast.error(
-              response.message || t('Failed to create the Uter-API channel')
-            )
-            return
-          }
-          const pricingIssues = (response.data?.channels ?? []).filter(
-            (channel) => channel.pricing_error
-          ).length
-          if (pricingIssues > 0) {
-            toast.warning(
-              t('Uter-API channel created, but pricing sync failed')
-            )
-          } else {
-            toast.success(t('Uter-API channel created'))
-            const keyWarning = (response.data?.channels ?? []).find(
-              (channel) => channel.key_warning
-            )?.key_warning
-            if (keyWarning) toast.warning(keyWarning)
-          }
-          if (created > 0) {
-            const createdIds = (response.data?.channels ?? [])
-              .map((channel) => channel.channel_id)
-              .filter((id): id is number => typeof id === 'number' && id > 0)
-            await copyDraftPricingToChannels(
-              createdIds,
-              effectiveChannelId,
-              pricingConfigSnapshotRef.current,
-              scheduleDraftRef.current
-            )
-            // No promoted draft: the batch endpoint wrote new rows, so the
-            // wizard draft is retired here instead of lingering in the list.
-            await handleSuccess()
-          }
-        } catch (error) {
-          handleServerError(error, t('Failed to create the Uter-API channel'))
-        }
-        return
-      }
-
-      if (providerTarget?.kind !== 'uterapi' && !data.models?.trim()) {
-        form.setError('models', {
-          type: 'manual',
-          message: ERROR_MESSAGES.REQUIRED_MODELS,
-        })
-        setConfigurationSection('models')
-        setPendingErrorFocus('models')
-        return
-      }
-
-      // Validate key is required when creating.
-      // 托管渠道（Uter-API / Uter-Router / 百炼）的密钥取自系统设置里已保存
-      // 的凭据，创建态允许留空（提交时由后端兜底）。必须与「获取模型」步骤
-      // 的托管豁免（见 fetchDiscoveredModels 中的 managedKeyTarget）保持
-      // 一致；否则 Uter-Router 留空 key 会在最终提交时被误判为缺少密钥。
-      const submitManagedKeyTarget =
-        providerTarget?.kind === 'uterapi' ||
-        isUterRouteCredentialTarget ||
-        isBailianProvider
-      if (!isEditing && !submitManagedKeyTarget && !data.key?.trim()) {
+      // Validate key is required when creating
+      if (!isEditing && !pluginLogin && !data.key?.trim()) {
         form.setError('key', {
           type: 'manual',
           message: ERROR_MESSAGES.REQUIRED_KEY,
@@ -3579,6 +1753,26 @@ export function ChannelMutateDrawer({
         }
       }
 
+      // Edited plugin settings are saved as values; untouched ones stay as
+      // they were saved.
+      if (
+        data.type === CHANNEL_TYPE_TASK_PLUGIN &&
+        pluginConfigSchema &&
+        data.plugin_config_draft
+      ) {
+        const parsed = fromRequestPluginConfigDraft(
+          pluginConfigSchema,
+          data.plugin_config_draft
+        )
+        if (Object.keys(parsed.errors).length > 0) {
+          setConfigurationSection('connection')
+          setPendingErrorFocus('plugin_config')
+          toast.error(t('Please fix the highlighted fields before saving'))
+          return
+        }
+        data.plugin_config = parsed.config
+      }
+
       // Validate status_code_mapping entries
       if (data.status_code_mapping?.trim()) {
         const invalidEntries = collectInvalidStatusCodeEntries(
@@ -3592,7 +1786,7 @@ export function ChannelMutateDrawer({
             }
           )
           form.setError('status_code_mapping', { type: 'manual', message })
-          openAdvancedBlock('request')
+          setConfigurationSection('request')
           setPendingErrorFocus('status_code_mapping')
           toast.error(message)
           return
@@ -3621,7 +1815,7 @@ export function ChannelMutateDrawer({
             type: 'manual',
             message: t(validation.error || 'Invalid model mapping'),
           })
-          openAdvancedBlock('routing')
+          setConfigurationSection('routing')
           setPendingErrorFocus('model_mapping')
           handleServerError(
             validation,
@@ -3634,188 +1828,69 @@ export function ChannelMutateDrawer({
       // Normalize models array
       const normalizedModels = parseModelsString(data.models || '')
 
-      // 重定向涉及的别名必须同时出现在渠道模型列表里，否则调用时选不到
-      // 可用渠道。设置（含批量）重定向后自动补齐，不再要求手动添加。
+      // Check for missing models in model_mapping
       if (hasModelMapping) {
         const missingModels = findMissingModelsInMapping(
           modelMappingValue,
           normalizedModels
         )
 
-        const shouldSyncMissing =
+        const shouldPromptMissing =
           missingModels.length > 0 &&
           hasModelConfigChanged(
             normalizedModels,
             data.model_mapping || '',
-            initialModels,
+            initialModelsRef.current,
             initialModelMappingRef.current
           )
 
-        if (shouldSyncMissing) {
-          const updatedModels = [
-            ...new Set([...normalizedModels, ...missingModels]),
-          ]
-          data.models = formatModelsArray(updatedModels)
-          form.setValue('models', data.models)
-          toast.success(
-            t('Filled {{count}} related model(s)', {
-              count: missingModels.length,
-            })
-          )
+        if (shouldPromptMissing) {
+          const confirmAction = await confirmMissingModelMappings(missingModels)
+          if (confirmAction === 'cancel') {
+            return
+          }
+          if (confirmAction === 'add') {
+            const updatedModels = [
+              ...new Set([...normalizedModels, ...missingModels]),
+            ]
+            data.models = formatModelsArray(updatedModels)
+            form.setValue('models', data.models)
+          }
         }
       }
 
-      // Preflight the server's publish guard in place, but only on the same
-      // condition the server uses: UpdateChannel reuses draftPublishBlockers
-      // exclusively when the edit changes the served model identity
-      // (controller/channel.go#channelEditPricingIdentityChanged). Editing a
-      // name, a group or base_url never touches pricing on the server, so
-      // blocking it here would strand the operator on a step that cannot be
-      // fixed without inventing a price for a model the channel does not bill.
-      // Missing rows stay informational — the server does not block on them.
-      setPricingSubmitBlocked(false)
-      // 凭据保存与价格计费正交：携带新控制台密码时跳过价格 preflight，
-      // 避免"价格未定不能保存凭据 → 没凭据无法确定价格"的死锁。
-      // 判定收敛在 channel-submit-guard，发布的服务端门禁不受影响。
-      if (effectiveChannelId != null && pricingReadinessQuery.data) {
-        const readiness = summarizeSelectedPricingReadiness(
-          pricingRows,
-          parseModelsString(data.models || ''),
-          data.model_mapping || ''
-        )
-        // 新建渠道必然引入新的服务模型身份；编辑时与后端同构地比较身份。
-        const pricingIdentityChanged = isEditing
-          ? channelPricingIdentityChangedForEdit({
-              currentModels: parseModelsString(data.models || ''),
-              currentModelMapping: data.model_mapping || '',
-              initialModels,
-              initialModelMapping: initialModelMappingRef.current,
-            })
-          : true
-        if (
-          shouldBlockSubmitForPricing({
-            hasPricingData: true,
-            blockingCount: readiness.blocking.length,
-            pricingIdentityChanged,
-            formData: data,
-          })
-        ) {
-          setPricingSubmitBlocked(true)
-          setConfigurationSection('pricing_config')
-          // 拦截必须有可见原因：此前静默 return 让用户以为"点了没反应"。
-          toast.error(
-            t('Set a billable sale price for {{models}} before saving', {
-              models: readiness.blocking.join(', '),
-            })
-          )
-          return
-        }
-      }
+      // A login plugin never takes a typed key, even one left over from
+      // another provider.
+      const loginPlugin = pluginLogin ? boundTaskPlugin : undefined
+      if (loginPlugin) data.key = ''
 
       try {
-        // 兜底落库定价面板规则：面板的 600ms 防抖在"改完立刻保存"时可能
-        // 尚未触发，导致用户选的规则从未写入后端、重开又显示默认值。
-        // 必须在主保存之前写入，这样 UpdateChannel 读取的 origin 已是最新
-        // 规则，preserveBatchPricingConfigOnUpdate 恢复时不会回退旧值。
-        const pricingSnapshot = pricingConfigSnapshotRef.current
-        const scheduleSnapshot = scheduleDraftRef.current
-
-        if (isEditing) {
-          // Strict save: every deferred write lands on the persisted channel
-          // only now, immediately before the channel update itself.
-          if (channelId != null) {
-            if (pricingSnapshot) {
-              await saveChannelBatchPricingConfig(channelId, pricingSnapshot)
-            }
-            if (scheduleSnapshot) {
-              await setChannelPricingSchedule(channelId, scheduleSnapshot)
-            }
-            const pendingApply = pendingPricingApplyRef.current
-            if (pendingApply) {
-              await batchChannelModelPricing(channelId, {
-                ...pendingApply,
-                dry_run: false,
-              })
-              pendingPricingApplyRef.current = null
-            }
-            const stagedConsole = consoleCredentialsDraftRef.current
-            if (stagedConsole) {
-              await saveChannelUpstreamConsoleCredentials(
-                channelId,
-                stagedConsole
-              )
-              consoleCredentialsDraftRef.current = null
-            }
-          }
-          await channelMutation.mutateAsync({ data })
-          return
+        const result = await channelMutation.mutateAsync(data)
+        if (!isEditing && loginPlugin && result.channelId) {
+          setLoginRequest({
+            channelId: result.channelId,
+            keyIndex: null,
+            plugin: loginPlugin,
+          })
         }
-
-        // Create: the draft channel is generated here, not while the operator
-        // fills the wizard. A failed sync keeps the draft for a retry.
-        let draftId: number
-        try {
-          draftId = draftChannelIdRef.current ?? (await createDraftChannel())
-          await provisionCreatedChannel(draftId)
-          if (pricingSnapshot) {
-            await saveChannelBatchPricingConfig(draftId, pricingSnapshot)
-          }
-          const pendingApply = pendingPricingApplyRef.current
-          if (pendingApply) {
-            await batchChannelModelPricing(draftId, {
-              ...pendingApply,
-              dry_run: false,
-            })
-            pendingPricingApplyRef.current = null
-          }
-          if (scheduleSnapshot) {
-            await setChannelPricingSchedule(draftId, scheduleSnapshot)
-          }
-          const stagedConsole = consoleCredentialsDraftRef.current
-          if (stagedConsole) {
-            await saveChannelUpstreamConsoleCredentials(draftId, stagedConsole)
-            consoleCredentialsDraftRef.current = null
-          }
-        } catch (error) {
-          // The draft row stays in the list so the operator can retry; the
-          // wizard keeps its idempotency key and reuses it on the next submit.
-          handleServerError(
-            error,
-            t('Failed to sync prices; the draft channel was kept for retry')
-          )
-          return
-        }
-        await channelMutation.mutateAsync({ data, draftChannelId: draftId })
       } catch {
         // The mutation reports the server error; keep the draft open for correction.
       }
     },
     [
       isEditing,
+      pluginLogin,
+      boundTaskPlugin,
+      pluginConfigSchema,
       providerTarget,
       canEditSensitive,
       sensitiveLocked,
       channelData,
       form,
+      confirmMissingModelMappings,
       confirmStatusCodeRisk,
       channelMutation,
-      copyDraftPricingToChannels,
-      createDraftChannel,
-      provisionCreatedChannel,
-      handleSuccess,
-      effectiveChannelId,
-      channelId,
-      pricingReadinessQuery.data,
-      pricingRows,
-      credentialSlots,
-      subscriptionKeySources,
-      uterapiGroupSlots,
-      openAdvancedBlock,
-      isUterRouteCredentialTarget,
-      isUterRouteProvider,
-      isBailianProvider,
       t,
-      initialModels,
     ]
   )
 
@@ -3823,25 +1898,12 @@ export function ChannelMutateDrawer({
     (errors) => {
       const field = Object.keys(errors)[0]
       if (field) {
-        const section = resolveStepSection(
-          getChannelConfigurationSection(field),
-          field
-        )
-        setConfigurationSection(section)
-        if (section === 'other') {
-          setExpandedAdvancedBlocks({ routing: true, request: true })
-        }
+        setConfigurationSection(getChannelConfigurationSection(field))
         setPendingErrorFocus(field)
       }
       toast.error(t('Please fix the highlighted fields before saving'))
     },
-    [
-      t,
-      resolveStepSection,
-      setConfigurationSection,
-      setExpandedAdvancedBlocks,
-      setPendingErrorFocus,
-    ]
+    [t]
   )
 
   useEffect(() => {
@@ -3880,30 +1942,13 @@ export function ChannelMutateDrawer({
         setChoosingProvider(false)
         return
       }
-      // Phase 5 §2.5: editing with unsaved changes requires confirmation
-      // before the form is reset. Creation drafts are intentionally exempt.
-      if (!v && isEditing && formIsDirty) {
-        details.cancel()
-        setCloseConfirm(true)
-        return
-      }
       onOpenChange(v)
       if (!v) {
-        discardDraftOnCancel()
         form.reset(CHANNEL_FORM_DEFAULT_VALUES)
         setClipboardConnectionInfo(null)
       }
     },
-    [
-      onOpenChange,
-      form,
-      isSubmitting,
-      isEditing,
-      formIsDirty,
-      showProviderPicker,
-      providerTarget,
-      discardDraftOnCancel,
-    ]
+    [onOpenChange, form, isSubmitting, showProviderPicker, providerTarget]
   )
 
   const proxyFields = (
@@ -3961,7 +2006,7 @@ export function ChannelMutateDrawer({
           <div className='space-y-0.5'>
             <FormLabel>{t('System Prompt Concatenation')}</FormLabel>
             <FormDescription>
-              {t("Concatenate channel system prompt with user's prompt")}
+              {t('Concatenate channel system prompt with user&apos;s prompt')}
             </FormDescription>
           </div>
           <FormControl>
@@ -4124,7 +2169,7 @@ export function ChannelMutateDrawer({
       <SubHeading
         title={t('Internal Notes')}
         status={configuration.blocks.internalNotes}
-        icon={<FileText className='h-4 w-4' />}
+        icon={<FileText className='size-4' />}
         iconTone='chart-3'
       />
       <div className='grid gap-4 sm:grid-cols-2'>
@@ -4309,18 +2354,23 @@ export function ChannelMutateDrawer({
       <SubHeading
         title={t('Routing Strategy')}
         status={configuration.blocks.routingStrategy}
-        icon={<Route className='h-4 w-4' />}
+        icon={<Route className='size-4' />}
         iconTone='info'
       />
       <div className='grid gap-4 sm:grid-cols-2'>
         <FormField
           control={form.control}
           name='priority'
-          render={() => (
+          render={({ field }) => (
             <FormItem>
               <FormLabel>{t('Priority')}</FormLabel>
               <FormControl>
-                <Input type='number' placeholder='0' {...priorityField} />
+                <Input
+                  type='number'
+                  placeholder='0'
+                  {...field}
+                  onChange={(e) => field.onChange(Number(e.target.value))}
+                />
               </FormControl>
               <FormDescription>
                 {t(FIELD_DESCRIPTIONS.PRIORITY)}
@@ -4333,11 +2383,16 @@ export function ChannelMutateDrawer({
         <FormField
           control={form.control}
           name='weight'
-          render={() => (
+          render={({ field }) => (
             <FormItem>
               <FormLabel>{t('Weight')}</FormLabel>
               <FormControl>
-                <Input type='number' placeholder='0' {...weightField} />
+                <Input
+                  type='number'
+                  placeholder='0'
+                  {...field}
+                  onChange={(e) => field.onChange(Number(e.target.value))}
+                />
               </FormControl>
               <FormDescription>{t(FIELD_DESCRIPTIONS.WEIGHT)}</FormDescription>
               <FormMessage />
@@ -4354,7 +2409,6 @@ export function ChannelMutateDrawer({
             <FormLabel>{t('Test Model')}</FormLabel>
             <FormControl>
               <Input
-                mono
                 placeholder={t(FIELD_PLACEHOLDERS.TEST_MODEL)}
                 {...field}
               />
@@ -4390,9 +2444,7 @@ export function ChannelMutateDrawer({
     </div>
   )
 
-  const upstreamModelDetectionFields = MODEL_FETCHABLE_TYPES.has(
-    currentType
-  ) && (
+  const upstreamModelDetectionFields = modelFetchable && (
     <div
       role='group'
       aria-label={t('Upstream Model Detection Settings')}
@@ -4529,7 +2581,7 @@ export function ChannelMutateDrawer({
         control={form.control}
         name='model_mapping'
         render={({ field }) => (
-          <FormItem className='gap-2'>
+          <FormItem className='space-y-3'>
             <div className='flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between'>
               <div className='space-y-1'>
                 <div className='flex items-center gap-2'>
@@ -4552,7 +2604,7 @@ export function ChannelMutateDrawer({
                     <PopoverTitle className='text-foreground'>
                       {t('Request flow')}
                     </PopoverTitle>
-                    <div className='text-mono space-y-2 font-mono'>
+                    <div className='space-y-2 font-mono'>
                       {mappingPreviewPairs.map((pair) => (
                         <div
                           key={`${pair.source}-${pair.target}`}
@@ -4612,15 +2664,13 @@ export function ChannelMutateDrawer({
               <Alert variant='destructive'>
                 <AlertDescription>
                   {t('Model Mapping must be a JSON object like')}{' '}
-                  <code className='text-mono font-mono'>
-                    {'{"gpt-4":"Azure-GPT4"}'}
-                  </code>
+                  <code className='font-mono'>{'{"gpt-4":"Azure-GPT4"}'}</code>
                   {t('. Please fix the JSON before saving.')}
                 </AlertDescription>
               </Alert>
             )}
             {modelMappingGuardrail.missingSourceModels.length > 0 && (
-              <Alert className='border-warning-soft bg-warning-soft text-warning-soft-foreground dark:border-warning/40 dark:text-warning-soft-foreground'>
+              <Alert className='border-warning bg-warning-soft text-warning dark:border-warning dark:bg-warning-soft dark:text-warning'>
                 <AlertDescription className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                   <span>
                     {t('Add')}{' '}
@@ -4682,46 +2732,16 @@ export function ChannelMutateDrawer({
     </Alert>
   )
 
-  const brandingEditor = !isAdvancedCustomLikeChannelType(currentType) ? (
-    <ChannelBrandingEditor
-      displayName={formValues.branding_display_name ?? ''}
-      logo={formValues.branding_logo ?? ''}
-      logoDark={formValues.branding_logo_dark ?? ''}
-      fallbackLabel={t(
-        CHANNEL_TYPES[currentType as keyof typeof CHANNEL_TYPES] ?? 'Channel'
-      )}
-      disabled={sensitiveLocked || isSubmitting}
-      onDisplayNameChange={(value) =>
-        form.setValue('branding_display_name', value, {
-          shouldDirty: true,
-          shouldValidate: true,
-        })
-      }
-      onLogoChange={(value) =>
-        form.setValue('branding_logo', value, {
-          shouldDirty: true,
-          shouldValidate: true,
-        })
-      }
-      onLogoDarkChange={(value) =>
-        form.setValue('branding_logo_dark', value, {
-          shouldDirty: true,
-          shouldValidate: true,
-        })
-      }
-    />
-  ) : null
-
   const basicSection = (
     <div className='scroll-mt-4'>
       <ChannelBasicSection>
-        <div className='grid gap-6'>
+        <div className='grid gap-4'>
           <FormField
             control={form.control}
             name='name'
             render={({ field }) => (
-              <FormItem required>
-                <FormLabel>{t('Name')}</FormLabel>
+              <FormItem>
+                <FormLabel required>{t('Name')}</FormLabel>
                 <FormControl>
                   <Input placeholder={t(FIELD_PLACEHOLDERS.NAME)} {...field} />
                 </FormControl>
@@ -4739,7 +2759,7 @@ export function ChannelMutateDrawer({
               <FormItem className={sideDrawerSwitchItemClassName()}>
                 <div className='flex flex-col gap-0.5'>
                   <FormLabel>{t('Enabled')}</FormLabel>
-                  <FormDescription className='text-sm'>
+                  <FormDescription className='text-xs'>
                     {t('Enable or disable this channel')}
                   </FormDescription>
                 </div>
@@ -4794,7 +2814,7 @@ export function ChannelMutateDrawer({
       <SubHeading
         title={t('Override Rules')}
         status={configuration.blocks.overrideRules}
-        icon={<Code className='h-4 w-4' />}
+        icon={<Code className='size-4' />}
         iconTone='chart-4'
       />
 
@@ -4802,7 +2822,7 @@ export function ChannelMutateDrawer({
         control={form.control}
         name='status_code_mapping'
         render={({ field }) => (
-          <FormItem className='gap-2'>
+          <FormItem className='space-y-3'>
             <div className='space-y-1'>
               <FormLabel>{t('Status Code Mapping')}</FormLabel>
               <FormDescription>
@@ -4841,7 +2861,7 @@ export function ChannelMutateDrawer({
           control={form.control}
           name='param_override'
           render={({ field }) => (
-            <FormItem className='gap-2 border-t pt-4'>
+            <FormItem className='space-y-3 border-t pt-4'>
               <div className='flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between'>
                 <div className='space-y-1'>
                   <FormLabel>{t('Parameter Override')}</FormLabel>
@@ -4858,7 +2878,7 @@ export function ChannelMutateDrawer({
                     size='sm'
                     onClick={() => setParamOverrideEditorOpen(true)}
                   >
-                    <Wand2 className='mr-2 h-4.5 w-4.5' />
+                    <Wand2 className='mr-2 h-4 w-4' />
                     {t('Visual edit')}
                   </Button>
                   <Button
@@ -4891,7 +2911,7 @@ export function ChannelMutateDrawer({
                       )
                     }}
                   >
-                    <Code className='mr-2 h-4.5 w-4.5' />
+                    <Code className='mr-2 h-4 w-4' />
                     {t('New Format Template')}
                   </Button>
                   <Button
@@ -4917,16 +2937,48 @@ export function ChannelMutateDrawer({
                   )}
                 />
               </FormControl>
+              <p className='text-muted-foreground text-sm'>
+                {t(
+                  'Rules for all channels are set on the Request processing page'
+                )}
+              </p>
               <FormMessage />
             </FormItem>
           )}
         />
 
+        {canBindTaskPlugin && (
+          <FormField
+            control={form.control}
+            name='request_plugins'
+            render={({ field }) => (
+              <FormItem className='space-y-3 border-t pt-4'>
+                <div className='space-y-1'>
+                  <FormLabel>{t('Request processing plugins')}</FormLabel>
+                  <FormDescription>
+                    {t(
+                      "Instances for all requests or for this channel's groups also apply."
+                    )}
+                  </FormDescription>
+                </div>
+                <FormControl>
+                  <ChannelRequestPluginsField
+                    value={field.value ?? []}
+                    onChange={field.onChange}
+                    disabled={sensitiveLocked || isSubmitting}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
+
         <FormField
           control={form.control}
           name='header_override'
           render={({ field }) => (
-            <FormItem className='gap-2 border-t pt-4'>
+            <FormItem className='space-y-3 border-t pt-4'>
               <div className='flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between'>
                 <div className='space-y-1'>
                   <FormLabel>{t('Request Header Override')}</FormLabel>
@@ -4993,7 +3045,7 @@ export function ChannelMutateDrawer({
                   heightClassName='h-40 min-h-40 max-h-40'
                 />
               </FormControl>
-              <FormDescription className='text-sm'>
+              <FormDescription className='text-xs'>
                 {t('Supported variables')}:{' '}
                 <code className='bg-muted rounded px-1 py-0.5'>
                   {'{api_key}'}
@@ -5012,7 +3064,12 @@ export function ChannelMutateDrawer({
     </div>
   )
 
-  const fieldPassthroughFields = FIELD_PASSTHROUGH_TYPES.has(currentType) && (
+  // A plugin channel without relay routes relays no client fields.
+  const fieldPassthroughSupported =
+    FIELD_PASSTHROUGH_TYPES.has(currentType) &&
+    (currentType !== CHANNEL_TYPE_TASK_PLUGIN ||
+      boundTaskPlugin?.provider === true)
+  const fieldPassthroughFields = fieldPassthroughSupported && (
     <div
       role='group'
       aria-label={t('Field passthrough controls')}
@@ -5247,195 +3304,12 @@ export function ChannelMutateDrawer({
     </div>
   )
 
-  let modelSyncStatusText = t('Not synced yet')
-  let modelSyncBadgeVariant: 'secondary' | 'warning' | 'default' = 'secondary'
-  if (discovery.status === 'loading') {
-    modelSyncStatusText = t('Syncing...')
-  } else if (discovery.status === 'success') {
-    modelSyncStatusText = t('{{count}} models fetched', {
-      count: discovery.models.length,
-    })
-    modelSyncBadgeVariant = 'default'
-  } else if (discovery.status === 'error') {
-    modelSyncStatusText = t('Sync failed')
-    modelSyncBadgeVariant = 'warning'
-  } else if (discovery.status === 'stale') {
-    modelSyncStatusText = t('Needs refresh')
-    modelSyncBadgeVariant = 'warning'
-  }
-
-  // Nothing is fetched, written or verified before the operator presses
-  // Create. This panel states the pipeline that will run at submit time
-  // instead of showing live progress for a draft that no longer exists.
-  const autoProvisionPanel = canAutoProvision ? (
-    <section
-      aria-live='polite'
-      className='border-border/60 bg-muted/10 space-y-3 rounded-lg border p-4'
-    >
-      <div className='space-y-1'>
-        <p className='font-medium'>{t('Automatic setup on create')}</p>
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'Model catalogue, upstream prices, price reconciliation and billing rules are fetched, applied and verified when you press Create Channel. Nothing is written before that.'
-          )}
-        </p>
-      </div>
-    </section>
-  ) : null
-
   const modelsSection = (
     <div className='scroll-mt-4'>
-      <ChannelModelsSection
-        description={
-          isEditing || !isUterWizardChannel
-            ? undefined
-            : t('Models and groups to publish with this channel.')
-        }
-      >
-        <div className='space-y-6' data-channel-form-stack='models'>
-          {isUterWizardChannel &&
-          MODEL_FETCHABLE_TYPES.has(currentType) &&
-          !isBailianProvider &&
-          !isUterRouteProvider ? (
-            <section
-              aria-live='polite'
-              className='border-border/60 bg-muted/10 space-y-3 rounded-lg border p-4'
-            >
-              <div className='flex flex-wrap items-start justify-between gap-3'>
-                <div className='space-y-1'>
-                  <p className='font-medium'>{t('Model information sync')}</p>
-                  <p className='text-muted-foreground text-sm'>
-                    {t(
-                      'Sync the upstream model catalog and metadata before choosing models.'
-                    )}
-                  </p>
-                </div>
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='outline'
-                  onClick={() => void handleFetchModels()}
-                  disabled={
-                    !canDiscoverModels || discovery.status === 'loading'
-                  }
-                >
-                  <RefreshCw
-                    className={cn(
-                      'size-4',
-                      discovery.status === 'loading' && 'animate-spin'
-                    )}
-                    aria-hidden='true'
-                  />
-                  {t('Sync model information')}
-                </Button>
-              </div>
-              <div className='flex flex-wrap items-center gap-2 text-sm'>
-                <span className='text-muted-foreground'>
-                  {t('Sync status')}:
-                </span>
-                <Badge variant={modelSyncBadgeVariant}>
-                  {modelSyncStatusText}
-                </Badge>
-                {!canDiscoverModels ? (
-                  <span className='text-muted-foreground text-xs'>
-                    {t('No permission to perform this action')}
-                  </span>
-                ) : null}
-              </div>
-              <div className='flex flex-wrap items-center gap-1.5'>
-                <span className='text-muted-foreground text-xs'>
-                  {t('Synced fields')}:
-                </span>
-                {[
-                  'Model ID',
-                  'Model name',
-                  'Vendor',
-                  'Model type',
-                  'Capabilities',
-                  'Context window',
-                  'Max output',
-                  'Input modalities',
-                  'Output modalities',
-                ].map((field) => (
-                  <Badge key={field} variant='outline' className='font-normal'>
-                    {t(field)}
-                  </Badge>
-                ))}
-              </div>
-            </section>
-          ) : null}
-          {(isBailianProvider || isUterRouteProvider) && (
-            <section className='space-y-3'>
-              <div>
-                <p className='font-medium'>{t('Model information sync')}</p>
-                <p className='text-muted-foreground text-sm'>
-                  {t(
-                    isUterRouteProvider
-                      ? 'Sync the official model catalog and billing ratios before choosing models.'
-                      : 'Sync the upstream catalog, model metadata and reference prices before choosing models.'
-                  )}
-                </p>
-              </div>
-              {baseUrlChanged ? (
-                <div className='border-warning/40 bg-warning-soft flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3'>
-                  <div className='space-y-1'>
-                    <p className='font-medium'>
-                      {t('Gateway address changed')}
-                    </p>
-                    <p className='text-muted-foreground text-sm'>
-                      {t(
-                        'Models and prices still come from the saved address. Refresh with the new address before saving, then sync prices.'
-                      )}
-                    </p>
-                  </div>
-                  <Button
-                    type='button'
-                    size='sm'
-                    variant='outline'
-                    onClick={() => void refreshModelsFromNewAddress()}
-                    disabled={isRefreshingAddress}
-                  >
-                    <RefreshCw
-                      className={cn(
-                        'size-4',
-                        isRefreshingAddress && 'animate-spin'
-                      )}
-                      aria-hidden='true'
-                    />
-                    {t('Refresh models from new address')}
-                  </Button>
-                </div>
-              ) : null}
-              {isBailianProvider && (
-                <BailianChannelPanel
-                  channelId={effectiveChannelId}
-                  baseUrl={formValues.base_url ?? ''}
-                  onChangeBaseUrl={(value) =>
-                    form.setValue('base_url', value, {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    })
-                  }
-                />
-              )}
-              {isUterRouteProvider && (
-                <UterRouteChannelPanel
-                  channelId={effectiveChannelId}
-                  baseUrl={formValues.base_url ?? ''}
-                  onChangeBaseUrl={(value) =>
-                    form.setValue('base_url', value, {
-                      shouldDirty: true,
-                      shouldValidate: true,
-                    })
-                  }
-                />
-              )}
-            </section>
-          )}
+      <ChannelModelsSection>
+        <div className='space-y-5'>
           <div className='border-border/60 bg-muted/10 rounded-lg border p-4'>
-            {(currentType === CHANNEL_TYPE_UTER ||
-              (isUterWizardChannel &&
-                UTER_RELAY_TASK_PLUGIN_CHANNEL_TYPES.has(currentType))) &&
+            {currentType === CHANNEL_TYPE_NEW_API &&
               canBindTaskPlugin &&
               taskPluginOptionsQuery.isSuccess &&
               !showProviderPicker && (
@@ -5459,7 +3333,7 @@ export function ChannelMutateDrawer({
                       </FormControl>
                       <FormDescription>
                         {t(
-                          'This channel serves the models of every selected plugin. The upstream Uter gateway must have the same plugins installed.'
+                          'This channel serves the models of every selected plugin. The upstream New API gateway must have the same plugins installed.'
                         )}
                       </FormDescription>
                       <FormMessage />
@@ -5467,131 +3341,18 @@ export function ChannelMutateDrawer({
                   )}
                 />
               )}
-            <Separator className='my-4' />
-
-            <div className='space-y-3'>
-              <div>
-                <p className='text-sm font-medium'>{t('Quick actions')}</p>
-                <p className='text-muted-foreground text-sm'>
-                  {t(
-                    'Use presets or upstream discovery to populate the model list faster.'
-                  )}
-                </p>
-              </div>
-              <div className='flex flex-wrap gap-2'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={handleFillRelatedModels}
-                  disabled={!basicModels.length}
-                >
-                  <FileText className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
-                  {t('Fill Related Models')}
-                </Button>
-                {MODEL_FETCHABLE_TYPES.has(currentType) && (
-                  <>
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='sm'
-                      onClick={handleFetchModels}
-                      disabled={
-                        !canDiscoverModels || discovery.status === 'loading'
-                      }
-                    >
-                      <Sparkles
-                        className='mr-2 h-4.5 w-4.5'
-                        aria-hidden='true'
-                      />
-                      {t('Fetch from Upstream')}
-                    </Button>
-                    {!canDiscoverModels && (
-                      <span className='text-muted-foreground basis-full text-xs'>
-                        {t('No permission to perform this action')}
-                      </span>
-                    )}
-                  </>
-                )}
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  onClick={handleCopyModels}
-                  disabled={currentModelsArray.length === 0}
-                  title={
-                    currentModelsArray.length === 0
-                      ? t('No models selected')
-                      : undefined
-                  }
-                >
-                  <Copy className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
-                  {t('Copy All')}
-                </Button>
-                {isUterWizardChannel && (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    onClick={handleSelectAllUpstreamModels}
-                    disabled={
-                      upstreamModelList.length === 0 ||
-                      allUpstreamModelsSelected
-                    }
-                    title={selectAllTitle}
-                  >
-                    <CheckCheck
-                      className='mr-2 h-4.5 w-4.5'
-                      aria-hidden='true'
-                    />
-                    {t('Select All')}
-                  </Button>
-                )}
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  onClick={handleClearModels}
-                  disabled={currentModelsArray.length === 0}
-                >
-                  <Eraser className='mr-2 h-4.5 w-4.5' aria-hidden='true' />
-                  {t('Clear All')}
-                </Button>
-              </div>
-              {prefillGroups.length > 0 && (
-                <div className='flex flex-wrap items-center gap-2'>
-                  <span className='text-muted-foreground text-xs'>
-                    {t('Preset groups')}:
-                  </span>
-                  {prefillGroups.map((group) => (
-                    <Button
-                      key={group.id}
-                      type='button'
-                      variant='secondary'
-                      size='sm'
-                      onClick={() => handleAddPrefillGroup(group)}
-                    >
-                      {group.name}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </div>
-
             <FormField
               control={form.control}
               name='models'
               render={() => (
                 <FormItem
-                  required
                   role='group'
                   aria-label={t('Models')}
-                  data-channel-form-field='models'
-                  className='mt-6 gap-2'
+                  className='space-y-3'
                 >
                   <div className='flex items-start justify-between gap-3'>
                     <div className='min-w-0 space-y-1'>
-                      <FormLabel>{t('Models')}</FormLabel>
+                      <FormLabel required>{t('Models')}</FormLabel>
                       <FormDescription>
                         {t(FIELD_DESCRIPTIONS.MODELS)}
                       </FormDescription>
@@ -5608,10 +3369,7 @@ export function ChannelMutateDrawer({
                         )
                       }
                     >
-                      <Settings
-                        className='mr-2 h-4.5 w-4.5'
-                        aria-hidden='true'
-                      />
+                      <Settings className='mr-2 h-4 w-4' aria-hidden='true' />
                       {t('Configure Models')}
                     </Button>
                   </div>
@@ -5639,9 +3397,9 @@ export function ChannelMutateDrawer({
                     <Button
                       type='button'
                       variant='link'
-                      size='inline'
-                      className='text-sm'
-                      onClick={() => openAdvancedBlock('routing')}
+                      size='sm'
+                      className='h-auto p-0 text-sm'
+                      onClick={() => setConfigurationSection('routing')}
                     >
                       {mappingCount > 0
                         ? t('Edit mapping')
@@ -5677,7 +3435,7 @@ export function ChannelMutateDrawer({
                       </>
                     )}
                   {modelMappingGuardrail.exposedTargetModels.length > 0 && (
-                    <Alert className='border-warning-soft bg-warning-soft text-warning-soft-foreground dark:border-warning/40 dark:text-warning-soft-foreground'>
+                    <Alert className='border-warning bg-warning-soft text-warning dark:border-warning dark:bg-warning-soft dark:text-warning'>
                       <AlertDescription className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                         <span>
                           {t('The mapped upstream model(s)')}{' '}
@@ -5710,7 +3468,7 @@ export function ChannelMutateDrawer({
                             type='button'
                             variant='ghost'
                             size='sm'
-                            onClick={() => openAdvancedBlock('routing')}
+                            onClick={() => setConfigurationSection('routing')}
                           >
                             {t('View mapping')}
                           </Button>
@@ -5723,8 +3481,8 @@ export function ChannelMutateDrawer({
               )}
             />
 
-            {MODEL_FETCHABLE_TYPES.has(currentType) && (
-              <div aria-live='polite' className='mt-6 space-y-3'>
+            {modelFetchable && (
+              <div aria-live='polite' className='mt-4 space-y-3'>
                 {discovery.status === 'loading' && (
                   <LoadingState
                     className='min-h-0 py-4'
@@ -5762,10 +3520,13 @@ export function ChannelMutateDrawer({
                   </Alert>
                 )}
                 {discovery.status === 'success' &&
-                  upstreamModelList.length === 0 && (
+                  discovery.models.length === 0 && (
                     <EmptyState
                       className='min-h-0 p-3'
                       title={t('No models returned by the upstream')}
+                      description={t(
+                        'You can add models manually or try fetching again.'
+                      )}
                       action={
                         <Button
                           type='button'
@@ -5779,34 +3540,15 @@ export function ChannelMutateDrawer({
                     />
                   )}
                 {discovery.status === 'success' &&
-                  upstreamModelList.length > 0 && (
+                  discovery.models.length > 0 && (
                     <div className='space-y-3'>
-                      <div className='flex flex-wrap items-center justify-between gap-2'>
-                        <p className='text-muted-foreground min-w-0 text-sm'>
-                          {t(
-                            'Probe substitutes only when clicked; each model makes one minimal upstream call.'
-                          )}
-                        </p>
-                        <Button
-                          type='button'
-                          variant='outline'
-                          size='sm'
-                          disabled={
-                            isProbingSubstitutions ||
-                            upstreamModelList.length > 200
-                          }
-                          onClick={() => void handleProbeSubstitutions()}
-                        >
-                          {isProbingSubstitutions
-                            ? t('Probing...')
-                            : t('Probe model substitutions')}
-                        </Button>
-                      </div>
                       <UpstreamModelSelection
-                        models={upstreamModelList}
+                        models={discovery.models}
                         selected={currentModelsArray}
                         existingModels={
-                          isEditing ? initialModels : currentModelsArray
+                          isEditing
+                            ? initialModelsRef.current
+                            : currentModelsArray
                         }
                         onChange={handleModelsChange}
                         showChanges={isEditing}
@@ -5814,9 +3556,6 @@ export function ChannelMutateDrawer({
                         redirectSourceModels={redirectModelKeyList}
                         onRedirectModel={handleFetchedRedirect}
                         aliases={upstreamAliases}
-                        priceAnomalies={upstreamPriceAnomalies}
-                        providerByModel={modelProviderByModel}
-                        substitutedModels={substitutionMap}
                       />
                       <div className='flex flex-wrap items-center justify-between gap-2'>
                         <p className='text-muted-foreground text-sm'>
@@ -5875,6 +3614,90 @@ export function ChannelMutateDrawer({
                 )}
               </div>
             )}
+
+            <Separator className='my-4' />
+
+            <div className='space-y-3'>
+              <div>
+                <p className='text-sm font-medium'>{t('Quick actions')}</p>
+                <p className='text-muted-foreground text-sm'>
+                  {t(
+                    'Use presets or upstream discovery to populate the model list faster.'
+                  )}
+                </p>
+              </div>
+              <div className='flex flex-wrap gap-2'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={handleFillRelatedModels}
+                  disabled={!basicModels.length}
+                >
+                  <FileText className='mr-2 h-4 w-4' aria-hidden='true' />
+                  {t('Fill Related Models')}
+                </Button>
+                {modelFetchable && (
+                  <>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      onClick={handleFetchModels}
+                      disabled={
+                        !canDiscoverModels || discovery.status === 'loading'
+                      }
+                    >
+                      <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
+                      {t('Fetch from Upstream')}
+                    </Button>
+                    {!canDiscoverModels && (
+                      <span className='text-muted-foreground basis-full text-xs'>
+                        {t('No permission to perform this action')}
+                      </span>
+                    )}
+                  </>
+                )}
+                <Button
+                  type='button'
+                  variant='outline'
+                  size='sm'
+                  onClick={handleCopyModels}
+                  disabled={currentModelsArray.length === 0}
+                >
+                  <Copy className='mr-2 h-4 w-4' aria-hidden='true' />
+                  {t('Copy All')}
+                </Button>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='sm'
+                  onClick={handleClearModels}
+                  disabled={currentModelsArray.length === 0}
+                >
+                  <Eraser className='mr-2 h-4 w-4' aria-hidden='true' />
+                  {t('Clear All')}
+                </Button>
+              </div>
+              {prefillGroups.length > 0 && (
+                <div className='flex flex-wrap items-center gap-2'>
+                  <span className='text-muted-foreground text-xs'>
+                    {t('Preset groups')}:
+                  </span>
+                  {prefillGroups.map((group) => (
+                    <Button
+                      key={group.id}
+                      type='button'
+                      variant='secondary'
+                      size='sm'
+                      onClick={() => handleAddPrefillGroup(group)}
+                    >
+                      {group.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className='border-border/60 rounded-lg border p-4'>
@@ -5882,9 +3705,9 @@ export function ChannelMutateDrawer({
               control={form.control}
               name='group'
               render={({ field }) => (
-                <FormItem required className='gap-2'>
+                <FormItem className='space-y-3'>
                   <div className='space-y-1'>
-                    <FormLabel>{t('Groups')}</FormLabel>
+                    <FormLabel required>{t('Groups')}</FormLabel>
                     <FormDescription>
                       {t(FIELD_DESCRIPTIONS.GROUP)}
                     </FormDescription>
@@ -5906,15 +3729,6 @@ export function ChannelMutateDrawer({
               )}
             />
           </div>
-
-          {isUterWizardChannel && (
-            <div className='border-border/60 rounded-lg border p-4'>
-              <ChannelModelWeightInline
-                channelId={channelId}
-                models={currentModelsArray}
-              />
-            </div>
-          )}
         </div>
       </ChannelModelsSection>
     </div>
@@ -5932,28 +3746,11 @@ export function ChannelMutateDrawer({
         )}
 
         {sensitiveLocked && (
-          <Alert className='border-warning-soft bg-warning-soft text-warning-soft-foreground dark:border-warning/40 dark:text-warning-soft-foreground'>
+          <Alert className='border-warning bg-warning-soft text-warning dark:border-warning dark:bg-warning-soft dark:text-warning'>
             <AlertDescription>
               {t('No permission to perform this action')}
             </AlertDescription>
           </Alert>
-        )}
-
-        {/* Secondary console-login cross-check is Uter-owned (64-68) only.
-            Upstream new-api channels keep the API Key + Base URL contract. */}
-        {isUterWizardChannel && (
-          <ChannelConsoleCredentialsSection
-            form={form}
-            channelId={effectiveChannelId}
-            sensitiveLocked={sensitiveLocked}
-            primaryModels={upstreamModelList}
-            hasStoredPassword={consoleHasPassword}
-            onSaveCredentials={handleSaveConsoleCredentials}
-            savingCredentials={savingConsoleCredentials}
-            showAutoFill={Boolean(providerGroup)}
-            onAutoFill={handleAutoFillConsole}
-            autoFilling={autoFillingConsole}
-          />
         )}
 
         <div className='border-border/60 bg-muted/10 rounded-lg border p-4'>
@@ -5968,11 +3765,12 @@ export function ChannelMutateDrawer({
                   control={form.control}
                   name='base_url'
                   render={({ field }) => (
-                    <FormItem required>
-                      <FormLabel>{t('AZURE_OPENAI_ENDPOINT')}</FormLabel>
+                    <FormItem>
+                      <FormLabel required>
+                        {t('AZURE_OPENAI_ENDPOINT')}
+                      </FormLabel>
                       <FormControl>
                         <Input
-                          mono
                           placeholder={t(
                             'e.g., https://docs-test-001.openai.azure.com'
                           )}
@@ -5990,8 +3788,8 @@ export function ChannelMutateDrawer({
                   control={form.control}
                   name='other'
                   render={({ field }) => (
-                    <FormItem required>
-                      <FormLabel>{t('Default API Version')}</FormLabel>
+                    <FormItem>
+                      <FormLabel required>{t('Default API Version')}</FormLabel>
                       <FormControl>
                         <Input
                           placeholder={t('e.g., 2025-04-01-preview')}
@@ -6026,14 +3824,45 @@ export function ChannelMutateDrawer({
               </>
             )}
 
+            {/* Custom (type 8) */}
+            {currentType === 8 && (
+              <FormField
+                control={form.control}
+                name='base_url'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel required>
+                      {t('Full Base URL (supports')} {'{'}
+                      {t('model')}
+                      {'}'} {t('variable)')}
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder={t(
+                          'e.g., https://api.openai.com/v1/chat/completions'
+                        )}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      {t('Enter the complete URL, supports')} {'{'}
+                      {t('model')}
+                      {'}'} {t('variable')}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
             {/* Xunfei/Spark (type 18) */}
             {currentType === 18 && (
               <FormField
                 control={form.control}
                 name='other'
                 render={({ field }) => (
-                  <FormItem required>
-                    <FormLabel>{t('Model Version')}</FormLabel>
+                  <FormItem>
+                    <FormLabel required>{t('Model Version')}</FormLabel>
                     <FormControl>
                       <Input placeholder={t('e.g., v2.1')} {...field} />
                     </FormControl>
@@ -6179,8 +4008,8 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='other'
                 render={({ field }) => (
-                  <FormItem required>
-                    <FormLabel>{t('Knowledge Base ID')}</FormLabel>
+                  <FormItem>
+                    <FormLabel required>{t('Knowledge Base ID')}</FormLabel>
                     <FormControl>
                       <Input placeholder={t('e.g., 123456')} {...field} />
                     </FormControl>
@@ -6221,13 +4050,12 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='base_url'
                 render={({ field }) => (
-                  <FormItem required>
-                    <FormLabel>
+                  <FormItem>
+                    <FormLabel required>
                       {t('API Base URL (Important: Not Chat API)')}
                     </FormLabel>
                     <FormControl>
                       <Input
-                        mono
                         placeholder={t(
                           'e.g., https://api.example.com (path before /suno)'
                         )}
@@ -6251,8 +4079,8 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='other'
                 render={({ field }) => (
-                  <FormItem required>
-                    <FormLabel>{t('Account ID')}</FormLabel>
+                  <FormItem>
+                    <FormLabel required>{t('Account ID')}</FormLabel>
                     <FormControl>
                       <Input
                         placeholder={t('e.g., d6b5da8hk1awo8nap34ube6gh')}
@@ -6277,9 +4105,7 @@ export function ChannelMutateDrawer({
                     href='https://cloud.siliconflow.cn/i/hij0YNTZ'
                     target='_blank'
                     rel='noopener noreferrer'
-                    // 地址按规范用正文色 + 等宽；链接可识别性靠下划线，
-                    // 不再把品牌色用在信息正文上（C-04）。
-                    className='text-foreground text-mono hover:text-fg-link font-mono underline underline-offset-2'
+                    className='text-primary underline'
                   >
                     {t('https://cloud.siliconflow.cn/i/hij0YNTZ')}
                   </a>
@@ -6342,7 +4168,7 @@ export function ChannelMutateDrawer({
                         </FormLabel>
                         <FormDescription>
                           {t(
-                            'Switches Gemini and Imagen requests on this Vertex channel from v1 to v1beta1. Some features require v1beta1.'
+                            'Switches Gemini and Imagen requests on this Vertex channel from v1 to v1beta1. Some features require v1beta1; check the Vertex AI documentation.'
                           )}
                         </FormDescription>
                       </div>
@@ -6449,8 +4275,8 @@ export function ChannelMutateDrawer({
                   control={form.control}
                   name='other'
                   render={({ field }) => (
-                    <FormItem required>
-                      <FormLabel>{t('Deployment Region')}</FormLabel>
+                    <FormItem>
+                      <FormLabel required>{t('Deployment Region')}</FormLabel>
                       <FormControl>
                         <Textarea
                           placeholder={t(
@@ -6480,8 +4306,9 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='base_url'
                 render={({ field }) => (
-                  <FormItem required>
+                  <FormItem>
                     <FormLabel
+                      required
                       className='cursor-pointer select-none'
                       onClick={handleApiConfigSecretClick}
                     >
@@ -6537,8 +4364,8 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='base_url'
                 render={({ field }) => (
-                  <FormItem required>
-                    <FormLabel>{t('API Base URL')}</FormLabel>
+                  <FormItem>
+                    <FormLabel required>{t('API Base URL')}</FormLabel>
                     <FormControl>
                       <Input placeholder={baseUrlPlaceholder} {...field} />
                     </FormControl>
@@ -6557,11 +4384,10 @@ export function ChannelMutateDrawer({
                 control={form.control}
                 name='other'
                 render={({ field }) => (
-                  <FormItem required>
-                    <FormLabel>{t('Agent ID')}</FormLabel>
+                  <FormItem>
+                    <FormLabel required>{t('Agent ID')}</FormLabel>
                     <FormControl>
                       <Input
-                        mono
                         placeholder={t('e.g., 7342866812345')}
                         {...field}
                       />
@@ -6576,98 +4402,100 @@ export function ChannelMutateDrawer({
             )}
 
             {/* General base_url for other types */}
-            {![3, 8, 22, 36, 45].includes(currentType) &&
-              !((isUterApiTarget || isUterRouteTarget) && !isEditing) && (
-                <FormField
-                  control={form.control}
-                  name='base_url'
-                  render={({ field }) => (
-                    <FormItem
+            {![3, 8, 22, 36, 45].includes(currentType) && (
+              <FormField
+                control={form.control}
+                name='base_url'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel
                       required={
                         currentType === CHANNEL_TYPE_TASK_PLUGIN ||
                         currentType === CHANNEL_TYPE_VLLM ||
                         currentType === CHANNEL_TYPE_SGLANG
                       }
                     >
-                      <FormLabel>{t('Base URL')}</FormLabel>
-                      <FormControl>
-                        <Input placeholder={baseUrlPlaceholder} {...field} />
-                      </FormControl>
-                      {currentType !== CHANNEL_TYPE_TASK_PLUGIN && (
+                      {t('Base URL')}
+                    </FormLabel>
+                    <FormControl>
+                      <Input placeholder={baseUrlPlaceholder} {...field} />
+                    </FormControl>
+                    {currentType !== CHANNEL_TYPE_TASK_PLUGIN && (
+                      <FormDescription>
+                        {t(
+                          'Custom API base URL. For official channels, New API has built-in addresses. Only fill this for third-party proxy sites or special endpoints. Do not add /v1 or trailing slash.'
+                        )}
+                      </FormDescription>
+                    )}
+                    {currentType === CHANNEL_TYPE_TASK_PLUGIN &&
+                      !boundTaskPlugin?.baseUrl && (
                         <FormDescription>
                           {t(
-                            'Custom API base URL. For official channels, Uter has built-in addresses. Only fill this for third-party proxy sites or special endpoints. Do not add /v1 or trailing slash.'
+                            'Required. The upstream address this plugin sends requests to.'
                           )}
                         </FormDescription>
                       )}
-                      {currentType === CHANNEL_TYPE_TASK_PLUGIN &&
-                        !boundTaskPlugin?.baseUrl && (
-                          <FormDescription>
-                            {t(
-                              'The upstream address this plugin sends requests to. The plugin declares no default, so it must be filled in.'
-                            )}
-                          </FormDescription>
-                        )}
-                      {currentType === CHANNEL_TYPE_TASK_PLUGIN &&
-                        boundTaskPlugin?.baseUrl && (
-                          <FormDescription className='flex flex-wrap items-center gap-x-1'>
-                            <span>{t('Plugin default')}:</span>
-                            <span className='text-mono font-mono break-all'>
-                              {boundTaskPlugin.baseUrl}
-                            </span>
-                            {(field.value ?? '').trim().replace(/\/+$/, '') !==
-                              boundTaskPlugin.baseUrl && (
-                              <Button
-                                type='button'
-                                variant='link'
-                                size='inline'
-                                onClick={() =>
-                                  form.setValue(
-                                    'base_url',
-                                    boundTaskPlugin.baseUrl ?? '',
-                                    {
-                                      shouldDirty: true,
-                                      shouldValidate: true,
-                                    }
-                                  )
-                                }
-                              >
-                                {t('Use default')}
-                              </Button>
-                            )}
-                          </FormDescription>
-                        )}
-                      <FormMessage />
-                      {(taskPluginBaseUrlTrust?.plainHttp ||
-                        taskPluginBaseUrlTrust?.privateHost) && (
-                        <Alert>
-                          <AlertCircle />
-                          <AlertDescription>
-                            {taskPluginBaseUrlTrust?.plainHttp &&
-                              t(
-                                'This base URL uses plain HTTP, so the channel key is sent unencrypted.'
-                              )}
-                            {taskPluginBaseUrlTrust?.plainHttp &&
-                              taskPluginBaseUrlTrust?.privateHost &&
-                              ' '}
-                            {taskPluginBaseUrlTrust?.privateHost &&
-                              t(
-                                'This base URL points at a private or local network host. Make sure it is an upstream you control.'
-                              )}
-                          </AlertDescription>
-                        </Alert>
+                    {currentType === CHANNEL_TYPE_TASK_PLUGIN &&
+                      boundTaskPlugin?.baseUrl && (
+                        <FormDescription className='flex flex-wrap items-center gap-x-1'>
+                          <span>{t('Plugin default')}:</span>
+                          <span className='font-mono break-all'>
+                            {boundTaskPlugin.baseUrl}
+                          </span>
+                          {(field.value ?? '').trim().replace(/\/+$/, '') !==
+                            boundTaskPlugin.baseUrl && (
+                            <Button
+                              type='button'
+                              variant='link'
+                              size='sm'
+                              className='h-auto p-0'
+                              onClick={() =>
+                                form.setValue(
+                                  'base_url',
+                                  boundTaskPlugin.baseUrl ?? '',
+                                  {
+                                    shouldDirty: true,
+                                    shouldValidate: true,
+                                  }
+                                )
+                              }
+                            >
+                              {t('Use default')}
+                            </Button>
+                          )}
+                        </FormDescription>
                       )}
-                    </FormItem>
-                  )}
-                />
-              )}
+                    <FormMessage />
+                    {(taskPluginBaseUrlTrust?.plainHttp ||
+                      taskPluginBaseUrlTrust?.privateHost) && (
+                      <Alert>
+                        <AlertCircle />
+                        <AlertDescription>
+                          {taskPluginBaseUrlTrust?.plainHttp &&
+                            t(
+                              'This base URL uses plain HTTP, so the channel key is sent unencrypted.'
+                            )}
+                          {taskPluginBaseUrlTrust?.plainHttp &&
+                            taskPluginBaseUrlTrust?.privateHost &&
+                            ' '}
+                          {taskPluginBaseUrlTrust?.privateHost &&
+                            t(
+                              'This base URL points at a private or local network host. Make sure it is an upstream you control.'
+                            )}
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                  </FormItem>
+                )}
+              />
+            )}
 
-            {isAdvancedCustomLikeChannelType(currentType) && (
+            {currentType === CHANNEL_TYPE_ADVANCED_CUSTOM && (
               <FormField
                 control={form.control}
                 name='advanced_custom'
                 render={({ field }) => (
-                  <FormItem className='gap-2 border-y py-4'>
+                  <FormItem className='space-y-3 border-y py-4'>
                     <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
                       <div className='space-y-2'>
                         <FormLabel>{t('Advanced Custom Routes')}</FormLabel>
@@ -6706,7 +4534,7 @@ export function ChannelMutateDrawer({
                         size='sm'
                         onClick={() => setAdvancedCustomEditorOpen(true)}
                       >
-                        <Route className='mr-2 h-4.5 w-4.5' />
+                        <Route className='mr-2 h-4 w-4' />
                         {t('Configure routes')}
                       </Button>
                     </div>
@@ -6720,42 +4548,18 @@ export function ChannelMutateDrawer({
             )}
 
             <ChannelAuthSection>
-              {providerGroup && (
-                // 按钮与说明同一行：纵向堆叠会多占一行高度，把 API Key
-                // 输入框挤出连接步骤首屏。
-                <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    disabled={
-                      sensitiveLocked || autoFillingCredentials === true
-                    }
-                    data-testid='credentials-autofill-button'
-                    onClick={() => void handleAutoFillCredentials()}
-                  >
-                    <Sparkles className='mr-2 h-4 w-4' aria-hidden='true' />
-                    {autoFillingCredentials === true
-                      ? t('Fetching...')
-                      : t('Auto fill information')}
-                  </Button>
-                  <p className='text-muted-foreground text-sm'>
-                    {t('Auto fill API credentials from settings')}
-                  </p>
-                </div>
-              )}
-              {!isEditing && providerTarget?.kind !== 'uterapi' && (
+              {!isEditing && (
                 <FormField
                   control={form.control}
                   name='multi_key_mode'
                   render={({ field }) => (
                     <FormItem className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
-                      <FormLabel className='text-muted-foreground text-sm font-medium'>
+                      <FormLabel className='text-muted-foreground text-xs font-medium'>
                         {t('Add Mode')}
                       </FormLabel>
                       <Select
                         disabled={sensitiveLocked}
-                        items={addModeOptions.map((option) => ({
+                        items={keyAddModeOptions.map((option) => ({
                           value: option.value,
                           label: t(option.label),
                         }))}
@@ -6763,16 +4567,13 @@ export function ChannelMutateDrawer({
                         value={field.value}
                       >
                         <FormControl>
-                          <SelectTrigger
-                            size='sm'
-                            className='w-full sm:w-fit sm:min-w-56'
-                          >
+                          <SelectTrigger size='sm' className='w-full sm:w-56'>
                             <SelectValue />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent alignItemWithTrigger={false}>
                           <SelectGroup>
-                            {addModeOptions.map((option) => (
+                            {keyAddModeOptions.map((option) => (
                               <SelectItem
                                 key={option.value}
                                 value={option.value}
@@ -6789,295 +4590,36 @@ export function ChannelMutateDrawer({
                 />
               )}
 
-              {!isEditing &&
-                providerTarget?.kind === 'uterapi' &&
-                uterapiGroupsQuery.isError && (
-                  <ErrorState
-                    className='min-h-0 p-4'
-                    title={t('Unable to load Uter-API billing groups')}
-                    description={t(
-                      'Check that the Uter-API upstream URL is configured and reachable, then retry. An administrator may need to set it in system settings.'
-                    )}
-                    onRetry={() => {
-                      void uterapiGroupsQuery.refetch()
-                    }}
-                  />
-                )}
-              {!isEditing &&
-                providerTarget?.kind === 'uterapi' &&
-                !uterapiGroupsQuery.isError && (
-                  <div className='space-y-4'>
-                    <p className='text-muted-foreground text-sm'>
-                      {t(
-                        'Add one row per group. Each group can use a different key mode; every key is entered on its own line below.'
-                      )}
-                    </p>
-                    <FormField
-                      control={form.control}
-                      name='base_url'
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('API address')}</FormLabel>
-                          <FormControl>
-                            <Input
-                              mono
-                              placeholder={t('Enter API address')}
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormDescription>
-                            {t(
-                              'Save the address in System Settings and use Auto fill from settings above, or enter it manually.'
-                            )}
-                          </FormDescription>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    {credentialSlots.map((slot, index) => {
-                      const groupLabel =
-                        uterapiGroupSlots.find(
-                          (candidate) => candidate.name === slot.groupName
-                        )?.label ?? t('Choose a group')
-                      return (
-                        <section
-                          key={slot.id}
-                          className='space-y-3 rounded-lg border p-4'
-                          aria-label={t('Group {{index}}', {
-                            index: index + 1,
-                          })}
-                        >
-                          <div className='space-y-2'>
-                            <Label>{t('Group')}</Label>
-                            <Select
-                              value={slot.groupName}
-                              onValueChange={(value) =>
-                                void handleCredentialGroupChange(
-                                  slot.id,
-                                  value ?? '',
-                                  index
-                                )
-                              }
-                              items={uterapiGroupSlots.map((candidate) => ({
-                                value: candidate.name,
-                                label: candidate.label,
-                              }))}
-                            >
-                              <SelectTrigger aria-label={t('Group')}>
-                                <SelectValue
-                                  placeholder={t('Choose a group')}
-                                />
-                              </SelectTrigger>
-                              <SelectContent alignItemWithTrigger={false}>
-                                <SelectGroup>
-                                  {uterapiGroupSlots.map((candidate) => (
-                                    <SelectItem
-                                      key={candidate.name}
-                                      value={candidate.name}
-                                    >
-                                      {candidate.label}
-                                    </SelectItem>
-                                  ))}
-                                </SelectGroup>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className='space-y-2'>
-                            <Label>{t('Add Mode')}</Label>
-                            <Select
-                              value={slot.mode}
-                              onValueChange={(value) =>
-                                setCredentialSlots((current) =>
-                                  current.map((row) =>
-                                    row.id === slot.id
-                                      ? {
-                                          ...row,
-                                          mode: value as CredentialKeyMode,
-                                        }
-                                      : row
-                                  )
-                                )
-                              }
-                              items={ADD_MODE_OPTIONS.map((option) => ({
-                                value: option.value,
-                                label: t(option.label),
-                              }))}
-                            >
-                              <SelectTrigger
-                                aria-label={
-                                  index === 0
-                                    ? t('Add Mode')
-                                    : t('Add Mode {{index}}', {
-                                        index: index + 1,
-                                      })
-                                }
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent alignItemWithTrigger={false}>
-                                <SelectGroup>
-                                  {ADD_MODE_OPTIONS.map((option) => (
-                                    <SelectItem
-                                      key={option.value}
-                                      value={option.value}
-                                    >
-                                      {t(option.label)}
-                                    </SelectItem>
-                                  ))}
-                                </SelectGroup>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className='space-y-2'>
-                            <Label>{t('API keys')}</Label>
-                            <p className='text-muted-foreground text-sm'>
-                              {t(credentialModeDescriptionKey(slot.mode))}
-                            </p>
-                            <Textarea
-                              aria-label={
-                                index === 0
-                                  ? t('API keys')
-                                  : t('API keys {{index}}', {
-                                      index: index + 1,
-                                    })
-                              }
-                              rows={3}
-                              value={slot.keysText}
-                              onChange={(event) => {
-                                const value = event.target.value
-                                setCredentialSlots((current) =>
-                                  current.map((row) =>
-                                    row.id === slot.id
-                                      ? { ...row, keysText: value }
-                                      : row
-                                  )
-                                )
-                                // 用户手工改过密钥后，切换分组不再覆盖它。
-                                delete autoFilledGroupBySlot.current[slot.id]
-                                if (index === 0) {
-                                  // Model fetch / connection validation read
-                                  // form.key, so mirror the first key of row 1.
-                                  form.setValue(
-                                    'key',
-                                    splitKeyLines(value)[0] ?? '',
-                                    {
-                                      shouldValidate: true,
-                                      shouldDirty: true,
-                                    }
-                                  )
-                                }
-                              }}
-                              placeholder={t('One key per line')}
-                            />
-                            {index === 0 &&
-                              renderManagedKeyHint(
-                                t(
-                                  'Selected group: {{group}}. Leave empty to use the saved Uter-API subscription keys below.',
-                                  { group: groupLabel }
-                                ),
-                                // 一个分组只对应系统设置里的一把密钥：按当前
-                                // 槽位选中的分组精确匹配，不展示别的分组密钥。
-                                // 未选分组或该分组没有已存密钥时不提示。
-                                findProviderAPIKeySourceForGroup(
-                                  subscriptionKeySources,
-                                  uterapiGroupSlots.find(
-                                    (candidate) =>
-                                      candidate.name === slot.groupName
-                                  )?.group ?? ''
-                                )?.maskLines ?? [],
-                                'uterapi-subscription-key-hint'
-                              )}
-                          </div>
-                        </section>
-                      )
-                    })}
-                  </div>
-                )}
-              {/* 编辑 Uter-API 渠道时也要能看到/修改上游分组。后端把分组存在
-                  GenericUpstreamBillingGroups（非渠道行字段），通过专用端点
-                  读写；这里用同一份分组列表下拉，改动在提交时单独 PUT 保存。 */}
-              {isEditing && isUterApiTarget && (
-                <div className='space-y-2'>
-                  <Label>{t('Group')}</Label>
-                  {/* 等分组列表就绪再挂载受控 Select：Base UI 在 items 为空时
-                      挂载、随后异步补 items 的外部 value 不会回显 label。
-                      key 必须同时包含「列表数量」与「当前选中的分组」：保存后
-                      重新打开时列表数量不变但选中值变了，Base UI 不会重新派生
-                      SelectValue 的 label，会停留在旧分组名。 */}
-                  <Select
-                    key={`edit-group-${editGroupSlots.length}-${editingBillingGroup}`}
-                    value={
-                      editingBillingGroup
-                        ? `Uter-API-${editingBillingGroup}`
-                        : undefined
-                    }
-                    onValueChange={(value) => {
-                      const name = String(value ?? '')
-                      const slot = editGroupSlots.find(
-                        (candidate) => candidate.name === name
-                      )
-                      // 未知分组绝不能静默清空 state：保存逻辑只看 touched，
-                      // 置空会把已绑定的上游分组覆盖成空串。
-                      if (!slot) return
-                      setEditingBillingGroupTouched(true)
-                      setEditingBillingGroup(slot.group)
-                      // 编辑态改分组同样按家族同步内置 logo，与创建态一致。
-                      // 手填的自定义 logo 由 applyUterapiGroupBranding 自动保护。
-                      applyUterapiGroupBranding(slot.group)
-                    }}
-                    items={editGroupSlots.map((candidate) => ({
-                      value: candidate.name,
-                      label: candidate.label,
-                    }))}
-                    disabled={editGroupSlots.length === 0}
-                  >
-                    <SelectTrigger aria-label={t('Group')}>
-                      <SelectValue placeholder={t('Choose a group')} />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false}>
-                      <SelectGroup>
-                        {editGroupSlots.map((candidate) => (
-                          <SelectItem
-                            key={candidate.name}
-                            value={candidate.name}
-                          >
-                            {candidate.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  <p className='text-muted-foreground text-sm'>
-                    {t(
-                      'Changing the group rebinds this channel to that upstream billing group on save.'
-                    )}
-                  </p>
-                </div>
-              )}
-              {/* 编辑态走 PUT 更新，凭据按普通渠道字段保存；只有新建托管渠道
-                  才用分组 + 密钥槽输入，所以这里必须用 !isEditing 保护。 */}
-              {(isEditing || providerTarget?.kind !== 'uterapi') && (
+              {pluginLogin ? (
+                <PluginCredentialPanel
+                  channelId={loginChannelId}
+                  multiKey={isMultiKeyChannel}
+                  disabled={!canEditSensitive}
+                  onLogin={(keyIndex, add) => {
+                    if (loginChannelId === null || !boundTaskPlugin) return
+                    setLoginRequest({
+                      channelId: loginChannelId,
+                      keyIndex,
+                      add,
+                      plugin: boundTaskPlugin,
+                    })
+                  }}
+                />
+              ) : (
                 <FormField
                   control={form.control}
                   name='key'
                   render={({ field }) => {
                     let keyPlaceholder = t(getKeyPromptForType(currentType))
-                    if (
-                      !isEditing &&
-                      (isUterRouteCredentialTarget || isBailianTarget)
-                    ) {
-                      keyPlaceholder = t(
-                        'Enter API key, one per line, or leave empty to use the saved key'
-                      )
-                    }
                     if (isEditing) {
-                      // 输入框只承载密钥本身：有已存密钥时显示逐行掩码，
-                      // 没有时显示正常的密钥格式提示。「留空以保留现有密钥」
-                      // 属于说明文案，统一只在输入框下方展示，避免与字段
-                      // 说明重复，也避免看起来像可填写内容。
-                      keyPlaceholder = maskedKeyLines.length
-                        ? maskedKeyLines.join('\n')
-                        : t(getKeyPromptForType(currentType))
+                      keyPlaceholder = t('Leave empty to keep existing key')
+                    } else if (pluginKeyHint && isBatchMode) {
+                      keyPlaceholder = t(
+                        'Enter one key per line, format: {{format}}',
+                        { format: pluginKeyHint }
+                      )
+                    } else if (pluginKeyHint) {
+                      keyPlaceholder = pluginKeyHint
                     } else if (
                       currentType === 33 &&
                       awsKeyType === 'api_key' &&
@@ -7130,8 +4672,8 @@ export function ChannelMutateDrawer({
                       )
                     }
                     return (
-                      <FormItem required>
-                        <FormLabel>{t('API Key')}</FormLabel>
+                      <FormItem>
+                        <FormLabel required>{t('API Key')}</FormLabel>
                         <FormControl>
                           <Textarea
                             placeholder={keyPlaceholder}
@@ -7142,40 +4684,14 @@ export function ChannelMutateDrawer({
                         <FormDescription>
                           <span className='flex flex-col gap-2'>
                             <span>{keyDescription}</span>
-                            {!isEditing && isUterRouteCredentialTarget && (
-                              <span className='text-muted-foreground block text-sm'>
-                                {t(
-                                  'Credential group: {{group}}. Key format: multi-line, one key per line; a single key occupies one line.',
-                                  { group: t('Uter Select') }
-                                )}
+                            {pluginKeyHint && (
+                              <span>
+                                {t('Key format')}:{' '}
+                                <span className='font-mono break-all'>
+                                  {pluginKeyHint}
+                                </span>
                               </span>
                             )}
-                            {!isEditing && isBailianTarget && (
-                              <span className='text-muted-foreground block text-sm'>
-                                {t(
-                                  'Credential group: {{group}}. Key format: multi-line, one key per line; a single key occupies one line.',
-                                  { group: t('Uter-Bailian') }
-                                )}
-                              </span>
-                            )}
-                            {!isEditing &&
-                              isUterRouteCredentialTarget &&
-                              renderManagedKeyHint(
-                                t(
-                                  'Leave empty to use the Uter-Router key saved in System Settings'
-                                ),
-                                featuredKeyMask,
-                                'uterroute-saved-key-hint'
-                              )}
-                            {!isEditing &&
-                              isBailianTarget &&
-                              renderManagedKeyHint(
-                                t(
-                                  'Leave empty to use the Alibaba Bailian key saved in System Settings'
-                                ),
-                                bailianKeyMask,
-                                'bailian-saved-key-hint'
-                              )}
                             {!isEditing && isBatchMode && (
                               <Button
                                 type='button'
@@ -7184,13 +4700,13 @@ export function ChannelMutateDrawer({
                                 onClick={handleDeduplicateKeys}
                                 className='w-fit'
                               >
-                                <Trash2 className='mr-2 h-4.5 w-4.5' />
+                                <Trash2 className='mr-2 h-4 w-4' />
                                 {t('Remove Duplicates')}
                               </Button>
                             )}
                           </span>
                         </FormDescription>
-                        {isEditing && maskedKeyLines.length > 0 && (
+                        {isEditing && canRevealChannelKey && (
                           <div className='border-border/60 mt-4 flex flex-col gap-3 border-y border-dashed py-4'>
                             <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'>
                               <div>
@@ -7198,16 +4714,12 @@ export function ChannelMutateDrawer({
                                   {t('Current key')}
                                 </p>
                                 <p className='text-muted-foreground text-sm'>
-                                  {canRevealChannelKey
-                                    ? t(
-                                        'Click a key to verify and reveal its full value.'
-                                      )
-                                    : t(
-                                        'Verification required to reveal the saved key.'
-                                      )}
+                                  {t(
+                                    'Verification required to reveal the saved key.'
+                                  )}
                                 </p>
                               </div>
-                              {canRevealChannelKey && (
+                              <div className='flex items-center gap-2'>
                                 <Button
                                   type='button'
                                   variant='outline'
@@ -7219,21 +4731,33 @@ export function ChannelMutateDrawer({
                                 >
                                   {isChannelKeyLoading ||
                                   verification.isActive ? (
-                                    <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                                    <Loader2 className='mr-2 h-4 w-4 animate-spin' />
                                   ) : (
-                                    <Eye className='mr-2 h-4.5 w-4.5' />
+                                    <Eye className='mr-2 h-4 w-4' />
                                   )}
                                   {t('Reveal key')}
                                 </Button>
-                              )}
+                                <Button
+                                  type='button'
+                                  variant='ghost'
+                                  size='sm'
+                                  onClick={async () => {
+                                    if (channelKey) {
+                                      await copyToClipboard(channelKey)
+                                    }
+                                  }}
+                                  disabled={!channelKey}
+                                >
+                                  <Copy className='mr-2 h-4 w-4' />
+                                  {t('Copy')}
+                                </Button>
+                              </div>
                             </div>
-                            <ChannelKeyDisplay
-                              maskedValue={maskedKey}
-                              fullValue={channelKey}
-                              onReveal={handleRevealKey}
-                              isLoading={
-                                isChannelKeyLoading || verification.isActive
-                              }
+                            <Input
+                              readOnly
+                              value={channelKey ?? ''}
+                              placeholder={t('Hidden — verify to reveal')}
+                              className='font-mono'
                             />
                           </div>
                         )}
@@ -7264,9 +4788,9 @@ export function ChannelMutateDrawer({
                           }
                         >
                           {isCodexCredentialRefreshing ? (
-                            <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                            <Loader2 className='mr-2 h-4 w-4 animate-spin' />
                           ) : (
-                            <RefreshCw className='mr-2 h-4.5 w-4.5' />
+                            <RefreshCw className='mr-2 h-4 w-4' />
                           )}
                           {isCodexCredentialRefreshing
                             ? t('Refreshing...')
@@ -7275,7 +4799,7 @@ export function ChannelMutateDrawer({
                       )}
                     </div>
                   </div>
-                  <Alert className='border-warning-soft bg-warning-soft text-warning-soft-foreground dark:border-warning/40 dark:text-warning-soft-foreground'>
+                  <Alert className='border-warning bg-warning-soft text-warning dark:border-warning dark:bg-warning-soft dark:text-warning'>
                     <AlertDescription>
                       {t(
                         "Disclaimer: Personal use only. Do not distribute or share any credentials. This channel has prerequisites and requires prior setup; use it only if you understand the flow and risks, and comply with OpenAI's terms and policies. Credentials and configuration are for Codex CLI integration only, and are not intended for any other client, platform, or channel."
@@ -7285,7 +4809,7 @@ export function ChannelMutateDrawer({
                 </div>
               )}
 
-              {isEditing && isMultiKeyChannel && (
+              {isEditing && isMultiKeyChannel && !pluginLogin && (
                 <FormField
                   control={form.control}
                   name='key_mode'
@@ -7398,500 +4922,40 @@ export function ChannelMutateDrawer({
             </ChannelAuthSection>
           </fieldset>
         </div>
+
+        {pluginConfigSchema && currentTaskPluginKey && (
+          <div
+            role='group'
+            aria-label={t('Plugin settings')}
+            className='space-y-3'
+          >
+            <SubHeading
+              title={t('Plugin settings')}
+              icon={<Puzzle />}
+              iconTone='info'
+            />
+            <fieldset
+              disabled={sensitiveLocked}
+              className='min-w-0 disabled:opacity-60'
+            >
+              <ChannelPluginConfigFields
+                pluginKey={currentTaskPluginKey}
+                schema={pluginConfigSchema}
+                models={currentModelsArray}
+                disabled={sensitiveLocked || isSubmitting}
+              />
+            </fieldset>
+          </div>
+        )}
       </ChannelApiAccessSection>
     </div>
   )
 
-  let pricingFetchBase: ReactNode
-  if (isUterApiTarget) {
-    pricingFetchBase = (
-      <div className='space-y-2 rounded-lg border p-4'>
-        <p className='font-medium'>
-          {isEditing
-            ? t('Prices are fetched from the Uter API catalog')
-            : t('Models and prices are fetched on create')}
-        </p>
-        <p className='text-muted-foreground text-sm'>
-          {isEditing
-            ? t(
-                'This channel exposes machine-readable upstream prices. Fetch the catalog and compare official and channel prices here.'
-              )
-            : t(
-                'Each filled key group fetches its own models and upstream prices when the channel is created; price checks and billing rules are verified in the same step.'
-              )}
-        </p>
-      </div>
-    )
-  } else if (isUterRouteProvider) {
-    pricingFetchBase = (
-      <div className='space-y-2 rounded-lg border p-4'>
-        <p className='font-medium'>
-          {t('Prices are fetched from the Uter-Router catalog')}
-        </p>
-        <p className='text-muted-foreground text-sm'>
-          {isEditing
-            ? t(
-                'Sync the upstream catalog here; official ratios, channel discounts and derived sale prices appear below.'
-              )
-            : t(
-                'Official ratios, channel discounts and derived sale prices are read from the Uter-Router catalog before the real channel is created.'
-              )}
-        </p>
-      </div>
-    )
-  } else if (isBailianProvider) {
-    pricingFetchBase = (
-      <div className='space-y-2 rounded-lg border p-4'>
-        <p className='font-medium'>
-          {t('Prices are fetched from the official catalog')}
-        </p>
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'Prices are read from the official catalog before the real channel is created.'
-          )}
-        </p>
-      </div>
-    )
-  } else if (canAutoProvision) {
-    pricingFetchBase = autoProvisionPanel
-  } else {
-    pricingFetchBase = (
-      <div className='space-y-2 rounded-lg border p-4'>
-        <p className='font-medium'>
-          {t('Automatic price fetch is unavailable')}
-        </p>
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'This channel type does not publish machine-readable prices. Configure official and sale prices manually after creation.'
-          )}
-        </p>
-      </div>
-    )
-  }
-  // Editing must never sync prices before the operator presses Update: the
-  // form selection and billing group are not committed yet, so an immediate
-  // sync would rewrite the live channel behind an unsaved draft. The create
-  // wizard has no channel row at all; its prices come from the read-only
-  // preview endpoint above and are written by the submit pipeline.
-  const retryPriceFetch = () => undefined
-
-  function renderManagedKeyHint(
-    hintText: string,
-    masks: string[],
-    testId: string
-  ): ReactNode {
-    if (masks.length === 0) return null
-    return (
-      <span
-        className='text-muted-foreground block text-sm'
-        data-testid={testId}
-      >
-        {hintText}
-        <span className='mt-1 block font-mono whitespace-pre-line'>
-          {masks.map((mask, index) => `${index + 1}. ${mask}`).join('\n')}
-        </span>
-      </span>
-    )
-  }
-
-  // 编辑态：模型选择只存在于表单、尚未落库，所以已落库价格表看不到新勾选
-  // 的模型。目录预览按当前选中的模型集合裁剪，让新模型的官方价/渠道价立即
-  // 可见；不写任何价格行，模型范围仍由用户手动选择。创建态保持整目录预览。
-  let uterApiPreview: ReactNode = null
-  if (isUterApiTarget) {
-    uterApiPreview = isEditing ? (
-      <UterApiPricePreview
-        group={editingBillingGroup}
-        channelType={activeUterAPIType ?? undefined}
-        models={currentModelsArray}
-        enabled={open}
-      />
-    ) : (
-      <UterApiPricePreview
-        group={selectedUterapiGroupKey}
-        channelType={activeUterAPIType ?? undefined}
-        enabled={open}
-      />
-    )
-  }
-
-  const renderPricePreviewBody = (
-    state: {
-      status: 'idle' | 'loading' | 'done' | 'error'
-      items: ChannelModelPricingRecord[]
-      error?: string
-    },
-    emptyMessage: string,
-    previewChannelType?: number
-  ) => {
-    if (state.status === 'loading') {
-      return <p className='text-muted-foreground text-sm'>{t('Fetching...')}</p>
-    }
-    if (state.status === 'error') {
-      return (
-        <p className='text-destructive text-sm'>
-          {state.error || t('Failed to fetch prices')}
-        </p>
-      )
-    }
-    if (state.items.length === 0) {
-      return (
-        <p className='text-muted-foreground rounded-lg border border-dashed p-4 text-sm'>
-          {emptyMessage}
-        </p>
-      )
-    }
-    // 品牌渠道（65/66/67）用六价表，与优特-Claude 的获取价格页一致；
-    // 其余渠道保持原四列表契约。判定走共享函数，避免多处硬编码漂移。
-    return usesSixPricePreview(previewChannelType) ? (
-      <SixPricePreviewTable
-        items={state.items}
-        channelType={previewChannelType}
-      />
-    ) : (
-      <PricePreviewTable items={state.items} />
-    )
-  }
-  const effectivePreviewChannelType = activeUterAPIType ?? currentType
-  const createPricePreviewBody = renderPricePreviewBody(
-    pricePreview,
-    t(
-      'Fill the connection step and select models to preview official and channel prices. Nothing is saved until you create the channel.'
-    ),
-    effectivePreviewChannelType
-  )
-
-  const pricingFetchSection = (
-    <div className='space-y-6' data-channel-form-stack='pricing-fetch'>
-      {pricingFetchBase}
-      {uterApiPreview}
-      {isEditing &&
-        effectiveChannelId != null &&
-        !isUterApiTarget &&
-        (() => {
-          const body = renderPricePreviewBody(
-            savedPricePreview,
-            t('No prices fetched yet. Sync the channel catalog first.'),
-            effectivePreviewChannelType
-          )
-          return (
-            <section className='space-y-2' aria-live='polite'>
-              <div>
-                <Label>{t('Fetched prices')}</Label>
-                <p className='text-muted-foreground text-sm'>
-                  {t(
-                    'Official and channel prices fetched live from the upstream catalogue. Nothing is saved until you update the channel.'
-                  )}
-                </p>
-              </div>
-              {body}
-            </section>
-          )
-        })()}
-      {isEditing && effectiveChannelId != null && (
-        <FetchedPricePreview
-          channelId={effectiveChannelId}
-          channelType={activeUterAPIType ?? currentType}
-          modelMapping={formValues.model_mapping || ''}
-          models={currentModelsArray}
-          fetchState='idle'
-          onRetryFetch={retryPriceFetch()}
-        />
-      )}
-      {!isEditing && requiresDraftForPricing && (
-        <section className='space-y-2' aria-live='polite'>
-          <div>
-            <Label>{t('Fetched prices')}</Label>
-            <p className='text-muted-foreground text-sm'>
-              {t(
-                'Official and channel prices fetched live from the upstream catalogue. Nothing is written until you create the channel.'
-              )}
-            </p>
-          </div>
-          {createPricePreviewBody}
-        </section>
-      )}
-    </div>
-  )
-
-  const autoUpdateSection = (
-    <div className='space-y-6' data-channel-form-stack='auto-update'>
-      <ChannelPricingScheduleSection
-        channelId={effectiveChannelId}
-        baseUrl={formValues.base_url ?? ''}
-        channelType={currentType}
-        deferSave
-        onScheduleSnapshot={handleScheduleSnapshot}
-      />
-      {upstreamModelDetectionFields}
-      <div className='space-y-2 rounded-lg border p-4'>
-        <p className='font-medium'>{t('Model detection vs. price sync')}</p>
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'By default, manual selection is absolute: upstream discoveries are staged for review and only prices and status of the selected models are refreshed. Choose "Keep in sync with upstream" in Model sync to let automatic updates add and remove models with the upstream list. Sale prices follow the rule saved in Configure prices; manually entered prices are preserved.'
-          )}
-        </p>
-      </div>
-      {/* The cadence controls stay visible during creation so operators can
-          see and prepare the full update settings. The section disables itself
-          until a channel exists to save against. */}
-      {!effectiveChannelId ? (
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'Create the channel (or configure pricing) first; the pricing schedule is saved per channel.'
-          )}
-        </p>
-      ) : null}
-    </div>
-  )
-
-  const reviewModels = formValues.models
-  const reviewModelCount = Array.isArray(reviewModels)
-    ? reviewModels.length
-    : parseModelsString(reviewModels || '').length
-  let reviewMappingCount = 0
-  const reviewMapping = formValues.model_mapping
-  if (reviewMapping?.trim()) {
-    try {
-      const parsed = JSON.parse(reviewMapping) as Record<string, unknown>
-      reviewMappingCount = Object.keys(parsed).length
-    } catch {
-      reviewMappingCount = 0
-    }
-  }
-  const reviewGroups = formValues.group
-  const reviewGroupCount = Array.isArray(reviewGroups)
-    ? reviewGroups.length
-    : String(reviewGroups || '')
-        .split(',')
-        .filter((group) => group.trim()).length
-  const reviewTypeLabel =
-    CHANNEL_TYPES[currentType as keyof typeof CHANNEL_TYPES] ??
-    String(currentType)
-  const reviewStatus = formValues.status
-  // 确认页的「定价」必须回答「规则到底是什么」，不能只回答「有没有渠道 ID」。
-  // 历史实现用 `effectiveChannelId ? 已配置 : 未配置`，而创建流程里渠道 ID
-  // 在点「创建渠道」之前一定为空，于是运营在第 4 步配好「优特官方价 · 固定
-  // 倍率 · 0.3」后回到确认页仍然看到「未配置」，会误判规则没生效而重复配置
-  // 或直接放弃创建。这里改为直接展示定价面板上报的规则快照（基准 · 规则 ·
-  // 值），只有在从未打开过定价面板时才回落到未配置。
-  const pricingSnapshotForReview = pricingConfigForReview
-  const pricingReviewValue = (() => {
-    if (!pricingSnapshotForReview) {
-      return effectiveChannelId ? t('Configured') : t('Not configured')
-    }
-    const basisLabel = t(
-      priceBasisI18nKey(
-        (
-          pricingSnapshotForReview.basis === 'official' ||
-          pricingSnapshotForReview.basis === 'uter_official' ||
-          pricingSnapshotForReview.basis === 'channel_original' ||
-          pricingSnapshotForReview.basis === 'channel' ||
-          pricingSnapshotForReview.basis === 'current'
-            ? pricingSnapshotForReview.basis
-            : 'official'
-        ) as Parameters<typeof priceBasisI18nKey>[0],
-        currentType
-      )
-    )
-    const mode = PRICING_MODES.find(
-      (item) => item.value === pricingSnapshotForReview.mode
-    )
-    const modeLabel = mode ? t(mode.label) : pricingSnapshotForReview.mode
-    const ruleValue = String(pricingSnapshotForReview.value ?? '').trim()
-    return ruleValue
-      ? `${basisLabel} · ${modeLabel} · ${ruleValue}`
-      : `${basisLabel} · ${modeLabel}`
-  })()
-  const reviewRows = [
-    {
-      label: t('Channel name'),
-      value: formValues.name || '—',
-    },
-    {
-      label: t('Channel type'),
-      value: t(reviewTypeLabel),
-    },
-    {
-      label: t('Status'),
-      value: t(
-        CHANNEL_STATUS_LABELS[
-          reviewStatus as keyof typeof CHANNEL_STATUS_LABELS
-        ] ?? 'Unknown'
-      ),
-    },
-    {
-      label: t('Base URL'),
-      value: formValues.base_url || '—',
-    },
-    { label: t('Models'), value: String(reviewModelCount) },
-    { label: t('Groups'), value: String(reviewGroupCount) },
-    { label: t('Model mappings'), value: String(reviewMappingCount) },
-    {
-      label: t('Pricing'),
-      value: pricingReviewValue,
-    },
-  ]
-
-  // Uter-Router still asks for a Base URL in the form, so the review step must
-  // not hide the very value the operator was asked to enter.
-  const visibleReviewRows =
-    !isEditing && isUterApiTarget
-      ? reviewRows.filter((row) => row.label !== t('Base URL'))
-      : reviewRows
-
-  const reviewSection = (
-    <div className='space-y-6' data-channel-form-stack='review'>
-      <ChannelEditChangeSummary
-        dirtyFields={form.formState.dirtyFields}
-        isEditing={isEditing}
-      />
-      <div className='flex flex-wrap items-start justify-between gap-3'>
-        <div>
-          <p className='font-medium'>{t('Review')}</p>
-          <p className='text-muted-foreground text-sm'>
-            {isEditing
-              ? t('Review the configuration before saving the channel.')
-              : t('Review the configuration before creating the channel.')}
-          </p>
-        </div>
-        {!isEditing && isUterApiTarget ? null : (
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            onClick={() => setConfigurationSection('pricing_config')}
-          >
-            {t('Open pricing')}
-          </Button>
-        )}
-      </div>
-      {!isEditing && isUterApiTarget ? (
-        <section className='space-y-3 rounded-lg border p-4'>
-          <div className='space-y-1'>
-            <p className='font-medium'>{t('Channels to create')}</p>
-            <p className='text-muted-foreground text-sm'>
-              {t('Every group below becomes a channel using its own key mode.')}
-            </p>
-          </div>
-          {credentialSlots.map((slot, index) => {
-            const label =
-              uterapiGroupSlots.find(
-                (candidate) => candidate.name === slot.groupName
-              )?.label ?? t('No group chosen')
-            const count = splitKeyLines(slot.keysText).length
-            return (
-              <div
-                key={slot.id}
-                className='flex items-center justify-between gap-2 text-sm'
-              >
-                <span className='font-medium'>
-                  {t('Group {{index}}', { index: index + 1 })}: {label}
-                </span>
-                <span className='flex items-center gap-2'>
-                  <span className='text-muted-foreground text-xs'>
-                    {t(credentialModeDescriptionKey(slot.mode))}
-                  </span>
-                  {count > 0 ? (
-                    <Badge variant='secondary'>
-                      {t('{{count}} keys', { count })}
-                    </Badge>
-                  ) : (
-                    <span className='text-muted-foreground text-xs'>
-                      {t('No key yet')}
-                    </span>
-                  )}
-                </span>
-              </div>
-            )
-          })}
-          <p className='text-muted-foreground text-sm'>
-            {t(
-              'Models, prices and billing rules are fetched automatically when you create.'
-            )}
-          </p>
-        </section>
-      ) : null}
-      {/* 摘要改成两列紧凑网格：8 条单列 key-value 会占掉整屏高度，
-          而这里只需要「一眼核对」。 */}
-      <dl className='grid gap-x-6 gap-y-2 rounded-lg border p-4 sm:grid-cols-2'>
-        {visibleReviewRows.map((row) => (
-          <div
-            key={row.label}
-            className='flex items-baseline justify-between gap-3 text-sm'
-          >
-            <dt className='text-muted-foreground shrink-0'>{row.label}</dt>
-            <dd className='min-w-0 text-right font-medium break-words'>
-              {row.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  )
-
-  let pricingSection: ReactNode
-  if (effectiveChannelId || showDraftPricing || requiresDraftForPricing) {
-    pricingSection = (
-      <div className='space-y-6' data-channel-form-stack='pricing'>
-        <PricingReadinessSummary
-          readiness={pricingReadiness}
-          blocked={pricingSubmitBlocked}
-        />
-        {!effectiveChannelId ? (
-          <div className='space-y-2 rounded-lg border p-4'>
-            <p className='font-medium'>
-              {t('Pricing is saved with the channel')}
-            </p>
-            <p className='text-muted-foreground text-sm'>
-              {t(
-                'Configure the rule now. It is written together with the channel when you press Create and applied to the prices synced at creation. No channel row is created before that.'
-              )}
-            </p>
-          </div>
-        ) : null}
-        <ChannelPricingPanel
-          channelId={effectiveChannelId}
-          baseUrl={formValues.base_url ?? ''}
-          configureOnly
-          deferSave
-          onDeferApply={handleDeferPricingApply}
-          onRuleInvalidated={handlePricingRuleInvalidated}
-          channelType={currentType}
-          modelMapping={reviewMapping}
-          onConfigSnapshot={handlePricingConfigSnapshot}
-          publishedModels={
-            Array.isArray(reviewModels)
-              ? reviewModels
-              : parseModelsString(reviewModels || '')
-          }
-          selectedModels={
-            Array.isArray(reviewModels)
-              ? reviewModels
-              : parseModelsString(reviewModels || '')
-          }
-        />
-      </div>
-    )
-  } else {
-    pricingSection = (
-      <div className='space-y-3 rounded-lg border p-4'>
-        <p className='font-medium'>{t('Pricing is optional')}</p>
-        <p className='text-muted-foreground text-sm'>
-          {t(
-            'Create the channel first, then configure official and internal sale prices in the channel pricing tab.'
-          )}
-        </p>
-        <Button
-          type='button'
-          variant='outline'
-          size='sm'
-          onClick={() => setShowDraftPricing(true)}
-        >
-          {t('Configure pricing now')}
-        </Button>
-      </div>
-    )
+  let submitLabel = t('Create Channel')
+  if (isEditing) {
+    submitLabel = t('Update Channel')
+  } else if (pluginLogin) {
+    submitLabel = t('Save and log in')
   }
 
   let formContent: ReactNode
@@ -7913,51 +4977,17 @@ export function ChannelMutateDrawer({
   } else if (isChannelDetailLoading) {
     formContent = <ChannelEditorLoadingState />
   } else {
-    const configurationVariant: 'uter' | 'upstream' = isUterWizardChannel
-      ? 'uter'
-      : 'upstream'
-    const upstreamSections: ChannelConfigurationSection[] = [
-      'connection',
-      'routing',
-      'request',
-      'other',
-    ]
-    let effectiveSection: ChannelConfigurationSection = configurationSection
-    if (
-      !isUterWizardChannel &&
-      !upstreamSections.includes(configurationSection)
-    ) {
-      effectiveSection =
-        configurationSection === 'auto_update' ? 'other' : 'connection'
-    }
     formContent = (
       <ChannelConfiguration
-        variant={configurationVariant}
-        section={effectiveSection}
+        section={configurationSection}
         onSectionChange={setConfigurationSection}
         statuses={configuration.sections}
-        expandedAdvancedSections={expandedAdvancedBlocks}
-        onExpandedAdvancedSectionChange={onAdvancedBlockChange}
-        mode={isEditing ? 'edit' : 'create'}
-        badges={
-          isUterWizardChannel
-            ? {
-                other: {
-                  count: mappingCount,
-                  label: t('{{count}} model mapping(s)', {
-                    count: mappingCount,
-                  }),
-                },
-              }
-            : {
-                routing: {
-                  count: mappingCount,
-                  label: t('{{count}} model mapping(s)', {
-                    count: mappingCount,
-                  }),
-                },
-              }
-        }
+        badges={{
+          routing: {
+            count: mappingCount,
+            label: t('{{count}} model mapping(s)', { count: mappingCount }),
+          },
+        }}
         connection={
           <>
             {basicSection}
@@ -7965,22 +4995,26 @@ export function ChannelMutateDrawer({
           </>
         }
         models={modelsSection}
-        pricing={pricingSection}
-        pricingFetch={pricingFetchSection}
-        autoUpdate={isUterWizardChannel ? autoUpdateSection : null}
         quickOptions={
-          !isUterWizardChannel && viewportWide ? null : (
+          viewportWide ? null : (
             <ChannelQuickOptions
               channelType={currentType}
+              modelFetchable={modelFetchable}
+              responsesWebsocket={responsesWebsocketSupported}
               sensitiveLocked={sensitiveLocked}
               disabled={isSubmitting}
-              hideModelUpdateCheck={isUterWizardChannel ? !isEditing : false}
               confirmEnablePassthrough={confirmEnablePassthrough}
             />
           )
         }
         routing={
           <>
+            {boundTaskPlugin?.relayRoutes?.length ? (
+              <PluginChannelRoutes
+                routes={boundTaskPlugin.relayRoutes}
+                disabled={sensitiveLocked || isSubmitting}
+              />
+            ) : null}
             {redirectPanelActive ? redirectPanelNotice : modelMappingFields}
             {routingFields}
           </>
@@ -8007,13 +5041,13 @@ export function ChannelMutateDrawer({
               >
                 <ResponsesWebSocketSetting
                   channelType={currentType}
+                  supported={responsesWebsocketSupported}
                   disabled={sensitiveLocked || isSubmitting}
                 />
                 {formatFields}
                 {ollamaOpenAIChatFields}
                 {thinkingFields}
-                {!isAdvancedCustomLikeChannelType(currentType) &&
-                  passthroughFields}
+                {passthroughFields}
                 {systemPromptFields}
                 {systemPromptOverrideFields}
               </fieldset>
@@ -8021,10 +5055,8 @@ export function ChannelMutateDrawer({
             {fieldPassthroughFields}
           </>
         }
-        review={reviewSection}
         other={
           <>
-            {isUterWizardChannel && brandingEditor}
             <div
               role='group'
               aria-label={t('Channel Extra Settings')}
@@ -8043,52 +5075,13 @@ export function ChannelMutateDrawer({
                 className='space-y-4 disabled:opacity-60'
               >
                 {taskPollingFields}
-                {isUterWizardChannel && (
-                  <div className='flex flex-col gap-1.5'>
-                    <Label>{t('Pricing stack')}</Label>
-                    <Select
-                      value={currentPricingEngine}
-                      onValueChange={(value) =>
-                        form.setValue(
-                          'pricing_engine',
-                          value === 'inherit'
-                            ? ''
-                            : (value as 'uter' | 'upstream'),
-                          { shouldDirty: true }
-                        )
-                      }
-                    >
-                      <SelectTrigger aria-label={t('Pricing stack')}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value='inherit'>
-                            {t('Follow instance default')}
-                          </SelectItem>
-                          <SelectItem value='uter'>
-                            {t('Uter (default)')}
-                          </SelectItem>
-                          <SelectItem value='upstream'>
-                            {t('Upstream new-api')}
-                          </SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                    <p className='text-muted-foreground text-sm'>
-                      {t(
-                        'Overrides the instance pricing stack for this channel only.'
-                      )}
-                    </p>
-                  </div>
-                )}
                 {proxyFields}
                 {httpProtocolFields}
                 {httpShardsFields}
                 {tlsInsecureSkipVerifyFields}
               </fieldset>
             </div>
-            {!isUterWizardChannel && upstreamModelDetectionFields}
+            {upstreamModelDetectionFields}
             {notesFields}
           </>
         }
@@ -8121,63 +5114,63 @@ export function ChannelMutateDrawer({
                 <div className='flex min-w-0 items-center gap-2 sm:gap-3'>
                   <SheetTitle className='flex shrink-0 items-center gap-2 sm:gap-3'>
                     <IconBadge tone='info' size='title'>
-                      <Server className='size-4' />
+                      <Server className='size-4.5' />
                     </IconBadge>
                     <span>
                       {isEditing ? t('Edit Channel') : t('Create Channel')}
                     </span>
                   </SheetTitle>
-                  {(!showProviderPicker || providerTarget) &&
-                    (showProviderPicker ? (
-                      <Button
-                        type='button'
-                        variant='outline'
-                        aria-label={t('Back to configuration')}
-                        aria-description={channelHeaderLabel}
-                        title={channelHeaderLabel}
-                        className='min-w-0 shrink gap-2 sm:max-w-md'
-                        disabled={isSubmitting}
-                        onClick={() => setChoosingProvider(false)}
-                      >
-                        <ArrowLeft className='size-4.5' aria-hidden='true' />
-                        <span className='shrink-0 sm:hidden'>{t('Back')}</span>
-                        <span className='hidden shrink-0 sm:inline'>
-                          {t('Back to configuration')}
-                        </span>
-                        <span className='min-w-0 truncate'>
-                          {channelHeaderLabel}
-                        </span>
-                      </Button>
-                    ) : (
-                      <div
-                        ref={providerDisplayRef}
-                        data-slot='channel-provider-display'
-                        tabIndex={-1}
-                        className={cn(
-                          buttonVariants({ variant: 'outline' }),
-                          'pointer-events-none min-w-0 shrink gap-2 sm:max-w-md focus:outline-none'
-                        )}
-                      >
-                        {channelHeaderIcon}
-                        <span className='min-w-0 truncate'>
-                          {channelHeaderLabel}
-                        </span>
-                      </div>
-                    ))}
-                  {currentType === CHANNEL_TYPE_TASK_PLUGIN &&
-                    currentTaskPluginKey && (
-                      <Button
-                        type='button'
-                        variant='outline'
-                        size='sm'
-                        className='h-(--ds-control-height-md) shrink-0'
-                        onClick={() => setPluginSettingsOpen(true)}
-                      >
-                        {t('Plugin settings')}
-                      </Button>
-                    )}
+                  {(!showProviderPicker || providerTarget) && (
+                    <Button
+                      ref={providerControlRef}
+                      type='button'
+                      variant='outline'
+                      aria-label={
+                        showProviderPicker
+                          ? t('Back to configuration')
+                          : t('Change provider')
+                      }
+                      aria-description={providerLabel}
+                      title={providerLabel}
+                      className='min-w-0 shrink gap-2 sm:max-w-md'
+                      disabled={
+                        isSubmitting ||
+                        (!showProviderPicker &&
+                          (!canEditSensitive ||
+                            (isEditing && !channelData?.data)))
+                      }
+                      onClick={() => setChoosingProvider(!showProviderPicker)}
+                    >
+                      {showProviderPicker ? (
+                        <>
+                          <ArrowLeft className='size-4' aria-hidden='true' />
+                          <span className='shrink-0 sm:hidden'>
+                            {t('Back')}
+                          </span>
+                          <span className='hidden shrink-0 sm:inline'>
+                            {t('Back to configuration')}
+                          </span>
+                        </>
+                      ) : (
+                        <ChannelTypeLogo
+                          type={currentType}
+                          plugin={boundTaskPlugin}
+                          size={18}
+                        />
+                      )}
+                      <span className='min-w-0 truncate'>{providerLabel}</span>
+                      {!showProviderPicker && (
+                        <>
+                          <span className='hidden shrink-0 sm:inline'>
+                            {t('Change provider')}
+                          </span>
+                          <ChevronDown className='size-4' aria-hidden='true' />
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </div>
-                {!showProviderPicker && canEditSensitive && (
+                {!isEditing && !showProviderPicker && (
                   <Button
                     type='button'
                     variant='outline'
@@ -8185,13 +5178,13 @@ export function ChannelMutateDrawer({
                     className='shrink-0'
                     onClick={pasteConnectionInfoFromClipboard}
                   >
-                    <ClipboardPaste className='size-4.5' />
+                    <ClipboardPaste className='size-4' />
                     <span>{t('Paste Connection Info')}</span>
                   </Button>
                 )}
               </div>
-              <div className='flex flex-col gap-2.5'>
-                <div className='flex min-w-0 flex-wrap items-center gap-2'>
+              <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+                <div className='flex min-w-0 flex-wrap items-center gap-2 sm:flex-1'>
                   {isEditing && channelData?.data && (
                     <Badge variant='secondary' className='shrink-0'>
                       {t(
@@ -8203,7 +5196,6 @@ export function ChannelMutateDrawer({
                   )}
                   <SheetDescription
                     className={cn(
-                      'max-w-3xl',
                       showProviderPicker && providerTarget && 'truncate'
                     )}
                     title={
@@ -8215,6 +5207,22 @@ export function ChannelMutateDrawer({
                     {description}
                   </SheetDescription>
                 </div>
+                {viewportWide &&
+                  !showProviderPicker &&
+                  !channelError &&
+                  !isChannelDetailLoading && (
+                    <ChannelQuickOptions
+                      form={form}
+                      layout='inline'
+                      channelType={currentType}
+                      modelFetchable={modelFetchable}
+                      responsesWebsocket={responsesWebsocketSupported}
+                      sensitiveLocked={sensitiveLocked}
+                      disabled={isSubmitting}
+                      className='sm:justify-end'
+                      confirmEnablePassthrough={confirmEnablePassthrough}
+                    />
+                  )}
               </div>
             </div>
           </SheetHeader>
@@ -8236,7 +5244,7 @@ export function ChannelMutateDrawer({
           )}
 
           {sensitiveLocked && (
-            <Alert className='border-warning-soft bg-warning-soft text-warning-soft-foreground dark:border-warning/40 dark:text-warning-soft-foreground'>
+            <Alert className='border-warning bg-warning-soft text-warning dark:border-warning dark:bg-warning-soft dark:text-warning'>
               <AlertDescription>
                 {t(
                   'Sensitive channel settings are read-only for your account.'
@@ -8248,7 +5256,7 @@ export function ChannelMutateDrawer({
             </Alert>
           )}
 
-          {!showProviderPicker && clipboardConnectionInfo && (
+          {!isEditing && !showProviderPicker && clipboardConnectionInfo && (
             <Alert>
               <AlertDescription className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
                 <span>{t('Connection info detected in clipboard')}</span>
@@ -8277,11 +5285,10 @@ export function ChannelMutateDrawer({
             <form
               id='channel-form'
               ref={channelFormRef}
-              // oxlint-disable-next-line react/refs -- RHF handleSubmit callback reads refs at submit time, standard RHF pattern
               onSubmit={form.handleSubmit(onSubmit, onInvalid)}
               className={sideDrawerFormClassName(
                 cn(
-                  'gap-6',
+                  'gap-5',
                   (!isEditing ||
                     (!isChannelDetailLoading && channelData?.data)) &&
                     'overflow-hidden',
@@ -8322,9 +5329,9 @@ export function ChannelMutateDrawer({
                 }
               >
                 {isSubmitting && (
-                  <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                  <Loader2 className='mr-2 h-4 w-4 animate-spin' />
                 )}
-                {isEditing ? t('Update Channel') : t('Create Channel')}
+                {submitLabel}
               </Button>
             )}
           </SheetFooter>
@@ -8362,47 +5369,12 @@ export function ChannelMutateDrawer({
         </SheetContent>
       </Sheet>
 
-      <ConfirmDialog
-        open={closeConfirm}
-        onOpenChange={setCloseConfirm}
-        title={t('Discard unsaved changes?')}
-        desc={t('Your changes have not been saved.')}
-        confirmText={t('Discard changes')}
-        destructive
-        handleConfirm={() => {
-          setCloseConfirm(false)
-          onOpenChange(false)
-          form.reset(CHANNEL_FORM_DEFAULT_VALUES)
-          setClipboardConnectionInfo(null)
-        }}
-      />
-
-      {currentType === CHANNEL_TYPE_TASK_PLUGIN && currentTaskPluginKey && (
-        <ChannelPluginConfigDialog
-          open={pluginSettingsOpen}
-          onOpenChange={setPluginSettingsOpen}
-          channelId={isEditing ? channelData?.data?.id : undefined}
-          pluginName={boundTaskPlugin?.name || currentTaskPluginKey}
-          keyHint={boundTaskPlugin?.keyHint}
-          schema={boundTaskPlugin?.channelConfig}
-          config={formValues.plugin_config || ''}
-          onConfigChange={(config) =>
-            form.setValue('plugin_config', config, {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
-        />
-      )}
-
       {open && modelConfiguration && (
         <ConfigureModelsDialog
           open
           models={currentModelsArray}
           plugins={pluginExtensions}
           initialPluginKey={modelConfiguration.pluginKey}
-          substitutedModels={substitutionMap}
-          priceAnomalies={upstreamPriceAnomalies}
           onOpenChange={(nextOpen) => {
             if (!nextOpen) setModelConfiguration(null)
           }}
@@ -8417,7 +5389,6 @@ export function ChannelMutateDrawer({
           upstreamModels={upstreamModelList}
           channelModels={currentModelsArray}
           initialSource={batchMapping.source}
-          substitutedModels={substitutionMap}
           onOpenChange={(nextOpen) => {
             if (!nextOpen) setBatchMapping(null)
           }}
@@ -8455,6 +5426,14 @@ export function ChannelMutateDrawer({
 
       <SecureVerificationDialog {...verification.dialogProps} />
 
+      {/* Missing Models Confirmation Dialog */}
+      <MissingModelsConfirmationDialog
+        open={missingModelsDialogOpen}
+        missingModels={missingModelsList}
+        onConfirm={handleMissingModelsAction}
+        onOpenChange={setMissingModelsDialogOpen}
+      />
+
       <StatusCodeRiskDialog
         open={statusCodeRiskOpen}
         onOpenChange={(v) => {
@@ -8464,6 +5443,7 @@ export function ChannelMutateDrawer({
         onConfirm={() => handleStatusCodeRiskAction(true)}
       />
       <PassthroughWarningDialog
+        channelType={currentType}
         open={passthroughWarningKind !== null}
         kind={passthroughWarningKind}
         onOpenChange={(v) => {
@@ -8471,6 +5451,28 @@ export function ChannelMutateDrawer({
         }}
         handleConfirm={() => handlePassthroughWarningAction(true)}
       />
+
+      {loginRequest && (
+        <PluginLoginDialog
+          open
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setLoginRequest(null)
+          }}
+          channelId={loginRequest.channelId}
+          keyIndex={loginRequest.keyIndex}
+          add={loginRequest.add}
+          plugin={loginRequest.plugin}
+          onDone={() => {
+            // A login can enable the channel, so the list refreshes too.
+            void queryClient.invalidateQueries({
+              queryKey: channelsQueryKeys.detail(loginRequest.channelId),
+            })
+            void queryClient.invalidateQueries({
+              queryKey: channelsQueryKeys.lists(),
+            })
+          }}
+        />
+      )}
     </>
   )
 }
