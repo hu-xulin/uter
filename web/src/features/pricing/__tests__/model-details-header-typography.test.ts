@@ -81,3 +81,31 @@ describe('Heading 变体注释与 UDS 8.0 阶梯一致', () => {
     expect(heading).not.toContain("| 'mono-title'")
   })
 })
+
+describe('详情基础价区块口径', () => {
+  const localeRoot = join(process.cwd(), 'src/i18n/locales')
+  const locales = ['en', 'zh', 'zh-TW', 'fr', 'ru', 'ja', 'vi']
+
+  it('模型详情所有基础价格区块都消费同一文案键', () => {
+    const header = readFileSync(HEADER_SOURCE, 'utf8')
+    expect(header).toContain("<SectionTitle>{t('Base Price')}</SectionTitle>")
+    expect(header).not.toContain("t('Official price')}\n      </SectionTitle>")
+  })
+
+  it('中文基础价文案为全站统一的「基础定价」，不混用官方价口径', () => {
+    const zh = JSON.parse(
+      readFileSync(join(localeRoot, 'zh.json'), 'utf8')
+    ) as { translation: Record<string, string> }
+    expect(zh.translation['Base Price']).toBe('基础定价')
+    expect(zh.translation['Base Price']).not.toContain('官方')
+  })
+
+  it('七语言都登记了同一文案键', () => {
+    for (const locale of locales) {
+      const copy = JSON.parse(
+        readFileSync(join(localeRoot, `${locale}.json`), 'utf8')
+      ) as { translation: Record<string, string> }
+      expect(copy.translation['Base Price'], locale).toBeTruthy()
+    }
+  })
+})

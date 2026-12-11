@@ -625,7 +625,7 @@ it.each([
     name: 'legacy',
     effective: { ModelRatio: 1.5, CompletionRatio: 5, CacheRatio: 0.1 },
     catalog: { model_ratio: 1.5, completion_ratio: 5, cache_ratio: 0.1 },
-    text: 'Input$3Output$15CacheRead$0.3',
+    text: 'Input$3.00Output$15.00CacheRead$0.30',
     cardUnit: '1M tokens',
   },
   {
@@ -638,7 +638,7 @@ it.each([
       billing_mode: 'tiered_expr',
       billing_expr: 'tier("base", p * 3 + c * 15 + cr * 0.3)',
     },
-    text: 'Input3Output15CacheRead0.3',
+    text: 'Input3.00Output15.00CacheRead0.30',
     cardUnit: '1M tokens',
   },
   {
@@ -653,7 +653,7 @@ it.each([
       billing_expr:
         'len <= 200000 ? tier("standard", p * 3 + c * 15) : tier("long", p * 6 + c * 22.5)',
     },
-    text: 'Input3Output152tiers',
+    text: 'Input3.00Output15.002tiers',
     cardUnit: '1M tokens',
   },
   {
@@ -661,14 +661,14 @@ it.each([
     effective: { ModelPrice: 0 },
     catalog: { quota_type: 1, model_price: 0 },
     // 按次价的单位与列头声明的 token 口径不同，必须留在单元格里。
-    text: 'Per-request$0request',
+    text: 'Per-request$0.00request',
     cardUnit: 'request',
   },
   {
     name: 'free-tokens',
     effective: { ModelRatio: 0, CompletionRatio: 2 },
     catalog: { model_ratio: 0, completion_ratio: 2 },
-    text: 'Input$0Output$0',
+    text: 'Input$0.00Output$0.00',
     cardUnit: '1M tokens',
   },
   {
@@ -681,7 +681,7 @@ it.each([
       billing_mode: 'tiered_expr',
       billing_expr: 'tier("free", p * 0 + c * 0)',
     },
-    text: 'Input0Output0',
+    text: 'Input0.00Output0.00',
     cardUnit: '1M tokens',
   },
 ])(
@@ -982,7 +982,7 @@ it.each([
       name: 'View pricing for channel-only',
     })
     expect(button.textContent?.replaceAll(/\s/g, '')).toContain(
-      type === 'CUSTOM' ? 'Input🐱0.5Output🐱1' : 'Input$0.5Output$1'
+      type === 'CUSTOM' ? 'Input🐱0.50Output🐱1.00' : 'Input$0.50Output$1.00'
     )
     // 单位只在列头出现，单元格不再重复。
     expect(within(button).queryByText(caption)).not.toBeInTheDocument()

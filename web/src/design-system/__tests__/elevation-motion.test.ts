@@ -253,7 +253,8 @@ describe('UDS 控件高度四档', () => {
     expect(toolbar).toContain(
       "const toolbarSegmentClass = 'h-(--ds-control-sm)'"
     )
-    expect(toolbar).toContain("className='h-(--ds-control-sm)'")
+    // 段控件统一复用 toolbarSegmentClass，而非在每处 className 里重复字面量。
+    expect(toolbar.match(/toolbarSegmentClass/g)?.length ?? 0).toBeGreaterThan(2)
     expect(toolbar).not.toContain("'h-8'")
   })
 })

@@ -113,9 +113,10 @@ it.each(['none', 'standard', 'claude_ttl'] as const)(
     const billing = await screen.findByRole('region', {
       name: 'Current Billing',
     })
-    expect(within(billing).getAllByText('$16')).toHaveLength(2)
+    expect(within(billing).getAllByText('$16.00')).toHaveLength(2)
     expect(within(billing).queryByText('Image input')).not.toBeInTheDocument()
     const preview = screen.getByRole('complementary', { name: 'Preview' })
+    // Preview 区沿用编辑输入的紧凑格式（$16），与 Current Billing 的两位小数不同。
     expect((await within(preview).findAllByText('$16')).length).toBeGreaterThan(
       0
     )

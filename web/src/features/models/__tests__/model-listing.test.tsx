@@ -537,7 +537,7 @@ it.each([
     name: 'legacy',
     effective: { ModelRatio: 1.5, CompletionRatio: 5, CacheRatio: 0.1 },
     catalog: { model_ratio: 1.5, completion_ratio: 5, cache_ratio: 0.1 },
-    text: 'Input$31MUteroriginalprice:$31MOutput$151MUteroriginalprice:$151MCacheRead$0.31MUteroriginalprice:$0.31M',
+    text: 'Input$3.001MPricingshortoriginal:$3.001MOutput$15.001MPricingshortoriginal:$15.001MCacheRead$0.301MPricingshortoriginal:$0.301MUSD/1Mtokens',
   },
   {
     name: 'single-expression',
@@ -549,7 +549,7 @@ it.each([
       billing_mode: 'tiered_expr',
       billing_expr: 'tier("base", p * 3 + c * 15 + cr * 0.3)',
     },
-    text: 'Input3/1MtokensOutput15/1MtokensCacheRead0.3/1Mtokens',
+    text: 'Input3.00/1MtokensOutput15.00/1MtokensCacheRead0.30/1MtokensPricingshortoriginal:Input3.00·Output15.00·CacheRead0.30USD/1Mtokens',
   },
   {
     name: 'tier-expression',
@@ -563,19 +563,19 @@ it.each([
       billing_expr:
         'len <= 200000 ? tier("standard", p * 3 + c * 15) : tier("long", p * 6 + c * 22.5)',
     },
-    text: 'Input3/1MtokensOutput15/1MtokensUteroriginalprice:Input3·Output15USD/1Mtokens·2tiers',
+    text: 'Input3.00/1MtokensOutput15.00/1MtokensPricingshortoriginal:Input3.00·Output15.00USD/1Mtokens·2tiers',
   },
   {
     name: 'free-request',
     effective: { ModelPrice: 0 },
     catalog: { quota_type: 1, model_price: 0 },
-    text: 'Per-request$0requestUteroriginalprice:$0requestUSD/request',
+    text: 'Per-request$0.00requestPricingshortoriginal:$0.00requestUSD/request',
   },
   {
     name: 'free-tokens',
     effective: { ModelRatio: 0, CompletionRatio: 2 },
     catalog: { model_ratio: 0, completion_ratio: 2 },
-    text: 'Input$01MUteroriginalprice:$01MOutput$01MUteroriginalprice:$01M',
+    text: 'Input$0.001MPricingshortoriginal:$0.001MOutput$0.001MPricingshortoriginal:$0.001MUSD/1Mtokens',
   },
   {
     name: 'free-expression',
@@ -587,7 +587,7 @@ it.each([
       billing_mode: 'tiered_expr',
       billing_expr: 'tier("free", p * 0 + c * 0)',
     },
-    text: 'Input0/1MtokensOutput0/1Mtokens',
+    text: 'Input0.00/1MtokensOutput0.00/1MtokensPricingshortoriginal:Input0.00·Output0.00USD/1Mtokens',
   },
 ])(
   'shows $name effective pricing like the catalog without requiring a listed model',
@@ -838,8 +838,8 @@ it.each([
     })
     expect(button.textContent?.replaceAll(/\s/g, '')).toContain(
       type === 'CUSTOM'
-        ? 'Input🐱0.51MUteroriginalprice:🐱0.51MOutput🐱11MUteroriginalprice:🐱11M'
-        : 'Input$0.51MUteroriginalprice:$0.51MOutput$11MUteroriginalprice:$11M'
+        ? 'Input🐱0.501MPricingshortoriginal:🐱0.501MOutput🐱1.001MPricingshortoriginal:🐱1.001M🐱/1Mtokens'
+        : 'Input$0.501MPricingshortoriginal:$0.501MOutput$1.001MPricingshortoriginal:$1.001MUSD/1Mtokens'
     )
     expect(within(button).getAllByText(caption)).toHaveLength(1)
   }
