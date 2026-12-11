@@ -2,7 +2,7 @@
   "schema_version": "1.0",
   "registry_id": "UDS8-R-DEPRECATED",
   "version": "8.0.0",
-  "generated_at": "2026-12-09T15:44:45.008Z",
+  "generated_at": "2026-12-11T15:35:44.398Z",
   "policy": "先登记 → 依赖图确认零引用 → CSS/TS/Showcase 同时移除 → 门禁复验；UDS 8.0.0 是唯一设计系统权威与 Token 真源；旧版本及其兼容层、决策记录与证据文件已彻底移除且不得重建",
   "items": []
 }

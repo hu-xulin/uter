@@ -32,7 +32,7 @@
 6. 独立行高 Token：caption 18、code 20、body 22、base 24、long 26、h3 26、h2 38、h1 44、display 56、table 20、button 20 px；组件不得写死行高
 7. 字重：regular 400 / medium 500 / semibold 600 / bold 700；Inter 与思源黑体均以可变字体打包 100–900，中英文阶梯一致
 8. 金额、余额、Token 数量、价格、用量、订单号、统计指标强制 `font-variant-numeric: tabular-nums`
-9. 代码 / API Key / 模型标识 / Request ID 强制 `var(--ds-font-mono)`；代码默认 **14px / 22px**（`--text-mono-code`），仅首页 hero 终端演示区例外用 13px / 20px（`text-mono`）
+9. 代码 / API Key / 模型标识 / Request ID 强制 `var(--ds-font-mono)`；代码默认 13px/20px
 10. H5 输入框默认字号 ≥16px（`--ds-control-h5-input-font-size`），防止 iOS Safari 自动放大
 11. 渐变文字只改变颜色，不得改变字体、字重、字号、行高
 
@@ -46,7 +46,7 @@
 | `--ds-font-body` | var(--ds-font-ui) | —（同值） | stack | 正文字体 = UI 字体别名 |
 | `--ds-font-mono` | ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace, 'Noto Sans SC Variable', 'Noto Sans SC', 'Source Han Sans SC', 'Source Han Sans CN', '思源黑体', 'PingFang SC', 'Microsoft YaHei', sans-serif | —（同值） | stack | 等宽字体栈（CJK 回退置于 monospace 之后，保持拉丁等宽） |
 | `--ds-text-2xs` | 12px | —（同值） | px | 最小可见文字（全站下限） |
-| `--ds-text-xs` | 13px | —（同值） | px | 密集表格 / 标签（代码自 2026-12-10 起用 14px） |
+| `--ds-text-xs` | 13px | —（同值） | px | 密集表格 / 代码 / 标签 |
 | `--ds-text-sm` | 14px | —（同值） | px | 正文默认 |
 | `--ds-text-base` | 16px | —（同值） | px | 长文本默认 / 指标数值 / H5 输入 |
 | `--ds-text-lg` | 18px | —（同值） | px | h3 / 卡片标题 |
@@ -57,7 +57,7 @@
 | `--ds-text-5xl` | 48px | —（同值） | px | 展示大标题（Hero 使用 4xl） |
 | `--ds-leading-body` | 22px | —（同值） | px | 14px 正文 |
 | `--ds-leading-long` | 26px | —（同值） | px | 16–18px 长文本 / h3 |
-| `--ds-leading-code` | 20px | —（同值） | px | 20px 控件 / 密集文本行高（代码行高 22px 见 `--text-mono-code`） |
+| `--ds-leading-code` | 20px | —（同值） | px | 13px 代码 / 20px 控件 |
 | `--ds-weight-regular` | 400 | —（同值） | number | 正文 |
 | `--ds-weight-medium` | 500 | —（同值） | number | 标签 / 按钮 |
 | `--ds-weight-semibold` | 600 | —（同值） | number | 标题 |
