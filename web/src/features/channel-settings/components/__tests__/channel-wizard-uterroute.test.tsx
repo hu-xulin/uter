@@ -89,6 +89,29 @@ test('Uter-Router 创建向导四步中，Connection & Models 显示专属面板
   ).toBeNull()
 })
 
+test('Uter-Router 创建态确认页未创建渠道时也展示价格复核表头', async () => {
+  const user = userEvent.setup()
+  await pickUterRoute(user)
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
+  await screen.findByRole('tabpanel', { name: /Other & Confirm/ })
+
+  expect(screen.getByText('Price review')).toBeVisible()
+  expect(
+    screen.getByText('Create a draft channel to fetch prices.')
+  ).toBeVisible()
+  for (const header of [
+    'Model',
+    'Channel original price',
+    'Channel sale price',
+    'Channel discount',
+    'Uter original price',
+    'Uter sale price',
+    'Uter discount',
+  ]) {
+    expect(screen.getByText(header)).toBeVisible()
+  }
+})
+
 test('Uter-Router 连接与模型步骤在用户分组上方显示镜像模式开关', async () => {
   const user = userEvent.setup()
   await pickUterRoute(user)

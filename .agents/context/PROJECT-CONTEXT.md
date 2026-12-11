@@ -110,6 +110,7 @@
 - UAP 在 `.uap/`，入口 `./uap`；`overall_status=PARTIALLY_VERIFIED`，不得报最终成功；BLOCKED 须标明 `ENVIRONMENT_UNAVAILABLE`/`AUTHORIZATION_REQUIRED`。AES=`PARTIALLY IMPLEMENTED`。全量门禁约 9–10 分钟。
 
 ## 价格治理
+- 🔴 优特-Router 角标唯一公式=⑥优特售价 ÷ ③优特原价：后端 `controller/pricing_comparison.go` 以当前渠道行的 `card_original_price` 为唯一分母，`service/pricing_comparison_engine.go` 从 `billing_expr` 首档取⑥并计算；前端 `DiscountTag` 只消费 `verification_status=VERIFIED` + `freshness_status=CURRENT_VERIFIED` + `badge.visible=true` 的结果，不做本地比价。③缺失时角标 fail-closed 隐藏，禁止回落官网原价、②渠道原价或④渠道售价。回归锁 `TestUterRouteBadgeRatioIsOnlyUterSaleOverUterOriginal`。
 - 唯一显示契约 `model/pricing.go#channelPriceDisplayView`；顶层与 `channel_prices` 字段级一致，禁第二套转换。
 - 已配置渠道价（含 `tiered_expr`）压过全局 `billing_setting.billing_expr`；顶层 `QuotaType=0`，用 `BillingMode/BillingExpr` 表达阶梯价，内部 mode 4 不外泄。
 - 官方参考价来自同一渠道行 `normalized_pricing`；`overlayChannelOfficialPrices`/`applyChannelView` 不得因 tiered/quota_type 跳过。
@@ -167,7 +168,9 @@
 
   - 操作路径：渠道设置页 → 点卡片「打开菜单 → 编辑」（或侧栏点渠道名）→ 六步向导：连接与模型 / 价格与定价 / 检测与更新 / 路由与映射 / 请求与响应 / 其他与确认 → 右下「更新渠道」。
   - id 空间不可混用：`channel_settings` 表（id ≥ 2000）与 relay `channels` 表（22/23）是两套；后端一律走 `model.GetChannelByIDForPricing` / `GetChannelSettingAsChannel`。
-- 🔴 **品牌渠道价格预览表列口径（2026-12-11 用户最终裁决，四个品牌渠道统一，覆盖早先「五价 / 含优特售价 / 含计费表达式」表述）**：`SixPricePreviewTable` 对所有品牌渠道（1002 Router / 1003 Claude / 1004 GPT / 1005 Bailian）只展示六列——①官网原价（单独从大模型官网获取）、②渠道原价、③优特原价、④渠道售价、⑤优特进价、折扣比例（④÷②×10，中文按「折」）；**不展示⑥优特售价，也不展示计费表达式**。⑥仍由 `internal_pricing` 承载定价规则与计费契约，`needs_review` 行由 `pricing_status` 阻断自动计费，禁止靠清空价格字段实现展示口径。🔴 根因修复：生成器 `service/upstream_uterroute.go`、落库 `UpsertChannelOfficialPricingInTx`、启动闸 `EnforcePricingReviewGate` 三层均不得清空⑥；唯一计费门禁是 `ChannelPricingBillableReason`。`gemini-3.1-flash-lite` 分组行回归=`TestUterRouteGemini31FlashLiteReviewGroupKeepsSaleContract`。
+    - 🔴 **优特-Router 价格预览表列口径（2026-12-11 用户最终裁决，仅限优特-Router，覆盖早先「四品牌统一 / 五价 / 含优特售价 / 含计费表达式」表述）**：`SixPricePreviewTable` 只对优特-Router（1002 / `uterroute`）展示六列——①官网原价（从大模型官网直接获取的官方价）、②渠道原价、③优特原价、④渠道售价、⑤优特进价、折扣比例（④÷②×10，中文按「折」）；**不展示⑥优特售价，也不展示计费表达式**。其他渠道各有自己的一套价格计算逻辑与列口径，禁止套用本规则。⑥优特售价仍由 `internal_pricing` 承载定价规则与计费契约，`needs_review` 行由 `pricing_status` 阻断自动计费，禁止靠清空价格字段实现展示口径。🔴 根因修复：生成器 `service/upstream_uterroute.go`、落库 `UpsertChannelOfficialPricingInTx`、启动闸 `EnforcePricingReviewGate` 三层均不得清空⑥优特售价；唯一计费门禁是 `ChannelPricingBillableReason`。`gemini-3.1-flash-lite` 分组行回归=`TestUterRouteGemini31FlashLiteReviewGroupKeepsSaleContract`。
+    - 🔴 **官网原价展示化（2026-12-11 用户裁决，仅限优特-Router，覆盖早先所有多渠道统一/参考价/交叉校验门禁表述）**：官网原价只用于展示，**不参与任何对比、审核判断或计费门禁**；倍率推导/历史快照来源只保留 provenance，不得写 `needs_review`、`REFERENCE_PRICE_BILLING_NOT_AUTHORIZED` 或清空⑥优特售价。唯一计费门禁仍是 `ChannelPricingBillableReason` + `pricing_status`。实现收敛在 `model.officialPricingNeedsReview`、`model.applyOfficialCrossCheck`、`service.recordUterRouteReferencePriceProvenance` 与 `service.genericOfficialPricing`。定价详情页「基础价格」是未乘分组倍率的计费链基础价（优特-Router 六价口径中的渠道原价，`card_original_price`），文案不得再称其为官网原价。
+- 🔴 优特-Router 完全镜像 Dreamrouter 的唯一规范：`docs-dev/pricing/UTER-ROUTER-DREAMROUTER-FULL-MIRROR-SPEC.md`，仅适用 `provider == "uterroute"`（渠道类型 1002）。六价唯一标准术语：官网原价 / 渠道原价 / 优特原价 / 渠道售价 / 优特进价 / 优特售价；此前命名作废。金标准样例为 `claude-fable-5/ccmax`：渠道售价 `$5.5 / $27.5`、折扣展示 `-45%`、优特售价 `$6.5 / $32.5`。禁止本地取最低 `group_ratio` 代替上游卡片分组，禁止把其他渠道公式套用到优特-Router。
 - 先读 `docs-dev/channel/CREATE-CHANNEL-SOP.md`；凭据来自运营 Excel 逐格读取，禁写文档/日志/记忆。关键坑见详情文件。
 - publish 成功必须响应 `success=true` 且复核 `status=1`、草稿清、`pricing_mode=CHANNEL_SCOPED_ACTIVE`、已选模型数=可计费价格行数；HTTP 200 或出现在列表不算。`PRICE_MISSING`/`CHANNEL_DRAFT_PRICING_NOT_BILLABLE` 按返回模型名移除未授权模型，禁手工造价格行。
 

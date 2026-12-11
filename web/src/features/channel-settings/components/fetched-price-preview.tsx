@@ -27,6 +27,11 @@ import { getChannelModelPricing } from '../api'
 import { usesSixPricePreview } from '../constants'
 import { canDisplayChannelPrice } from '../lib/channel-price-display'
 import {
+  amountsFromQuote,
+  amountsFromTier,
+  multiplierLabel,
+} from '../lib/discount-display'
+import {
   filterPricingRowsToSelectedModels,
   remapPricingRowsForPreview,
 } from '../lib/model-mapping-validation'
@@ -48,7 +53,7 @@ import type {
 
 type FetchedPricePreviewProps = {
   channelId: number
-  /** 1002/1003/1004/1005 品牌渠道统一六列：官网原价/渠道原价/优特原价/渠道售价/优特进价/折扣比例。 */
+  /** 1002/1003/1004/1005 品牌渠道统一六列：官网原价/渠道原价/优特原价/渠道售价/优特进价/渠道折扣。 */
   channelType?: number
   modelMapping?: string
   models?: string[]
@@ -151,61 +156,6 @@ function quoteLabel(
   return tokenPriceLabel(quote, t)
 }
 
-/**
- * 渠道折扣 = 渠道价 / 官方价，逐维度计算。比值必须是有限正数；官方价为 0
- * 或字段缺失时无法算折扣，返回不可用而不是 Infinity / NaN。
- */
-function formatRatio(
-  numerator: number | undefined,
-  denominator: number | undefined
-): string {
-  if (
-    typeof numerator !== 'number' ||
-    !Number.isFinite(numerator) ||
-    typeof denominator !== 'number' ||
-    !Number.isFinite(denominator) ||
-    denominator <= 0
-  ) {
-    return '—'
-  }
-  return (numerator / denominator).toFixed(4)
-}
-
-/**
- * 折扣列与官方价 / 渠道价两列共用同一组 tier 解析结果，保证三列口径一致：
- * per-unit 模型只显示单值，token 模型显示 input / output 两个维度。
- * 任一维度缺值时只显示可计算的维度；全部缺值才返回不可用。
- */
-function discountLabel(
-  officialTier: ChannelOfficialPricingTier | undefined,
-  quote: ChannelUpstreamQuoteView | undefined
-): string {
-  // 折扣是派生列，任何无法计算的情形都显示破折号：既不和「官方价 / 渠道价」
-  // 列的 "Not available" 文案混淆，也不会渲染出 Infinity / NaN。
-  if (!officialTier || !quote) return '—'
-
-  if (isPerUnitTier(officialTier) || isPerUnitTier(quote)) {
-    const officialAmount = resolveDisplayPerUnitUSD(officialTier)
-    const quoteAmount =
-      resolveDisplayPerUnitUSD(quote) ??
-      resolveDisplayPerUnitUSD(quote.tiers?.[0])
-    return formatRatio(quoteAmount, officialAmount)
-  }
-
-  const input = formatRatio(
-    quote.input_per_million_usd,
-    officialTier.input_per_million_usd
-  )
-  const output = formatRatio(
-    quote.output_per_million_usd,
-    officialTier.output_per_million_usd
-  )
-  if (input === '—' && output === '—') return '—'
-  if (output === '—') return input
-  if (input === '—') return output
-  return `${input} / ${output}`
-}
-
 /** 表达式维度的展示文案：只列系数，不把系数当价格身份。 */
 function expressionLabel(
   official: ChannelOfficialPricingView | undefined,
@@ -222,47 +172,6 @@ function expressionLabel(
     .join(', ')
 }
 
-/**
- * 折扣比例：渠道售价 / 渠道原价。中文界面沿用「折」（×10，两位小数，
- * 0.1390 → "1.39折"）；其余语言用百分比（×100，一位小数，→ "13.9%"），
- * 避免在非中文界面漏出中文折扣单位。任一维度缺失返回 '—'，不渲染 Infinity / NaN。
- * 分母取计费表达式首档系数原值（渠道原价 = 优特原价，③=②），与官网官方价（①）无关。
- */
-function discountRateLabel(
-  cardTier: ChannelOfficialPricingTier | undefined,
-  quote: ChannelUpstreamQuoteView | undefined,
-  isChinese: boolean
-): string {
-  const formatRate = (value: string) => {
-    if (value === '—') return '—'
-    const rate = Number(value)
-    if (!Number.isFinite(rate)) return '—'
-    return isChinese
-      ? `${(rate * 10).toFixed(2)}折`
-      : `${(rate * 100).toFixed(1)}%`
-  }
-  if (!cardTier || !quote) return '—'
-  if (isPerUnitTier(cardTier) || isPerUnitTier(quote)) {
-    const base = resolveDisplayPerUnitUSD(cardTier)
-    const sale =
-      resolveDisplayPerUnitUSD(quote) ??
-      resolveDisplayPerUnitUSD(quote.tiers?.[0])
-    return formatRate(formatRatio(sale, base))
-  }
-  const inputRate = formatRatio(
-    quote.input_per_million_usd,
-    cardTier.input_per_million_usd
-  )
-  const outputRate = formatRatio(
-    quote.output_per_million_usd,
-    cardTier.output_per_million_usd
-  )
-  if (inputRate === '—' && outputRate === '—') return '—'
-  if (outputRate === '—') return formatRate(inputRate)
-  if (inputRate === '—') return formatRate(outputRate)
-  return `${formatRate(inputRate)} / ${formatRate(outputRate)}`
-}
-
 type SixPricePreviewTableProps = {
   items: ChannelModelPricingRecord[]
   channelType?: number | null
@@ -277,7 +186,7 @@ type SixPricePreviewTableProps = {
  *   ③ 优特原价
  *   ④ 渠道售价
  *   ⑤ 优特进价
- *   ⑥ 折扣比例（渠道售价 ÷ 渠道原价 × 10，中文按「折」展示）
+ *   ⑥ 渠道折扣（渠道售价 ÷ 渠道原价，x0.5 倍率表示）
  *
  * ⑥优特售价（定价规则产物）与计费表达式不进入本预览表：前者只有价格落库后
  * 才有意义，目录预览行的 internal 只是上游报价的派生值，展示出来会让运营误判
@@ -297,10 +206,13 @@ export function SixPricePreviewTable(props: SixPricePreviewTableProps) {
  * 品牌渠道价格预览表主体（六列，创建与编辑共用）。四个优特品牌渠道
  * （Router 1002 / Claude 1003 / GPT 1004 / Bailian 1005）共用这一张表：
  * 官网原价（①）、渠道原价（②）、优特原价（③）、渠道售价（④）、
- * 优特进价（⑤）与折扣比例（④÷②×10，中文按「折」展示）。
+ * 优特进价（⑤）与渠道折扣（④÷②，x0.5 倍率表示）。
+ *
+ * 表头始终渲染：即使没有任何已同步的价格行，运营也必须看到包含官网原价
+ * 在内的完整列口径，而不是一块「无数据」提示。
  */
 function BrandPricePreviewTable(props: SixPricePreviewTableProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const columns =
     'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)]'
   return (
@@ -316,7 +228,7 @@ function BrandPricePreviewTable(props: SixPricePreviewTableProps) {
         <span>{t(priceBasisI18nKey('uter_official', props.channelType))}</span>
         <span>{t(priceBasisI18nKey('channel', props.channelType))}</span>
         <span>{t(priceBasisI18nKey('purchase', props.channelType))}</span>
-        <span>{t('Discount rate')}</span>
+        <span>{t('Channel discount')}</span>
       </div>
       {props.items.map((item) => {
         const officialTier = resolveOfficialDisplayTier(item.official)
@@ -351,10 +263,9 @@ function BrandPricePreviewTable(props: SixPricePreviewTableProps) {
             </span>
             <span className='tabular-nums'>
               {canDisplayChannelPrice(item)
-                ? discountRateLabel(
-                    channelOriginalTier,
-                    item.upstream_quote,
-                    Boolean(i18n.language?.startsWith('zh'))
+                ? multiplierLabel(
+                    amountsFromQuote(item.upstream_quote),
+                    amountsFromTier(channelOriginalTier)
                   )
                 : '—'}
             </span>
@@ -369,8 +280,8 @@ function BrandPricePreviewTable(props: SixPricePreviewTableProps) {
  * Shared table body for both the saved-channel price preview and the
  * pre-creation catalogue preview. One formatter keeps the two views identical.
  *
- * 官方价 / 渠道价 / 计费表达式三列彼此独立：表达式只展示上游计费规则，
- * 绝不参与官方价或渠道价的判定，也不参与任何内部售价或扣费计算。
+ * 官方价 / 渠道价 / 渠道折扣 / 计费表达式彼此独立：折扣只由渠道售价与渠道
+ * 原价派生，绝不拿官网原价当分母，也不参与内部售价或扣费计算。
  */
 export function PricePreviewTable({
   items,
@@ -391,6 +302,7 @@ export function PricePreviewTable({
       </div>
       {items.map((item) => {
         const officialTier = resolveOfficialDisplayTier(item.official)
+        const channelOriginalTier = item.official?.channel_original_price
         return (
           <div
             key={item.model_name}
@@ -409,7 +321,10 @@ export function PricePreviewTable({
             </span>
             <span className='tabular-nums'>
               {canDisplayChannelPrice(item)
-                ? discountLabel(officialTier, item.upstream_quote)
+                ? multiplierLabel(
+                    amountsFromQuote(item.upstream_quote),
+                    amountsFromTier(channelOriginalTier)
+                  )
                 : '—'}
             </span>
             <span className='text-muted-foreground break-words'>
@@ -466,9 +381,12 @@ export function FetchedPricePreview(props: FetchedPricePreviewProps) {
     return filterPricingRowsToSelectedModels(remapped, selectedModels)
   }, [query.data?.data?.items, props.modelMapping, props.models])
 
-  let body: ReactNode
+  // 表头不随数据状态消失：五个优特渠道在「价格与定价」里默认就要看到含
+  // 官网原价在内的完整列口径。状态提示只作为补充信息显示在表格上方，
+  // 绝不替代表格本身。
+  let notice: ReactNode
   if (props.setupState === 'failed') {
-    body = (
+    notice = (
       <div className='space-y-2 rounded-lg border border-dashed p-4 text-sm'>
         <p className='text-destructive'>
           {props.setupError || t('Failed to prepare the draft channel')}
@@ -490,7 +408,7 @@ export function FetchedPricePreview(props: FetchedPricePreviewProps) {
     // never writes a channel behind the operator's back, so expose that
     // explicit action here; otherwise this step is a dead end with only a
     // permanent "Preparing..." message and no way to proceed.
-    body = (
+    notice = (
       <div className='space-y-2 rounded-lg border border-dashed p-4 text-sm'>
         <p className='text-muted-foreground'>
           {t('Create a draft channel to fetch prices.')}
@@ -508,9 +426,9 @@ export function FetchedPricePreview(props: FetchedPricePreviewProps) {
       </div>
     )
   } else if (props.fetchState === 'running') {
-    body = <p className='text-muted-foreground text-sm'>{t('Syncing...')}</p>
+    notice = <p className='text-muted-foreground text-sm'>{t('Syncing...')}</p>
   } else if (props.fetchState === 'failed') {
-    body = (
+    notice = (
       <div className='space-y-2 rounded-lg border border-dashed p-4 text-sm'>
         <p className='text-destructive'>
           {t('Failed to fetch prices from the catalog')}
@@ -528,20 +446,22 @@ export function FetchedPricePreview(props: FetchedPricePreviewProps) {
       </div>
     )
   } else if (query.isLoading) {
-    body = <p className='text-muted-foreground text-sm'>{t('Loading...')}</p>
+    notice = <p className='text-muted-foreground text-sm'>{t('Loading...')}</p>
   } else if (items.length === 0) {
-    body = (
-      <p className='text-muted-foreground rounded-lg border border-dashed p-4 text-sm'>
+    notice = (
+      <p className='text-muted-foreground text-sm'>
         {t('No prices fetched yet. Sync the channel catalog first.')}
       </p>
     )
-  } else if (usesSixPricePreview(props.channelType)) {
-    body = (
-      <SixPricePreviewTable items={items} channelType={props.channelType} />
-    )
   } else {
-    body = <PricePreviewTable items={items} />
+    notice = null
   }
+
+  const table = usesSixPricePreview(props.channelType) ? (
+    <SixPricePreviewTable items={items} channelType={props.channelType} />
+  ) : (
+    <PricePreviewTable items={items} />
+  )
 
   return (
     <section className='space-y-2' aria-live='polite'>
@@ -551,7 +471,8 @@ export function FetchedPricePreview(props: FetchedPricePreviewProps) {
           {t('Official and channel prices from the synced catalog.')}
         </p>
       </div>
-      {body}
+      {notice}
+      {table}
     </section>
   )
 }

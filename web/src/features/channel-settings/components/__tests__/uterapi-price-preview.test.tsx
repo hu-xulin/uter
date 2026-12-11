@@ -23,6 +23,12 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
+import {
+  CHANNEL_TYPE_UTER_API,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_UTER_ROUTE,
+} from '../../constants'
 import { UterApiPricePreview } from '../uterapi-price-preview'
 
 function previewItem() {
@@ -52,6 +58,12 @@ function previewItem() {
           unit: 'per_1m_token',
         },
       ],
+      channel_original_price: {
+        range_name: 'channel_original',
+        input_per_million_usd: 10,
+        output_per_million_usd: 50,
+        unit: 'per_1m_token',
+      },
       source: 'newapi:/api/pricing',
       fetched_at: 1,
     },
@@ -122,6 +134,7 @@ test('Uter-API preview shows official and channel prices for the selected group'
   expect(await screen.findByText('gpt-a')).toBeVisible()
   expect(screen.getByText('$10.0000 / $50.0000')).toBeVisible()
   expect(screen.getByText('$5.0000 / $25.0000')).toBeVisible()
+  expect(screen.getByText('x0.5 / x0.5')).toBeVisible()
   expect(screen.getByText(/Codex · Standard/)).toBeVisible()
   const call = get.mock.calls.find(([url]) =>
     String(url).includes('/uterapi/price-preview')
@@ -161,6 +174,15 @@ test('Uter-API preview asks for a group before querying', () => {
   expect(
     screen.getByText('Choose a billing group to preview its prices.')
   ).toBeVisible()
+  for (const header of [
+    'Model',
+    'Official price',
+    'Channel price',
+    'Channel discount',
+    'Billing expression',
+  ]) {
+    expect(screen.getByText(header)).toBeVisible()
+  }
   expect(
     get.mock.calls.some(([url]) =>
       String(url).includes('/uterapi/price-preview')
@@ -175,6 +197,51 @@ test('Uter-API preview surfaces a failure without crashing', async () => {
   expect(
     await screen.findByText('Could not preview prices for this group.')
   ).toBeVisible()
+  expect(screen.getByText('Channel discount')).toBeVisible()
+})
+
+// 品牌渠道共用预览组件，目录文案必须跟随当前渠道类型，不能写死 Uter-API。
+// 回归于：创建「优特-Claude」时错误显示「Uter-API 目录官方价格与渠道价格」。
+test.each([
+  [CHANNEL_TYPE_UTER_API, 'Uter-API'],
+  [CHANNEL_TYPE_UTER_ROUTE, 'Uter-Router'],
+  [CHANNEL_TYPE_UTER_CLAUDE, 'Uter-Claude'],
+  [CHANNEL_TYPE_UTER_GPT, 'Uter-GPT'],
+])('目录文案按渠道类型 %i 显示品牌 %s', (channelType, brand) => {
+  renderPreview('', { channelType })
+  expect(
+    screen.getByText(
+      `Official and channel prices from the ${brand} catalog for the selected group.`
+    )
+  ).toBeVisible()
+})
+
+test('目录文案缺省渠道类型时回退到 Uter-API', () => {
+  renderPreview('')
+  expect(
+    screen.getByText(
+      'Official and channel prices from the Uter-API catalog for the selected group.'
+    )
+  ).toBeVisible()
+})
+
+test('品牌渠道即使没有计费分组也展示六列表头', () => {
+  renderPreview('', { channelType: CHANNEL_TYPE_UTER_ROUTE })
+
+  expect(
+    screen.getByText('Choose a billing group to preview its prices.')
+  ).toBeVisible()
+  for (const header of [
+    'Model',
+    'Vendor official price',
+    'Channel original price',
+    'Uter original price',
+    'Channel sale price',
+    'Uter purchase price',
+    'Channel discount',
+  ]) {
+    expect(screen.getByText(header)).toBeVisible()
+  }
 })
 
 // 编辑态新增模型的价格可见性：用户在「获取模型」里新勾选模型、尚未保存时，
@@ -268,6 +335,8 @@ test.each(previewSelectionCases)(
     for (const model of caseItem.expectedHidden) {
       expect(screen.queryByText(model)).not.toBeInTheDocument()
     }
+    // 即使过滤后一行都没有，表头也必须保持可见。
+    expect(screen.getByText('Channel discount')).toBeVisible()
   }
 )
 
