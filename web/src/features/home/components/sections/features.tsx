@@ -19,9 +19,9 @@ For commercial licensing, please contact support@uter.ai
 import {
   Zap,
   Shield,
-  Globe,
+  Languages,
   Code,
-  Gauge,
+  Activity,
   DollarSign,
   Users,
   HeartHandshake,
@@ -105,7 +105,7 @@ export function Features(_props: FeaturesProps) {
       title: t('Global Coverage'),
       desc: t('Multi-region deployment for stable global access'),
       span: 'md:col-span-1',
-      icon: <Globe className='text-primary size-4' />,
+      icon: <Languages className='text-primary size-4' />,
       visual: (
         <div className='mt-4 space-y-2'>
           {[t('Load Balancing'), t('Rate Limiting'), t('Cost Tracking')].map(
@@ -161,7 +161,7 @@ export function Features(_props: FeaturesProps) {
 
   const additionalFeatures = [
     {
-      icon: <Gauge className='size-6' />,
+      icon: <Activity className='size-6' />,
       title: t('High Performance'),
       desc: t('Support for high concurrency with automatic load balancing'),
     },

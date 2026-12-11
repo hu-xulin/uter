@@ -35,7 +35,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { register } from '@/features/auth/api'
 import { LegalConsent } from '@/features/auth/components/legal-consent'
@@ -205,7 +205,7 @@ export function SignUpForm({
       seconds: secondsLeft,
     })
   } else if (isSendingCode) {
-    verificationCodeAction = <Loader2 className='h-4 w-4 animate-spin' />
+    verificationCodeAction = <LoaderCircle className='h-4 w-4 animate-spin' />
   }
 
   return (
@@ -361,7 +361,7 @@ export function SignUpForm({
             !turnstileReady
           }
         >
-          {isLoading ? <Loader2 className='h-4.5 w-4.5 animate-spin' /> : null}
+          {isLoading ? <LoaderCircle className='h-4.5 w-4.5 animate-spin' /> : null}
           {t('Create account')}
         </Button>
 

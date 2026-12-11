@@ -39,7 +39,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Copy, Loader2 } from '@/components/ui/hugeicon-adapter'
+import { Copy, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import {
   Popover,
@@ -138,7 +138,7 @@ export function ChannelKeyDisplay(props: ChannelKeyDisplayProps) {
         let copyIcon = <Copy className='size-4' />
         let copyTooltip = t('Copy API key')
         if (props.isLoading && openIndex === index) {
-          copyIcon = <Loader2 className='size-4 animate-spin' />
+          copyIcon = <LoaderCircle className='size-4 animate-spin' />
           copyTooltip = t('Loading...')
         } else if (copiedIndex === index) {
           copyTooltip = t('Copied!')
@@ -162,7 +162,7 @@ export function ChannelKeyDisplay(props: ChannelKeyDisplayProps) {
                   </p>
                   {fullLine == null || props.isLoading ? (
                     <div className='flex items-center gap-2 py-2'>
-                      <Loader2 className='size-4 animate-spin' />
+                      <LoaderCircle className='size-4 animate-spin' />
                       <span className='text-muted-foreground text-xs'>
                         {t('Loading...')}
                       </span>

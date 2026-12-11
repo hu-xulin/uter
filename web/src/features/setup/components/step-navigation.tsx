@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { CheckCircle2, Loader2 } from '@/components/ui/hugeicon-adapter'
+import { CheckCircle2, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -63,7 +63,7 @@ export function StepNavigation({
           <Button type='button' onClick={onSubmit} disabled={isSubmitting}>
             {isSubmitting ? (
               <>
-                <Loader2 className='size-4.5 animate-spin' />
+                <LoaderCircle className='size-4.5 animate-spin' />
                 {t('Initializing…')}
               </>
             ) : (

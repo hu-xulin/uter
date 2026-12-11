@@ -19,11 +19,11 @@ For commercial licensing, please contact support@uter.ai
 import {
   Box,
   Building2,
-  CalendarDays,
+  Calendar,
   FileText,
   FlaskConical,
-  Gauge,
-  Gift,
+  Activity,
+  Ticket,
   HeartPulse,
   History,
   Key,
@@ -34,10 +34,9 @@ import {
   Route,
   ScrollText,
   ServerCog,
-  Settings,
+  SlidersHorizontal,
   Share2,
   ShieldCheck,
-  Ticket,
   UserCog,
   Users,
   Wallet,
@@ -82,7 +81,7 @@ export function useSidebarData(): SidebarData {
           {
             title: t('Overview'),
             url: '/dashboard/overview',
-            icon: Gauge,
+            icon: Activity,
           },
           {
             title: t('Dashboard'),
@@ -133,7 +132,7 @@ export function useSidebarData(): SidebarData {
             url: '/redeem',
             // 个人兑换入口用礼券图标；管理端的兑换码库仍用票券图标，
             // 两者语义不同（自己兑换 vs 管理码库），不能共用同一图标。
-            icon: Gift,
+            icon: Ticket,
           },
           {
             title: t('Referral Program'),
@@ -143,7 +142,7 @@ export function useSidebarData(): SidebarData {
           {
             title: t('Daily Check-in'),
             url: '/checkin',
-            icon: CalendarDays,
+            icon: Calendar,
           },
           {
             title: t('Settings'),
@@ -228,7 +227,7 @@ export function useSidebarData(): SidebarData {
             title: t('System Settings'),
             url: '/system-settings/site',
             activeUrls: ['/system-settings'],
-            icon: Settings,
+            icon: SlidersHorizontal,
             requiredRole: ROLE.SUPER_ADMIN,
           },
         ],

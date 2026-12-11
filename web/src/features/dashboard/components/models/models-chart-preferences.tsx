@@ -39,7 +39,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Save, Settings2 } from '@/components/ui/hugeicon-adapter'
+import { Save, Wrench } from '@/components/ui/hugeicon-adapter'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -94,7 +94,7 @@ export function ModelsChartPreferences(props: ModelsChartPreferencesProps) {
           size='sm'
           className='h-(--ds-control-height-md)'
         >
-          <Settings2 className='h-4.5 w-4.5' />
+          <Wrench className='h-4.5 w-4.5' />
           {t('Preferences')}
         </Button>
       }

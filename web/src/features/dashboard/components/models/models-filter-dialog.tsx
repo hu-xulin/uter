@@ -41,7 +41,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  Calendar,
+  CalendarDays,
   Eraser,
   Filter,
   Search,
@@ -256,7 +256,7 @@ export function ModelsFilter(props: ModelsFilterProps) {
           {/* Quick time range selection */}
           <div className='grid gap-2'>
             <Label className='flex items-center gap-2'>
-              <Calendar className='h-4 w-4' />
+              <CalendarDays className='h-4 w-4' />
               {t('Quick Range')}
             </Label>
             <div className='grid grid-cols-2 gap-2 sm:flex'>

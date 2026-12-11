@@ -21,9 +21,9 @@ import {
   AlertCircle,
   CheckCircle2,
   Circle,
-  Loader2,
+  LoaderCircle,
   Server,
-  Settings,
+  SlidersHorizontal,
   WifiOff,
 } from '@/components/ui/hugeicon-adapter'
 import type { ReactNode } from 'react'
@@ -72,7 +72,7 @@ function LoadingStep({
   return (
     <div className='flex items-center gap-3'>
       {status === 'loading' && (
-        <Loader2 className='text-primary size-4.5 animate-spin' />
+        <LoaderCircle className='text-primary size-4.5 animate-spin' />
       )}
       {status === 'done' && <CheckCircle2 className='text-success size-4' />}
       {status === 'pending' && (
@@ -120,7 +120,7 @@ export function DeploymentAccessGuard({
     return (
       <div className='mx-auto mt-8 max-w-md'>
         <div className='flex flex-col items-center justify-center py-12'>
-          <Loader2 className='text-primary mb-6 size-12 animate-spin' />
+          <LoaderCircle className='text-primary mb-6 size-12 animate-spin' />
           <div className='space-y-3'>
             <LoadingStep
               label={t('Loading configuration')}
@@ -159,7 +159,7 @@ export function DeploymentAccessGuard({
             </AlertDescription>
           </Alert>
           <Button onClick={handleGoToSettings} className='w-full'>
-            <Settings className='h-4 w-4' />
+            <SlidersHorizontal className='h-4 w-4' />
             {t('Go to settings')}
           </Button>
         </div>
@@ -190,7 +190,7 @@ export function DeploymentAccessGuard({
               {t('Retry')}
             </Button>
             <Button onClick={handleGoToSettings} className='flex-1'>
-              <Settings className='h-4 w-4' />
+              <SlidersHorizontal className='h-4 w-4' />
               {t('Go to settings')}
             </Button>
           </div>

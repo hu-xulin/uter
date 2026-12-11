@@ -35,7 +35,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from '@/components/ui/drawer'
-import { ChevronDown, Loader2 } from '@/components/ui/hugeicon-adapter'
+import { ChevronDown, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'
@@ -184,7 +184,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                 disabled={props.searchLoading}
                 aria-busy={props.searchLoading}
               >
-                {props.searchLoading && <Loader2 className='animate-spin' />}
+                {props.searchLoading && <LoaderCircle className='animate-spin' />}
                 {t('Search')}
               </Button>
               {props.actionEnd}
@@ -237,7 +237,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                 onClick={handleMobileSearch}
                 disabled={props.searchLoading}
               >
-                {props.searchLoading && <Loader2 className='animate-spin' />}
+                {props.searchLoading && <LoaderCircle className='animate-spin' />}
                 {t('Search')}
               </Button>
             </DrawerFooter>
@@ -292,7 +292,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
             onClick={props.onSearch}
             disabled={props.searchLoading}
           >
-            {props.searchLoading && <Loader2 className='animate-spin' />}
+            {props.searchLoading && <LoaderCircle className='animate-spin' />}
             {t('Search')}
           </Button>
           {props.actionEnd}

@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle } from '@/components/ui/hugeicon-adapter'
+import { TriangleAlert } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -94,7 +94,7 @@ export function TwoFADisableDialog(props: TwoFADisableDialogProps) {
         handleConfirm={handleDisable}
       >
         <Alert variant='destructive'>
-          <AlertTriangle className='size-4.5' />
+          <TriangleAlert className='size-4.5' />
           <AlertDescription>
             {t('Warning: Disabling 2FA will make your account less secure.')}
           </AlertDescription>

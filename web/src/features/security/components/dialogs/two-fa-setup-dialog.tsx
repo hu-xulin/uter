@@ -42,7 +42,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -110,7 +110,7 @@ export function TwoFASetupDialog(props: TwoFASetupDialogProps) {
               disabled={props.initializing || props.loading || !code}
             >
               {props.loading && (
-                <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
               )}
               {props.loading ? t('Enabling...') : t('Enable 2FA')}
             </Button>

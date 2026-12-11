@@ -38,7 +38,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { LogOut, Smartphone } from '@/components/ui/hugeicon-adapter'
+import { PowerOff, Smartphone } from '@/components/ui/hugeicon-adapter'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -186,7 +186,7 @@ export function LoginSessionsCard() {
               disabled={!hasOtherSessions || revokeOthersMutation.isPending}
               onClick={() => setConfirmOthers(true)}
             >
-              <LogOut data-icon='inline-start' />
+              <PowerOff data-icon='inline-start' />
               {t('Sign out other sessions')}
             </Button>
           </CardAction>

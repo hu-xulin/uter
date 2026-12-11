@@ -33,7 +33,7 @@ import {
   Activity,
   Eye,
   ListFilter,
-  Loader2,
+  LoaderCircle,
   Pencil,
   Play,
   Trash2,
@@ -210,7 +210,7 @@ export function UpstreamMonitorTable(props: UpstreamMonitorTableProps) {
             {runMutation.isPending &&
             runMutation.variables?.id === task.id &&
             !runMutation.variables.models ? (
-              <Loader2 className='size-4 animate-spin' />
+              <LoaderCircle className='size-4 animate-spin' />
             ) : (
               <Play className='size-4' />
             )}

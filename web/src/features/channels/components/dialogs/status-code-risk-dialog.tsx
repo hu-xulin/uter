@@ -40,7 +40,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle } from '@/components/ui/hugeicon-adapter'
+import { TriangleAlert } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -107,7 +107,7 @@ export function StatusCodeRiskDialog({
       onOpenChange={onOpenChange}
       title={
         <>
-          <AlertTriangle className='size-4.5' />
+          <TriangleAlert className='size-4.5' />
           {t('High-risk operation confirmation')}
         </>
       }

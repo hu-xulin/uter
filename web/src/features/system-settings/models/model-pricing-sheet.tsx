@@ -50,7 +50,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { AlertTriangle, Save } from '@/components/ui/hugeicon-adapter'
+import { TriangleAlert, Save } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import {
@@ -964,7 +964,7 @@ export const ModelPricingEditorPanel = forwardRef<
               <FieldGroup className='min-w-0'>
                 {warnings.length > 0 && (
                   <Alert variant='destructive'>
-                    <AlertTriangle data-icon='inline-start' />
+                    <TriangleAlert data-icon='inline-start' />
                     <AlertDescription>
                       <div className='flex flex-col gap-1'>
                         {warnings.map((warning) => (
@@ -1037,7 +1037,7 @@ export const ModelPricingEditorPanel = forwardRef<
 
                     {pricingMode !== 'tiered_expr' && (
                       <Alert className='border-warning/40 bg-warning-soft text-warning-soft-foreground dark:text-warning-soft-foreground p-4'>
-                        <AlertTriangle
+                        <TriangleAlert
                           aria-hidden='true'
                           className='size-4.5'
                         />

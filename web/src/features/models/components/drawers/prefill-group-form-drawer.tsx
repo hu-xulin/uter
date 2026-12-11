@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -397,7 +397,7 @@ export function PrefillGroupFormDrawer({
             {t('Cancel')}
           </SheetClose>
           <Button type='submit' form='prefill-group-form' disabled={isSaving}>
-            {isSaving && <Loader2 className='h-4 w-4 animate-spin' />}
+            {isSaving && <LoaderCircle className='h-4 w-4 animate-spin' />}
             {isSaving && t('Saving...')}
             {!isSaving && isEdit && t('Save changes')}
             {!isSaving && !isEdit && t('Create')}

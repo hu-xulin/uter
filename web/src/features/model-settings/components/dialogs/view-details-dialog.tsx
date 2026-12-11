@@ -46,7 +46,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { Copy, Loader2, RefreshCcw } from '@/components/ui/hugeicon-adapter'
+import { Copy, LoaderCircle, RefreshCcw } from '@/components/ui/hugeicon-adapter'
 import { Separator } from '@/components/ui/separator'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -182,7 +182,7 @@ export function ViewDetailsDialog({
               disabled={isFetchingDetails || isFetchingContainers}
             >
               {isFetchingDetails || isFetchingContainers ? (
-                <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
               ) : (
                 <RefreshCcw className='h-4.5 w-4.5' />
               )}
@@ -195,7 +195,7 @@ export function ViewDetailsDialog({
 
         {isDetailsLoading ? (
           <div className='flex items-center justify-center py-10'>
-            <Loader2 className='text-muted-foreground size-8 animate-spin' />
+            <LoaderCircle className='text-muted-foreground size-8 animate-spin' />
           </div>
         ) : null}
         {showDetailsError ? (

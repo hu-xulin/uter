@@ -29,7 +29,7 @@ import { Dialog } from '@/components/dialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
-  Loader2,
+  LoaderCircle,
   RefreshCw,
   DollarSign,
 } from '@/components/ui/hugeicon-adapter'
@@ -265,7 +265,7 @@ export function BalanceQueryDialog(props: BalanceQueryDialogProps) {
           onClick={handleQueryBalance}
           disabled={isQuerying}
         >
-          {isQuerying && <Loader2 className='h-4.5 w-4.5 animate-spin' />}
+          {isQuerying && <LoaderCircle className='h-4.5 w-4.5 animate-spin' />}
           {!isQuerying && <RefreshCw className='h-4.5 w-4.5' />}
           {isQuerying ? t('Querying...') : t('Update Balance')}
         </Button>

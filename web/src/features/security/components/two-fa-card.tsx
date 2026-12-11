@@ -47,7 +47,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import {
   Shield,
-  AlertTriangle,
+  TriangleAlert,
   RefreshCw,
 } from '@/components/ui/hugeicon-adapter'
 import { IconBadge } from '@/components/ui/icon-badge'
@@ -189,7 +189,7 @@ export function TwoFACard({ loading: pageLoading }: TwoFACardProps) {
                   className='flex-1'
                   onClick={() => dialogs.open('disable')}
                 >
-                  <AlertTriangle className='h-4.5 w-4.5' />
+                  <TriangleAlert className='h-4.5 w-4.5' />
                   {t('Disable 2FA')}
                 </Button>
               </div>

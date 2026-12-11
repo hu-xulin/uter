@@ -23,10 +23,10 @@ import {
   FileText,
   FlaskConical,
   History,
-  KeyRound,
+  Key,
   LayoutDashboard,
   ListChecks,
-  LogIn,
+  PowerOff,
   Puzzle,
   ScrollText,
   ShieldCheck,
@@ -142,11 +142,11 @@ async function loadTeasers(
 
 /** Title icons, keyed by locale-neutral slug so labels can change safely. */
 const CHAPTER_ICONS: Record<string, LucideIcon> = {
-  auth: LogIn,
+  auth: PowerOff,
   playground: FlaskConical,
   overview: Activity,
   dashboard: LayoutDashboard,
-  'api-keys': KeyRound,
+  'api-keys': Key,
   'usage-logs': FileText,
   'audit-logs': ScrollText,
   'task-logs': History,

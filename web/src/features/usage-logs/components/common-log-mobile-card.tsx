@@ -26,7 +26,7 @@ import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge, type StatusVariant } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { ChevronRight, KeyRound } from '@/components/ui/hugeicon-adapter'
+import { ChevronRight, Key } from '@/components/ui/hugeicon-adapter'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import dayjs from '@/lib/dayjs'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
@@ -236,7 +236,7 @@ export function CommonLogMobileCard<TData>(props: {
                 <StatusBadge
                   label={field.value}
                   copyable={false}
-                  icon={KeyRound}
+                  icon={Key}
                   className='border-border/60 bg-muted/30 text-foreground max-w-full rounded-md border px-1.5 py-0.5 text-sm'
                 />
               )

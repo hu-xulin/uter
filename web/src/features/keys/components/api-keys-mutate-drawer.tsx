@@ -51,8 +51,8 @@ import {
 } from '@/components/ui/form'
 import {
   ChevronDown,
-  KeyRound,
-  Settings2,
+  Key,
+  Wrench,
   WalletCards,
 } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
@@ -460,7 +460,7 @@ export function ApiKeysMutateDrawer({
               <SideDrawerSectionHeader
                 title={t('Basic Information')}
                 description={t('Set API key basic information')}
-                icon={<KeyRound className='size-4' />}
+                icon={<Key className='size-4' />}
                 iconTone='info'
               />
               <FormField
@@ -793,7 +793,7 @@ export function ApiKeysMutateDrawer({
                     className='flex-1'
                     title={t('Advanced Settings')}
                     description={t('Set API key access restrictions')}
-                    icon={<Settings2 className='size-4' />}
+                    icon={<Wrench className='size-4' />}
                   />
                   <ChevronDown
                     className={cn(

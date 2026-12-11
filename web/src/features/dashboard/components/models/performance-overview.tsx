@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { Gauge, HeartPulse, Timer } from '@/components/ui/hugeicon-adapter'
+import { Activity, HeartPulse, Timer } from '@/components/ui/hugeicon-adapter'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -111,7 +111,7 @@ export function PerformanceOverview() {
               tone='warning'
             />
             <InlineMetric
-              icon={Gauge}
+              icon={Activity}
               label={t('Throughput')}
               value={formatThroughput(summary?.avg_tps ?? 0)}
               tone='info'

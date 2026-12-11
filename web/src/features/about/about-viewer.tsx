@@ -26,7 +26,7 @@ import {
   Mail,
   Target,
   UserPlus,
-  UsersRound,
+  Users,
   type LucideIcon,
 } from '@/components/ui/hugeicon-adapter'
 import type { ReactNode } from 'react'
@@ -75,7 +75,7 @@ import { ABOUT_CONTENT_BY_LOCALE } from './content'
 const SECTION_ICONS: Record<AboutSectionSlug, LucideIcon> = {
   'who-we-are': Building2,
   'what-we-do': Boxes,
-  'our-team': UsersRound,
+  'our-team': Users,
   'our-mission': Target,
   'our-values': Gem,
   'our-story': BookOpen,

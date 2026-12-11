@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -131,7 +131,7 @@ export function RenameDeploymentDialog({
           </Button>
           <Button onClick={() => void onSubmit()} disabled={!canSubmit}>
             {isSubmitting ? (
-              <Loader2 className='h-4.5 w-4.5 animate-spin' />
+              <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
             ) : null}
             {t('Rename')}
           </Button>

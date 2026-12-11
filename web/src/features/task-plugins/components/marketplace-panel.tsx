@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/empty'
 import {
   RefreshCw,
-  Settings2,
+  Wrench,
   TriangleAlert,
 } from '@/components/ui/hugeicon-adapter'
 import {
@@ -147,7 +147,7 @@ export function MarketplacePanel() {
               size='sm'
               onClick={() => setSourcesOpen(true)}
             >
-              <Settings2 />
+              <Wrench />
               {t('Manage sources')}
             </Button>
           </div>

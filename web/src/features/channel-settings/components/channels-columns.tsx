@@ -33,7 +33,7 @@ import { TruncatedText } from '@/components/truncated-text'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
-  AlertTriangle,
+  TriangleAlert,
   ChevronDown,
   ChevronRight,
   ListOrdered,
@@ -756,7 +756,7 @@ export function useChannelsColumns(
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <AlertTriangle className='text-warning h-4 w-4 flex-shrink-0' />
+                            <TriangleAlert className='text-warning h-4 w-4 flex-shrink-0' />
                           }
                         />
                         <TooltipContent side='top'>

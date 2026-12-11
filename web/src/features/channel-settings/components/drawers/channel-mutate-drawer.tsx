@@ -71,7 +71,7 @@ import {
   AlertCircle,
   CheckCheck,
   ClipboardPaste,
-  Loader2,
+  LoaderCircle,
   Server,
   Sparkles,
   Trash2,
@@ -82,7 +82,6 @@ import {
   RefreshCw,
   Code,
   Route,
-  Settings,
   SlidersHorizontal,
   Wand2,
 } from '@/components/ui/hugeicon-adapter'
@@ -248,6 +247,8 @@ import {
   getChannelConfigurationSection,
   getChannelConfigurationState,
   providerTargetFromChannelType,
+  shouldFetchCreatePricePreview,
+  shouldFetchSavedPricePreview,
   toWizardStep,
   WIZARD_STEP_IDS,
   type ChannelConfigurationStatus,
@@ -340,6 +341,7 @@ import {
   type ModelMappingDraftRequest,
 } from '../model-mapping-editor'
 import { ModelRedirectPanel } from '../model-redirect-panel'
+import { ReviewPriceTable } from '../review-price-table'
 import { PricingReadinessSummary } from '../pricing-readiness-summary'
 import { ResponsesWebSocketSetting } from '../responses-websocket-setting'
 import { UpstreamModelSelection } from '../upstream-model-selection'
@@ -2852,9 +2854,15 @@ export function ChannelMutateDrawer({
   const pricePreviewSignatureRef = useRef('')
   useEffect(() => {
     if (isEditing || !providerTarget) return
-    if (configurationSection !== 'pricing_fetch') return
     if (!requiresDraftForPricing) return
     const models = currentModelsArray
+    // 六步向导切换 section 写入的是 WIZARD_STEP_IDS 里的 'connection'/'pricing'
+    // （内部 pricing_fetch / pricing_config 只是 discovery 用的旧名，向导不再产生）。
+    // 旧门槛 configurationSection === 'pricing_fetch' 让 price-preview 从未被调用，
+    // 创建态六价表恒只有表头。在「连接与模型」选完模型即后台加载六价，切到
+    // 价格步骤立即看到数据；signature 去重保证同一组参数只请求一次。
+    if (!shouldFetchCreatePricePreview(configurationSection, models.length > 0))
+      return
     if (models.length === 0) {
       // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
       setPricePreview({ status: 'idle', items: [] })
@@ -2926,7 +2934,9 @@ export function ChannelMutateDrawer({
   useEffect(() => {
     if (!isEditing || effectiveChannelId == null) return
     if (isUterApiTarget) return
-    if (configurationSection !== 'pricing_fetch') return
+    // 同一个根因：六步向导不再产生 'pricing_fetch'，进入价格步骤时 section 实为
+    // 'pricing'。旧门槛让编辑态 Uter-Router/Claude/GPT 的只读六价预览也从不触发。
+    if (!shouldFetchSavedPricePreview(configurationSection)) return
     const signature = [effectiveChannelId, currentModelsArray.join(',')].join(
       '|'
     )
@@ -3550,6 +3560,9 @@ export function ChannelMutateDrawer({
         const nameState = form.getFieldState('name')
         const targetType =
           providerTargetChannelType(providerTarget) ?? CHANNEL_TYPE_UTER_API
+        // 创建结果提示的品牌必须跟随实际创建的渠道类型，不能写死 Uter-API。
+        // Uter-API / Uter-Router / Uter-Claude / Uter-GPT 共用这段创建分支。
+        const createdBrand = t(channelTypeI18nKey(targetType))
         // 1001 保留历史上按上游分组生成的名称；1003/1004 是新品牌，默认名必须
         // 跟随所选渠道，否则会创建出「Uter-API-…」的 Claude/GPT 渠道。
         const defaultName =
@@ -3603,7 +3616,11 @@ export function ChannelMutateDrawer({
           pricingConfigSnapshotRef.current ?? DEFAULT_WIZARD_PRICING_CONFIG
         const batchPricingValue = Number(batchPricingConfig.value)
         if (!Number.isFinite(batchPricingValue)) {
-          toast.error(t('Failed to create the Uter-API channel'))
+          toast.error(
+            t('Failed to create the {{channel}} channel', {
+              channel: createdBrand,
+            })
+          )
           setConfigurationSection('pricing_config')
           return
         }
@@ -3638,7 +3655,10 @@ export function ChannelMutateDrawer({
           // so a zero-create result is never reported as success.
           if (response.success === false || created === 0) {
             toast.error(
-              response.message || t('Failed to create the Uter-API channel')
+              response.message ||
+                t('Failed to create the {{channel}} channel', {
+                  channel: createdBrand,
+                })
             )
             return
           }
@@ -3647,10 +3667,14 @@ export function ChannelMutateDrawer({
           ).length
           if (pricingIssues > 0) {
             toast.warning(
-              t('Uter-API channel created, but pricing sync failed')
+              t('{{channel}} channel created, but pricing sync failed', {
+                channel: createdBrand,
+              })
             )
           } else {
-            toast.success(t('Uter-API channel created'))
+            toast.success(
+              t('{{channel}} channel created', { channel: createdBrand })
+            )
             const keyWarning = (response.data?.channels ?? []).find(
               (channel) => channel.key_warning
             )?.key_warning
@@ -3683,7 +3707,12 @@ export function ChannelMutateDrawer({
             await handleSuccess()
           }
         } catch (error) {
-          handleServerError(error, t('Failed to create the Uter-API channel'))
+          handleServerError(
+            error,
+            t('Failed to create the {{channel}} channel', {
+              channel: createdBrand,
+            })
+          )
         }
         return
       }
@@ -5632,7 +5661,7 @@ export function ChannelMutateDrawer({
                         )
                       }
                     >
-                      <Settings className='h-4.5 w-4.5' aria-hidden='true' />
+                      <SlidersHorizontal className='h-4.5 w-4.5' aria-hidden='true' />
                       {t('Configure Models')}
                     </Button>
                   </div>
@@ -7159,7 +7188,7 @@ export function ChannelMutateDrawer({
                               >
                                 {isChannelKeyLoading ||
                                 verification.isActive ? (
-                                  <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                                  <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
                                 ) : (
                                   <Eye className='h-4.5 w-4.5' />
                                 )}
@@ -7364,7 +7393,7 @@ export function ChannelMutateDrawer({
                                 >
                                   {isChannelKeyLoading ||
                                   verification.isActive ? (
-                                    <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                                    <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
                                   ) : (
                                     <Eye className='h-4.5 w-4.5' />
                                   )}
@@ -7409,7 +7438,7 @@ export function ChannelMutateDrawer({
                           }
                         >
                           {isCodexCredentialRefreshing ? (
-                            <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                            <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
                           ) : (
                             <RefreshCw className='h-4.5 w-4.5' />
                           )}
@@ -7650,32 +7679,43 @@ export function ChannelMutateDrawer({
     emptyMessage: string,
     previewChannelType?: number
   ) => {
+    // 表头不随数据状态消失：五个优特渠道在「价格与定价」里默认就要看到
+    // 包含官网原价的完整列口径，加载 / 失败 / 空数据只作为表格上方提示。
+    let notice: ReactNode
     if (state.status === 'loading') {
-      return <p className='text-muted-foreground text-sm'>{t('Fetching...')}</p>
-    }
-    if (state.status === 'error') {
-      return (
+      notice = (
+        <p className='text-muted-foreground text-sm'>{t('Fetching...')}</p>
+      )
+    } else if (state.status === 'error') {
+      notice = (
         <p className='text-destructive text-sm'>
           {state.error || t('Failed to fetch prices')}
         </p>
       )
-    }
-    if (state.items.length === 0) {
-      return (
+    } else if (state.items.length === 0) {
+      notice = (
         <p className='text-muted-foreground rounded-lg border border-dashed p-4 text-sm'>
           {emptyMessage}
         </p>
       )
+    } else {
+      notice = null
     }
-    // 品牌渠道（1002/1003/1004）用六价表，与优特-Claude 的获取价格页一致；
+    // 品牌渠道（1002/1003/1004/1005）用六价表，与优特-Claude 的获取价格页一致；
     // 其余渠道保持原四列表契约。判定走共享函数，避免多处硬编码漂移。
-    return usesSixPricePreview(previewChannelType) ? (
+    const table = usesSixPricePreview(previewChannelType) ? (
       <SixPricePreviewTable
         items={state.items}
         channelType={previewChannelType}
       />
     ) : (
       <PricePreviewTable items={state.items} />
+    )
+    return (
+      <>
+        {notice}
+        {table}
+      </>
     )
   }
   const effectivePreviewChannelType = activeUterAPIType ?? currentType
@@ -7895,6 +7935,17 @@ export function ChannelMutateDrawer({
           </div>
         ))}
       </dl>
+      {isUterWizardChannel ? (
+        <ReviewPriceTable
+          channelId={effectiveChannelId ?? 0}
+          models={
+            Array.isArray(reviewModels)
+              ? reviewModels
+              : parseModelsString(reviewModels || '')
+          }
+          modelMapping={reviewMapping}
+        />
+      ) : null}
     </div>
   )
 
@@ -8046,7 +8097,7 @@ export function ChannelMutateDrawer({
               <CardHeading
                 status={configuration.blocks.requestProcessing}
                 title={t('Request processing')}
-                icon={<Settings className='size-4' />}
+                icon={<SlidersHorizontal className='size-4' />}
               />
               <fieldset
                 disabled={sensitiveLocked}
@@ -8100,7 +8151,7 @@ export function ChannelMutateDrawer({
               <CardHeading
                 status={configuration.blocks.extraSettings}
                 title={t('Channel Extra Settings')}
-                icon={<Settings className='size-4' />}
+                icon={<SlidersHorizontal className='size-4' />}
               />
               <fieldset
                 disabled={sensitiveLocked}
@@ -8407,7 +8458,7 @@ export function ChannelMutateDrawer({
                 }
               >
                 {isSubmitting && (
-                  <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                  <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
                 )}
                 {isEditing ? t('Update Channel') : t('Create Channel')}
               </Button>

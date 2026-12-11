@@ -35,7 +35,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Loader2, LogIn, KeyRound } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle, PowerOff, Key } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -370,9 +370,9 @@ export function UserAuthForm({
             className='hover:bg-primary hover:text-primary-foreground dark:hover:bg-primary dark:hover:text-primary-foreground hover:[&_svg]:text-primary-foreground dark:hover:[&_svg]:text-primary-foreground h-(--ds-control-height-md) w-full justify-center gap-2 rounded-(--ds-radius-lg) hover:border-transparent dark:hover:border-transparent'
           >
             {isPasskeyLoading ? (
-              <Loader2 className='h-4.5 w-4.5 animate-spin' />
+              <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
             ) : (
-              <KeyRound className='h-4.5 w-4.5' />
+              <Key className='h-4.5 w-4.5' />
             )}
             {t('Sign in with Passkey')}
           </Button>
@@ -463,7 +463,7 @@ export function UserAuthForm({
               className='mt-2 h-(--ds-control-height-md) w-full justify-center gap-2 rounded-(--ds-radius-lg)'
               disabled={isLoading}
             >
-              {isLoading ? <Loader2 className='animate-spin' /> : <LogIn />}
+              {isLoading ? <LoaderCircle className='animate-spin' /> : <PowerOff />}
               {t('Sign in')}
             </Button>
 
@@ -542,7 +542,7 @@ export function UserAuthForm({
                 >
                   {(() => {
                     if (isSendingCode) {
-                      return <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                      return <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
                     }
                     if (codeResendSeconds > 0) {
                       return t('Resend in {{seconds}}s', {
@@ -564,9 +564,9 @@ export function UserAuthForm({
               disabled={isCodeLoginLoading}
             >
               {isCodeLoginLoading ? (
-                <Loader2 className='animate-spin' />
+                <LoaderCircle className='animate-spin' />
               ) : (
-                <LogIn />
+                <PowerOff />
               )}
               {t('Sign in')}
             </Button>

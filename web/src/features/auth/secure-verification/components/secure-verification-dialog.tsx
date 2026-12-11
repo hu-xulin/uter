@@ -40,8 +40,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  KeyRound,
-  Loader2,
+  Key,
+  LoaderCircle,
   Mail,
   ShieldCheck,
 } from '@/components/ui/hugeicon-adapter'
@@ -150,7 +150,7 @@ function EmailCodePanel(props: {
           disabled={props.disabled || sending || cooldown > 0}
           onClick={() => void send()}
         >
-          {sending && <Loader2 className='size-4 animate-spin' />}
+          {sending && <LoaderCircle className='size-4 animate-spin' />}
           {resendLabel}
         </Button>
       </div>
@@ -259,7 +259,7 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
           )}
           {showSubmit && (
             <Button type='submit' form={formId} disabled={!canVerify}>
-              {verifying && <Loader2 className='size-4.5 animate-spin' />}
+              {verifying && <LoaderCircle className='size-4.5 animate-spin' />}
               {t('Verify')}
             </Button>
           )}
@@ -268,7 +268,7 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
     >
       {state.phase === 'loading' && (
         <div role='status' className='flex items-center gap-2 py-4'>
-          <Loader2 className='size-4 animate-spin' />
+          <LoaderCircle className='size-4 animate-spin' />
           {t('Loading verification methods...')}
         </div>
       )}
@@ -381,7 +381,7 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
                   disabled={verifying}
                 />
                 <p className='text-muted-foreground flex items-center gap-2 text-sm'>
-                  <KeyRound className='size-4' />
+                  <Key className='size-4' />
                   {t(
                     'We will prompt your device to confirm using biometrics or your hardware key.'
                   )}
@@ -409,7 +409,7 @@ export function SecureVerificationDialog(props: SecureVerificationDialogProps) {
                       {verifying &&
                         input.method === 'oauth' &&
                         input.provider === provider.slug && (
-                          <Loader2 className='size-4.5 animate-spin' />
+                          <LoaderCircle className='size-4.5 animate-spin' />
                         )}
                       {t('Continue with {{name}}', { name: provider.name })}
                     </Button>

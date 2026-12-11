@@ -28,11 +28,11 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import {
   Mail,
-  Globe,
+  Languages,
   Send,
   Link2,
   Unlink,
-  Loader2,
+  LoaderCircle,
   Eye,
   EyeOff,
 } from '@/components/ui/hugeicon-adapter'
@@ -123,7 +123,7 @@ const BUILTIN_BINDINGS: ReadonlyArray<{
     key: 'oidc',
     field: 'oidc_id',
     label: 'OIDC',
-    icon: <Globe className='h-4 w-4' />,
+    icon: <Languages className='h-4 w-4' />,
     statusKey: 'oidc_enabled',
   },
   {
@@ -137,7 +137,7 @@ const BUILTIN_BINDINGS: ReadonlyArray<{
     key: 'linuxdo',
     field: 'linux_do_id',
     label: 'LinuxDO',
-    icon: <Globe className='h-4 w-4' />,
+    icon: <Languages className='h-4 w-4' />,
     statusKey: 'linuxdo_oauth',
   },
 ]
@@ -356,7 +356,7 @@ export function UserBindingDialog(props: Props) {
       >
         {loading || statusLoading ? (
           <div className='flex items-center justify-center py-8'>
-            <Loader2 className='text-muted-foreground size-8 animate-spin' />
+            <LoaderCircle className='text-muted-foreground size-8 animate-spin' />
           </div>
         ) : (
           <div className='space-y-3'>

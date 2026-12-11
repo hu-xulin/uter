@@ -38,7 +38,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { formatNumber } from '@/lib/format'
 
 import { formatCreemPrice } from '../../lib/format'
@@ -83,7 +83,7 @@ export function CreemConfirmDialog({
             {t('Cancel')}
           </Button>
           <Button onClick={onConfirm} disabled={processing}>
-            {processing && <Loader2 className='h-4.5 w-4.5 animate-spin' />}
+            {processing && <LoaderCircle className='h-4.5 w-4.5 animate-spin' />}
             {t('Confirm Payment')}
           </Button>
         </>

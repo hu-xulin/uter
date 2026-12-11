@@ -40,7 +40,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { CalendarDays } from '@/components/ui/hugeicon-adapter'
+import { Calendar as CalendarUterSelected2 } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import {
   Popover,
@@ -170,7 +170,7 @@ export function CompactDateTimeRangePicker({
           />
         }
       >
-        <CalendarDays className='text-muted-foreground size-4.5 shrink-0' />
+        <CalendarUterSelected2 className='text-muted-foreground size-4.5 shrink-0' />
         <span className='hidden truncate sm:block'>{label}</span>
         <span className='min-w-0 [overflow-wrap:anywhere] whitespace-normal sm:hidden'>
           {mobileLabel}

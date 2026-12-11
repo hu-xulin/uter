@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Link, useLocation, useNavigate } from '@tanstack/react-router'
-import { Loader2, ChevronRight, CircleHelp } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle, ChevronRight, CircleHelp } from '@/components/ui/hugeicon-adapter'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -188,7 +188,7 @@ function ChatMenuItem({
           {preset.name}
         </span>
         <PresetHelpLink preset={preset} onHelp={onHelp} />
-        {loading ? <Loader2 className='h-4 w-4 shrink-0 animate-spin' /> : null}
+        {loading ? <LoaderCircle className='h-4 w-4 shrink-0 animate-spin' /> : null}
       </SidebarMenuSubButton>
     </SidebarMenuSubItem>
   )
@@ -229,7 +229,7 @@ function DropdownPresetItem({
       {preset.name}
       <PresetHelpLink preset={preset} onHelp={onHelp} />
       {loading ? (
-        <Loader2 className='ml-auto h-4 w-4 animate-spin opacity-70' />
+        <LoaderCircle className='ml-auto h-4 w-4 animate-spin opacity-70' />
       ) : null}
     </DropdownMenuItem>
   )

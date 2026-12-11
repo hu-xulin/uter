@@ -27,7 +27,7 @@ import { JsonCodeEditor } from '@/components/json-code-editor'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -242,7 +242,7 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
             {t('Cancel')}
           </Button>
           <Button onClick={handleSubmit} disabled={isSubmitting}>
-            {isSubmitting && <Loader2 className='h-4.5 w-4.5 animate-spin' />}
+            {isSubmitting && <LoaderCircle className='h-4.5 w-4.5 animate-spin' />}
             {t('Save Changes')}
           </Button>
         </>
@@ -279,7 +279,7 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
 
             {isLoadingTagModels ? (
               <div className='flex items-center gap-2 py-4'>
-                <Loader2 className='h-4 w-4 animate-spin' />
+                <LoaderCircle className='h-4 w-4 animate-spin' />
                 <span className='text-muted-foreground text-sm'>
                   {t('Loading current models...')}
                 </span>

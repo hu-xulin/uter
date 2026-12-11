@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle } from '@/components/ui/hugeicon-adapter'
+import { TriangleAlert } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -80,7 +80,7 @@ export function PassthroughWarningDialog(props: PassthroughWarningDialogProps) {
       onOpenChange={props.onOpenChange}
       title={
         <span className='text-destructive flex items-center gap-2'>
-          <AlertTriangle className='size-4 shrink-0' aria-hidden='true' />
+          <TriangleAlert className='size-4 shrink-0' aria-hidden='true' />
           {title}
         </span>
       }

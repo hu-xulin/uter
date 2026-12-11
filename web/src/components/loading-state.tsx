@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { cn } from '@/lib/utils'
@@ -41,7 +41,7 @@ export function LoadingState(props: LoadingStateProps) {
   if (props.inline) {
     return (
       <span className={cn('inline-flex items-center gap-2', props.className)}>
-        <Loader2 className={cn(iconSize, 'animate-spin')} />
+        <LoaderCircle className={cn(iconSize, 'animate-spin')} />
         {props.message != null && (
           <span className='text-muted-foreground text-sm'>{props.message}</span>
         )}
@@ -57,7 +57,7 @@ export function LoadingState(props: LoadingStateProps) {
       )}
     >
       <div className='animate-spin'>
-        <Loader2 className={iconSize} />
+        <LoaderCircle className={iconSize} />
       </div>
       <p className='text-muted-foreground text-sm'>
         {props.message ?? t('Loading...')}

@@ -24,7 +24,7 @@ import { Dialog } from '@/components/dialog'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
-import { ArrowRight, Loader2, Undo2 } from '@/components/ui/hugeicon-adapter'
+import { ArrowRight, LoaderCircle, Undo2 } from '@/components/ui/hugeicon-adapter'
 import { createServerError } from '@/lib/server-error-message'
 
 import { modelsQueryKeys, vendorsQueryKeys } from '../../lib'
@@ -138,7 +138,7 @@ export function VendorMergeRulesDialog(props: {
                         onClick={() => removeMutation.mutate(rule.id)}
                       >
                         {removeMutation.isPending ? (
-                          <Loader2 className='size-4.5 animate-spin' />
+                          <LoaderCircle className='size-4.5 animate-spin' />
                         ) : null}
                         {t('Confirm undo')}
                       </Button>

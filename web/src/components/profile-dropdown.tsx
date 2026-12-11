@@ -32,8 +32,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import {
   Wallet,
-  LogOut,
-  Settings,
+  PowerOff,
+  SlidersHorizontal,
   ShieldCheck,
 } from '@/components/ui/hugeicon-adapter'
 import useDialogState from '@/hooks/use-dialog'
@@ -118,7 +118,7 @@ export function ProfileDropdown() {
 
           {isProfileVisible && (
             <DropdownMenuItem onClick={() => navigate({ to: '/profile' })}>
-              <Settings className='size-4' />
+              <SlidersHorizontal className='size-4' />
               {t('Settings')}
             </DropdownMenuItem>
           )}
@@ -146,7 +146,7 @@ export function ProfileDropdown() {
                 })
               }
             >
-              <Settings className='size-4' />
+              <SlidersHorizontal className='size-4' />
               {t('System Settings')}
             </DropdownMenuItem>
           )}
@@ -154,7 +154,7 @@ export function ProfileDropdown() {
           <DropdownMenuSeparator />
 
           <DropdownMenuItem variant='destructive' onClick={() => setOpen(true)}>
-            <LogOut className='size-4' />
+            <PowerOff className='size-4' />
             {t('Sign out')}
           </DropdownMenuItem>
         </DropdownMenuContent>

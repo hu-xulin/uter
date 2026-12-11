@@ -36,7 +36,7 @@ import {
   PowerOff,
   ArrowUp,
   ArrowDown,
-  KeyRound,
+  Key,
   ShieldAlert,
   Link2,
   CreditCard,
@@ -286,7 +286,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
         >
           {t('Reset Passkey')}
           <DropdownMenuShortcut>
-            <KeyRound className='size-4' />
+            <Key className='size-4' />
           </DropdownMenuShortcut>
         </DropdownMenuItem>
 

@@ -33,7 +33,7 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import {
-  AlertTriangle,
+  TriangleAlert,
   CircleCheck,
   Power,
   Upload,
@@ -208,7 +208,7 @@ export function UploadDialog(props: UploadDialogProps) {
       >
         <Alert role='status'>
           {needsActivation ? (
-            <AlertTriangle aria-hidden='true' />
+            <TriangleAlert aria-hidden='true' />
           ) : (
             <CircleCheck aria-hidden='true' />
           )}
@@ -227,7 +227,7 @@ export function UploadDialog(props: UploadDialogProps) {
         </Alert>
         {activateMutation.error && (
           <Alert variant='destructive'>
-            <AlertTriangle aria-hidden='true' />
+            <TriangleAlert aria-hidden='true' />
             <AlertTitle>{t('Plugin activation failed')}</AlertTitle>
             <AlertDescription className='break-words whitespace-pre-wrap'>
               {activateMutation.error.message}
@@ -279,7 +279,7 @@ export function UploadDialog(props: UploadDialogProps) {
       }
     >
       <Alert variant='destructive'>
-        <AlertTriangle />
+        <TriangleAlert />
         <AlertTitle>{t('Third-party plugin risk')}</AlertTitle>
         <AlertDescription>
           {t(
@@ -382,7 +382,7 @@ export function UploadDialog(props: UploadDialogProps) {
 
       {mutation.error ? (
         <Alert variant='destructive'>
-          <AlertTriangle />
+          <TriangleAlert />
           <AlertTitle>{t('The gateway rejected this plugin')}</AlertTitle>
           {/* Verbatim: preflight rejections name the conflicting plugin. */}
           <AlertDescription className='whitespace-pre-wrap'>

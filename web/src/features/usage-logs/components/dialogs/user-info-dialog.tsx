@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -97,7 +97,7 @@ export function UserInfoDialog({
     >
       {isLoading && (
         <div className='flex items-center justify-center py-8'>
-          <Loader2 className='text-muted-foreground size-8 animate-spin' />
+          <LoaderCircle className='text-muted-foreground size-8 animate-spin' />
         </div>
       )}
       {!isLoading && userInfo && (

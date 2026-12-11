@@ -27,7 +27,7 @@ import {
   GitBranch,
   Hash,
   Info,
-  Loader2,
+  LoaderCircle,
   Route,
   WalletCards,
 } from '@/components/ui/hugeicon-adapter'
@@ -683,7 +683,7 @@ export function FlowCharts(props: FlowChartsProps) {
             </div>
           ) : null}
           {isLoading && (
-            <Loader2 className='text-muted-foreground size-4 animate-spin' />
+            <LoaderCircle className='text-muted-foreground size-4 animate-spin' />
           )}
         </div>
       </div>

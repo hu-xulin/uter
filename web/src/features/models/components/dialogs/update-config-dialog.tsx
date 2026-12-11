@@ -40,7 +40,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -238,7 +238,7 @@ export function UpdateConfigDialog({
               disabled={form.formState.isSubmitting}
             >
               {form.formState.isSubmitting ? (
-                <Loader2 className='h-4 w-4 animate-spin' />
+                <LoaderCircle className='h-4 w-4 animate-spin' />
               ) : null}
               {t('Update')}
             </Button>
@@ -248,7 +248,7 @@ export function UpdateConfigDialog({
     >
       {isLoading ? (
         <div className='flex items-center justify-center py-10'>
-          <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
+          <LoaderCircle className='text-muted-foreground h-6 w-6 animate-spin' />
         </div>
       ) : (
         <div className='max-h-[calc(100dvh-8.5rem)] overflow-y-auto py-2 pr-1 sm:max-h-[72vh]'>

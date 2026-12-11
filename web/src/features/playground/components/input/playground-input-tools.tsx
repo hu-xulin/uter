@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { GlobeIcon, PaperclipIcon, Trash2Icon } from '@/components/ui/hugeicon-adapter'
+import { Globe2, PaperclipIcon, Trash2Icon } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -141,7 +141,7 @@ export function PlaygroundInputTools({
                 onClick={handleSearchAction}
                 variant='ghost'
               >
-                <GlobeIcon className='size-4' />
+                <Globe2 className='size-4' />
               </PromptInputButton>
             }
           />

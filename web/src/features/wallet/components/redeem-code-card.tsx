@@ -38,7 +38,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Gift, Loader2 } from '@/components/ui/hugeicon-adapter'
+import { Ticket, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { TitledCard } from '@/components/ui/titled-card'
@@ -58,7 +58,7 @@ export function RedeemCodeCard(props: RedeemCodeCardProps) {
   return (
     <TitledCard
       title={t('Redemption Code')}
-      icon={<Gift className='h-4 w-4' />}
+      icon={<Ticket className='h-4 w-4' />}
       iconTone='warning'
       disableHoverEffect
     >
@@ -86,7 +86,7 @@ export function RedeemCodeCard(props: RedeemCodeCardProps) {
               className='h-(--ds-control-height-md) px-4'
             >
               {props.redeeming && (
-                <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
               )}
               {t('Redeem')}
             </Button>

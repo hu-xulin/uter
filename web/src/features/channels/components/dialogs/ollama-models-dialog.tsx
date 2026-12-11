@@ -35,7 +35,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
-  Loader2,
+  LoaderCircle,
   RefreshCw,
   Trash2,
   Download,
@@ -416,7 +416,7 @@ export function OllamaModelsDialog({
                 >
                   {isPulling ? (
                     <>
-                      <Loader2 className='h-4 w-4 animate-spin' />
+                      <LoaderCircle className='h-4 w-4 animate-spin' />
                       {t('Pulling...')}
                     </>
                   ) : (
@@ -458,7 +458,7 @@ export function OllamaModelsDialog({
                 disabled={!channelId || isFetching}
               >
                 {isFetching ? (
-                  <Loader2 className='h-4 w-4 animate-spin' />
+                  <LoaderCircle className='h-4 w-4 animate-spin' />
                 ) : (
                   <RefreshCw className='h-4 w-4' />
                 )}
@@ -602,7 +602,7 @@ export function OllamaModelsDialog({
               }}
             >
               {isDeleting ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                <LoaderCircle className='mr-2 h-4 w-4 animate-spin' />
               ) : null}
               {t('Delete')}
             </AlertDialogAction>

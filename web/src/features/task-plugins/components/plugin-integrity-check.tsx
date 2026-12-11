@@ -45,7 +45,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  AlertTriangle,
+  TriangleAlert,
   CheckCircle2,
   ChevronDown,
   Info,
@@ -106,7 +106,7 @@ export function PluginIntegrityCheck(props: PluginIntegrityCheckProps) {
             aria-hidden='true'
           />
         )}
-        {status === 'failed' && <AlertTriangle aria-hidden='true' />}
+        {status === 'failed' && <TriangleAlert aria-hidden='true' />}
         {(status === 'unavailable' || status === 'missing') && (
           <Info aria-hidden='true' />
         )}

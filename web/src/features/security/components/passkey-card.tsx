@@ -59,9 +59,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  AlertTriangle,
-  KeyRound,
-  Loader2,
+  TriangleAlert,
+  Key,
+  LoaderCircle,
   ShieldAlert,
 } from '@/components/ui/hugeicon-adapter'
 import { IconBadge } from '@/components/ui/icon-badge'
@@ -200,7 +200,7 @@ export function PasskeyCard({ loading: pageLoading }: PasskeyCardProps) {
             <div className='flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between xl:flex-col 2xl:flex-row'>
               <div className='flex items-start gap-4'>
                 <IconBadge tone='info' size='sm'>
-                  <KeyRound />
+                  <Key />
                 </IconBadge>
                 <div className='space-y-1'>
                   <div className='flex flex-wrap items-center gap-2'>
@@ -233,7 +233,7 @@ export function PasskeyCard({ loading: pageLoading }: PasskeyCardProps) {
                   disabled={!supported || registering || verification.isActive}
                 >
                   {registering && (
-                    <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                    <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
                   )}
                   {t('Enable Passkey')}
                 </Button>
@@ -253,9 +253,9 @@ export function PasskeyCard({ loading: pageLoading }: PasskeyCardProps) {
                     }
                   >
                     {removing ? (
-                      <Loader2 className='mr-2 h-4.5 w-4.5 animate-spin' />
+                      <LoaderCircle className='mr-2 h-4.5 w-4.5 animate-spin' />
                     ) : (
-                      <AlertTriangle className='mr-2 h-4.5 w-4.5' />
+                      <TriangleAlert className='mr-2 h-4.5 w-4.5' />
                     )}
                     {t('Remove Passkey')}
                   </AlertDialogTrigger>

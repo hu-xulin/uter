@@ -36,7 +36,7 @@ import {
   Boxes,
   Pencil,
   PlugZap,
-  Gauge,
+  Activity,
   DollarSign,
   Download,
   Copy,
@@ -45,7 +45,7 @@ import {
   Key,
   Trash2,
   RefreshCw,
-  Loader2,
+  LoaderCircle,
 } from '@/components/ui/hugeicon-adapter'
 import {
   Tooltip,
@@ -161,7 +161,7 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
 
   let statusIcon = <Power className='size-4' />
   if (isTogglingStatus) {
-    statusIcon = <Loader2 className='size-4 animate-spin' />
+    statusIcon = <LoaderCircle className='size-4 animate-spin' />
   } else if (isEnabled) {
     statusIcon = <PowerOff className='size-4' />
   }
@@ -202,9 +202,9 @@ export function DataTableRowActions({ row }: DataTableRowActionsProps) {
           }
         >
           {isTesting ? (
-            <Loader2 className='size-4 animate-spin' />
+            <LoaderCircle className='size-4 animate-spin' />
           ) : (
-            <Gauge className='size-4' />
+            <Activity className='size-4' />
           )}
         </TooltipTrigger>
         <TooltipContent>{t('Test Connection')}</TooltipContent>

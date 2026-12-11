@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Settings } from '@/components/ui/hugeicon-adapter'
+import { SlidersHorizontal } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -67,7 +67,7 @@ export function ProfileSettingsCard({
     <TitledCard
       title={t('Settings')}
       description={t('Settings & Preferences')}
-      icon={<Settings className='h-4 w-4' />}
+      icon={<SlidersHorizontal className='h-4 w-4' />}
       iconTone='info'
       disableHoverEffect
     >

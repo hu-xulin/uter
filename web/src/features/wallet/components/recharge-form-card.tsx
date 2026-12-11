@@ -41,7 +41,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Loader2, Receipt, WalletCards } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle, Receipt, WalletCards } from '@/components/ui/hugeicon-adapter'
 import {
   InputGroup,
   InputGroupAddon,
@@ -496,7 +496,7 @@ export function RechargeFormCard({
                           className='min-h-14 min-w-0 justify-start gap-2 rounded-lg px-3 py-2 text-left'
                         >
                           {paymentLoading === method.type ? (
-                            <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                            <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
                           ) : (
                             getPaymentIcon(
                               method.type,
@@ -567,7 +567,7 @@ export function RechargeFormCard({
                         let methodIcon = getPaymentIcon('waffo')
                         if (paymentLoading === loadingKey) {
                           methodIcon = (
-                            <Loader2 className='h-4 w-4 animate-spin' />
+                            <LoaderCircle className='h-4 w-4 animate-spin' />
                           )
                         } else if (method.icon) {
                           methodIcon = (

@@ -65,7 +65,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  AlertTriangle,
+  TriangleAlert,
   ChevronDown,
   Search,
   X,
@@ -242,7 +242,7 @@ function UnknownGroupBadge() {
   const { t } = useTranslation()
   return (
     <StatusBadge variant='danger' copyable={false}>
-      <AlertTriangle className='mr-1 size-4' />
+      <TriangleAlert className='mr-1 size-4' />
       {t('Not in pricing table')}
     </StatusBadge>
   )
@@ -981,7 +981,7 @@ function GroupOverrideRules({
                           {userGroupData.userGroup}
                         </span>
                         {!registryNames.includes(userGroupData.userGroup) && (
-                          <AlertTriangle
+                          <TriangleAlert
                             className='text-destructive h-4.5 w-4.5'
                             aria-label={t('Not in pricing table')}
                           />
@@ -1040,7 +1040,7 @@ function GroupOverrideRules({
                                     {!registryNames.includes(
                                       override.targetGroup
                                     ) && (
-                                      <AlertTriangle
+                                      <TriangleAlert
                                         className='text-destructive h-4 w-4'
                                         aria-label={t('Not in pricing table')}
                                       />

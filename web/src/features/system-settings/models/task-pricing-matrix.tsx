@@ -46,7 +46,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  AlertTriangle,
+  TriangleAlert,
   ChevronDown,
   PaintBucket,
 } from '@/components/ui/hugeicon-adapter'
@@ -390,7 +390,7 @@ function TaskMatrixTable(props: TaskMatrixTableProps) {
                         />
                       }
                     >
-                      <AlertTriangle aria-hidden='true' />
+                      <TriangleAlert aria-hidden='true' />
                       <span className='sr-only'>
                         {t('This combination will be billed as free.')}
                       </span>
@@ -451,7 +451,7 @@ function TaskMatrixGroup(props: TaskMatrixGroupProps) {
           </span>
           {!props.allRowsFree && freeCount > 0 ? (
             <span className='text-warning dark:text-warning inline-flex items-center gap-1 text-xs'>
-              <AlertTriangle aria-hidden='true' />
+              <TriangleAlert aria-hidden='true' />
               {freeCount}
               <span className='sr-only'>
                 {t('This combination will be billed as free.')}
@@ -533,7 +533,7 @@ export function TaskPricingMatrix(props: TaskPricingMatrixProps) {
       <div ref={containerRef} className='flex flex-col gap-3'>
         {allRowsFree ? (
           <Alert className='border-warning/40 bg-warning-soft text-warning dark:text-warning-soft-foreground'>
-            <AlertTriangle aria-hidden='true' />
+            <TriangleAlert aria-hidden='true' />
             <AlertDescription className='text-sm text-current'>
               {t(
                 'All combinations are priced at zero. Matching requests will be billed as free.'

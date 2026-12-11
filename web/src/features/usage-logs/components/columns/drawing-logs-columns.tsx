@@ -29,7 +29,7 @@ import {
   Scissors,
   Shuffle,
   Upload,
-  UserRound,
+  Users,
   Video,
   WandSparkles,
   ZoomIn,
@@ -72,7 +72,7 @@ const drawingTypeIconMap: Record<string, LucideIcon> = {
   [MJ_TASK_TYPES.SHORTEN]: Scissors,
   [MJ_TASK_TYPES.REROLL]: RefreshCw,
   [MJ_TASK_TYPES.INPAINT]: WandSparkles,
-  [MJ_TASK_TYPES.SWAP_FACE]: UserRound,
+  [MJ_TASK_TYPES.SWAP_FACE]: Users,
   [MJ_TASK_TYPES.ZOOM]: ZoomIn,
   [MJ_TASK_TYPES.CUSTOM_ZOOM]: ZoomIn,
 }

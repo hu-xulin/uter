@@ -49,7 +49,7 @@ import {
 import {
   Copy,
   ExternalLink,
-  Loader2,
+  LoaderCircle,
   RefreshCcw,
 } from '@/components/ui/hugeicon-adapter'
 import { Separator } from '@/components/ui/separator'
@@ -186,7 +186,7 @@ export function ViewDetailsDialog({
               disabled={isFetchingDetails || isFetchingContainers}
             >
               {isFetchingDetails || isFetchingContainers ? (
-                <Loader2 className='h-4 w-4 animate-spin' />
+                <LoaderCircle className='h-4 w-4 animate-spin' />
               ) : (
                 <RefreshCcw className='h-4 w-4' />
               )}
@@ -199,7 +199,7 @@ export function ViewDetailsDialog({
 
         {isDetailsLoading ? (
           <div className='flex items-center justify-center py-10'>
-            <Loader2 className='text-muted-foreground h-6 w-6 animate-spin' />
+            <LoaderCircle className='text-muted-foreground h-6 w-6 animate-spin' />
           </div>
         ) : null}
         {showDetailsError ? (

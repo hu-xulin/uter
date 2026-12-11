@@ -36,7 +36,7 @@ import {
 } from '@/components/ui/form'
 import {
   CheckCircle2,
-  Loader2,
+  LoaderCircle,
   XCircle,
 } from '@/components/ui/hugeicon-adapter'
 import { Switch } from '@/components/ui/switch'
@@ -212,7 +212,7 @@ export function IoNetDeploymentSettingsSection({
                         className='shrink-0'
                       >
                         {testState.loading ? (
-                          <Loader2 className='me-2 size-4.5 animate-spin' />
+                          <LoaderCircle className='me-2 size-4.5 animate-spin' />
                         ) : null}
                         {t('Test Connection')}
                       </Button>

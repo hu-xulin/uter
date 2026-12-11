@@ -51,7 +51,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { KeyRound, Plus } from '@/components/ui/hugeicon-adapter'
+import { Key, Plus } from '@/components/ui/hugeicon-adapter'
 import { Separator } from '@/components/ui/separator'
 import {
   Sheet,
@@ -192,7 +192,7 @@ export function AccessTokensCard() {
         )}
         {list.items.length === 0 ? (
           <EmptyState
-            icon={KeyRound}
+            icon={Key}
             className='min-h-48 border-0 p-4'
             titleClassName='text-muted-foreground text-sm! font-normal!'
             title={t('No access tokens')}

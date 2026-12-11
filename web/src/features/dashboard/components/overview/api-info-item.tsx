@@ -39,7 +39,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Zap, Gauge } from '@/components/ui/hugeicon-adapter'
+import { Zap, Activity } from '@/components/ui/hugeicon-adapter'
 import {
   getLatencyColorClass,
   openExternalSpeedTest,
@@ -129,7 +129,7 @@ export function ApiInfoItemComponent(props: ApiInfoItemProps) {
             className='hidden p-0 sm:inline-flex'
             title={t('External Speed Test')}
           >
-            <Gauge className='size-4.5' />
+            <Activity className='size-4.5' />
           </Button>
 
           <CopyButton

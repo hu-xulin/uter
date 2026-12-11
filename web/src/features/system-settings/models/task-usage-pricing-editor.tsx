@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle } from '@/components/ui/hugeicon-adapter'
+import { TriangleAlert } from '@/components/ui/hugeicon-adapter'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -506,7 +506,7 @@ export const TaskUsagePricingEditor = memo(function TaskUsagePricingEditor(
               <>
                 {allRowsFree ? (
                   <Alert className='border-warning/40 bg-warning-soft text-warning dark:text-warning-soft-foreground'>
-                    <AlertTriangle aria-hidden='true' />
+                    <TriangleAlert aria-hidden='true' />
                     <AlertDescription className='text-sm text-current'>
                       {t(
                         'All combinations are priced at zero. Matching requests will be billed as free.'

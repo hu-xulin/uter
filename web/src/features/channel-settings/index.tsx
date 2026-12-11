@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Settings2 } from '@/components/ui/hugeicon-adapter'
+import { Wrench } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
@@ -72,7 +72,7 @@ export function ChannelSettings() {
           }
         >
           <span>{retryLabel}</span>
-          <Settings2 data-icon='inline-end' />
+          <Wrench data-icon='inline-end' />
         </TooltipTrigger>
         <TooltipContent>
           <p>{t('Retry Settings')}</p>

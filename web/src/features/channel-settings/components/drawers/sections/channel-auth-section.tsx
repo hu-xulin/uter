@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { KeyRound } from '@/components/ui/hugeicon-adapter'
+import { Key } from '@/components/ui/hugeicon-adapter'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -34,7 +34,7 @@ export function ChannelAuthSection(props: ChannelAuthSectionProps) {
       className='border-border/60 flex flex-col gap-3 border-t pt-4'
     >
       <div className='flex items-center gap-2'>
-        <KeyRound
+        <Key
           className='text-muted-foreground h-4 w-4'
           aria-hidden='true'
         />

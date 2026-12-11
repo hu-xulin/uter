@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Link, createFileRoute, redirect } from '@tanstack/react-router'
-import { Loader2, MessageCircleWarning, ShieldCheck } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle, MessageCircleWarning, ShieldCheck } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -126,7 +126,7 @@ function ChatRouteComponent() {
   if (requiresActiveKey && isPending) {
     return (
       <div className='flex h-full flex-col items-center justify-center gap-4'>
-        <Loader2 className='text-muted-foreground h-8 w-8 animate-spin' />
+        <LoaderCircle className='text-muted-foreground h-8 w-8 animate-spin' />
         <p className='text-muted-foreground text-sm'>
           {t('Preparing your chat link…')}
         </p>
@@ -159,7 +159,7 @@ function ChatRouteComponent() {
           )}
         </div>
         <Button onClick={() => void reveal()} disabled={isPending}>
-          {isPending && <Loader2 className='size-4.5 animate-spin' />}
+          {isPending && <LoaderCircle className='size-4.5 animate-spin' />}
           {t('Verify and open chat')}
         </Button>
       </div>

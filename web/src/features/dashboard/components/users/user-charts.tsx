@@ -18,7 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
 import { VChart } from '@visactor/react-vchart'
-import { Users, Loader2 } from '@/components/ui/hugeicon-adapter'
+import { Users, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -214,7 +214,7 @@ export function UserCharts(props: UserChartsProps) {
         </div>
 
         {isLoading && (
-          <Loader2 className='text-muted-foreground size-4 animate-spin' />
+          <LoaderCircle className='text-muted-foreground size-4 animate-spin' />
         )}
       </div>
 

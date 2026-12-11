@@ -26,7 +26,7 @@ import { LoadingState } from '@/components/loading-state'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { AlertTriangle, Download } from '@/components/ui/hugeicon-adapter'
+import { TriangleAlert, Download } from '@/components/ui/hugeicon-adapter'
 import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
@@ -409,7 +409,7 @@ function MarketplaceInstallContent(
       </Tabs>
 
       <Alert className='border-warning/20 bg-warning-soft [&>svg]:text-warning dark:[&>svg]:text-warning py-2'>
-        <AlertTriangle />
+        <TriangleAlert />
         <AlertDescription className='text-muted-foreground text-sm'>
           {t(
             'Plugins can access channel credentials. Review the source and differences before installing.'

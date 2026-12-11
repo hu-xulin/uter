@@ -33,7 +33,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Code2, Palette } from '@/components/ui/hugeicon-adapter'
+import { Code2, Sun } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 
@@ -269,7 +269,7 @@ export function RateLimitSection({ defaultValues }: RateLimitSectionProps) {
                       </>
                     ) : (
                       <>
-                        <Palette className='h-4.5 w-4.5' />
+                        <Sun className='h-4.5 w-4.5' />
                         {t('Visual Mode')}
                       </>
                     )}

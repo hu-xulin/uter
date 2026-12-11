@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { TitledCard } from '@/components/ui/titled-card'
@@ -86,7 +86,7 @@ export function PrivacyCard(props: PrivacyCardProps) {
           onClick={() => save.mutate()}
           disabled={save.isPending}
         >
-          {save.isPending && <Loader2 className='size-4.5 animate-spin' />}
+          {save.isPending && <LoaderCircle className='size-4.5 animate-spin' />}
           {save.isPending ? t('Saving...') : t('Save Settings')}
         </Button>
       </div>

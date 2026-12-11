@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle, type LucideIcon } from '@/components/ui/hugeicon-adapter'
+import { TriangleAlert, type LucideIcon } from '@/components/ui/hugeicon-adapter'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -43,7 +43,7 @@ interface ErrorStateProps {
 
 export function ErrorState(props: ErrorStateProps) {
   const { t } = useTranslation()
-  const Icon = props.icon ?? AlertTriangle
+  const Icon = props.icon ?? TriangleAlert
 
   return (
     <FadeIn>

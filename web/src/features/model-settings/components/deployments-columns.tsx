@@ -32,7 +32,7 @@ import {
   Eye,
   Info,
   Pencil,
-  Settings2,
+  Wrench,
   Timer,
   Trash2,
 } from '@/components/ui/hugeicon-adapter'
@@ -282,7 +282,7 @@ export function useDeploymentsColumns(opts: {
               <DropdownMenuItem onClick={() => opts.onUpdateConfig(id)}>
                 {t('Update configuration')}
                 <DropdownMenuShortcut>
-                  <Settings2 className='size-4' />
+                  <Wrench className='size-4' />
                 </DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => opts.onExtend(id)}>

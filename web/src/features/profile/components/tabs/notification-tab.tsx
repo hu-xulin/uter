@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Bell, Loader2, Mail, Server, Webhook } from '@/components/ui/hugeicon-adapter'
+import { Bell, LoaderCircle, Mail, Server, Webhook } from '@/components/ui/hugeicon-adapter'
 import { useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -510,7 +510,7 @@ export function NotificationTab({
       {/* Save Button */}
       <div className='flex justify-end'>
         <Button onClick={handleSave} disabled={loading}>
-          {loading && <Loader2 className='h-4.5 w-4.5 animate-spin' />}
+          {loading && <LoaderCircle className='h-4.5 w-4.5 animate-spin' />}
           {loading ? t('Saving...') : t('Save Settings')}
         </Button>
       </div>

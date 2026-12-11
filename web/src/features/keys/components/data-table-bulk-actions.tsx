@@ -23,7 +23,7 @@ import { toast } from 'sonner'
 
 import { DataTableBulkActions as BulkActionsToolbar } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
-import { Copy, Trash2, Loader2 } from '@/components/ui/hugeicon-adapter'
+import { Copy, Trash2, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import {
   Tooltip,
   TooltipContent,
@@ -96,7 +96,7 @@ export function DataTableBulkActions<TData>({
             }
           >
             {isCopying ? (
-              <Loader2 className='size-4.5 animate-spin' />
+              <LoaderCircle className='size-4.5 animate-spin' />
             ) : (
               <Copy className='size-4.5' />
             )}

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, HeartPulse, Timer } from '@/components/ui/hugeicon-adapter'
+import { TriangleAlert, HeartPulse, Timer } from '@/components/ui/hugeicon-adapter'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -276,7 +276,7 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
           accent={
             incidentCount > 0 ? (
               <span className='text-warning dark:text-warning inline-flex items-center gap-1'>
-                <AlertTriangle className='size-4' />
+                <TriangleAlert className='size-4' />
                 {t('{{count}} incidents', {
                   count: incidentCount,
                 })}

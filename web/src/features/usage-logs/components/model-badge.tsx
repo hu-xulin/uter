@@ -39,7 +39,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { AlertTriangle, Route } from '@/components/ui/hugeicon-adapter'
+import { TriangleAlert, Route } from '@/components/ui/hugeicon-adapter'
 import {
   Popover,
   PopoverContent,
@@ -152,7 +152,7 @@ export function ModelBadge(props: ModelBadgeProps) {
       <ModelBadgeContent {...props} copyable={false} />
       {mismatch && (
         <StatusBadge
-          icon={AlertTriangle}
+          icon={TriangleAlert}
           label={responseModelLabel}
           variant='warning'
           copyable={false}
@@ -234,7 +234,7 @@ export function ResponseModelDetails(props: {
     <div className='min-w-0 space-y-2'>
       {mismatch && (
         <StatusBadge
-          icon={AlertTriangle}
+          icon={TriangleAlert}
           label={t('Response model: {{model}}', {
             model: props.observation.returned_model,
           })}

@@ -39,7 +39,7 @@ import {
   ArrowRightLeft,
   Copy,
   Link,
-  Loader2,
+  LoaderCircle,
 } from '@/components/ui/hugeicon-adapter'
 import {
   Tooltip,
@@ -166,7 +166,7 @@ export function DataTableRowActions<TData>({
 
   let statusIcon = <Power className='size-4' />
   if (isTogglingStatus) {
-    statusIcon = <Loader2 className='size-4 animate-spin' />
+    statusIcon = <LoaderCircle className='size-4 animate-spin' />
   } else if (isEnabled) {
     statusIcon = <PowerOff className='size-4' />
   }

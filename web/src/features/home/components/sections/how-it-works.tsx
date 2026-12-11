@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Settings, Zap, BarChart3 } from '@/components/ui/hugeicon-adapter'
+import { SlidersHorizontal, Zap, BarChart3 } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
@@ -34,7 +34,7 @@ export function HowItWorks() {
       ),
       // 三步上手的图标属于「强调型功能入口」：24px（规范 §2.2 强调档），
       // 与「核心功能」四宫格入口同档。64px 容器里放 32px 会盖过标题层级。
-      icon: <Settings className='size-6' />,
+      icon: <SlidersHorizontal className='size-6' />,
     },
     {
       num: '2',

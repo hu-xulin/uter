@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Eye, EyeOff, Loader2 } from '@/components/ui/hugeicon-adapter'
+import { Eye, EyeOff, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -157,7 +157,7 @@ export function SecretTextarea({
           className='text-muted-foreground hover:text-foreground absolute top-3 right-2 size-(--ds-icon-sm) disabled:opacity-60'
         >
           {isRevealing ? (
-            <Loader2 className='size-4 animate-spin' />
+            <LoaderCircle className='size-4 animate-spin' />
           ) : isUncovered ? (
             <EyeOff className='size-4' />
           ) : (

@@ -49,7 +49,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  Loader2,
+  LoaderCircle,
   QrCode,
   Smartphone,
   XCircle,
@@ -261,7 +261,7 @@ export function CnPayWebDialog({
     return (
       <div className='bg-muted/30 flex w-full flex-col items-center gap-3 rounded-lg border p-6'>
         {loading ? (
-          <Loader2 className='text-muted-foreground h-8 w-8 animate-spin' />
+          <LoaderCircle className='text-muted-foreground h-8 w-8 animate-spin' />
         ) : (
           <QrCode className='text-muted-foreground h-8 w-8' />
         )}
@@ -315,7 +315,7 @@ export function CnPayWebDialog({
           )}
           {!done && qrContent && !error && (
             <div className='text-muted-foreground flex items-center gap-1.5 text-xs'>
-              <Loader2 className='h-4 w-4 animate-spin' />
+              <LoaderCircle className='h-4 w-4 animate-spin' />
               {t('Waiting for payment confirmation...')}
             </div>
           )}

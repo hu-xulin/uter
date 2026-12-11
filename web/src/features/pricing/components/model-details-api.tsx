@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronRight, Gauge, KeyRound, ScrollText, Sigma } from '@/components/ui/hugeicon-adapter'
+import { ChevronRight, Activity, Key, ScrollText, Sigma } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BundledLanguage } from 'shiki/bundle/web'
@@ -674,7 +674,7 @@ function RateLimitsSection(props: { model: PricingModel }) {
 
   return (
     <section>
-      <SectionTitle icon={Gauge}>{t('Rate limits')}</SectionTitle>
+      <SectionTitle icon={Activity}>{t('Rate limits')}</SectionTitle>
       <StaticDataTable
         className={tableStyles.sectionContainer}
         headerRowClassName={tableStyles.mutedHeaderRow}
@@ -729,7 +729,7 @@ function AuthSection() {
   const { t } = useTranslation()
   return (
     <section>
-      <SectionTitle icon={KeyRound}>{t('Authentication')}</SectionTitle>
+      <SectionTitle icon={Key}>{t('Authentication')}</SectionTitle>
       <div className='border-border/60 bg-muted/20 flex items-start gap-2 rounded-lg border p-3'>
         <ChevronRight className='text-muted-foreground mt-0.5 size-4 shrink-0' />
         <div className='space-y-1.5 text-sm'>

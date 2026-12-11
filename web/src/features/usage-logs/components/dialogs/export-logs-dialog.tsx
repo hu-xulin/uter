@@ -23,7 +23,7 @@ import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useStatus } from '@/hooks/use-status'
 import dayjs from '@/lib/dayjs'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -181,7 +181,7 @@ export function ExportLogsDialog() {
             disabled={!canExport}
             aria-busy={exporting}
           >
-            {exporting && <Loader2 className='animate-spin' />}
+            {exporting && <LoaderCircle className='animate-spin' />}
             {t('Export')}
           </Button>
         </>

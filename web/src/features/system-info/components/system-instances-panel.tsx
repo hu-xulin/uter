@@ -26,8 +26,8 @@ import { ErrorState } from '@/components/error-state'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
-  AlertTriangle,
-  Loader2,
+  TriangleAlert,
+  LoaderCircle,
   RefreshCw,
   ServerCog,
   Trash2,
@@ -305,7 +305,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                                 variant='outline'
                                 className='border-warning-soft bg-warning-soft text-warning dark:border-warning/30 dark:text-warning-soft-foreground'
                               >
-                                <AlertTriangle
+                                <TriangleAlert
                                   className='size-4'
                                   aria-hidden='true'
                                 />
@@ -455,7 +455,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                               aria-label={t('Delete stale instance')}
                             >
                               {isDeletingThisInstance ? (
-                                <Loader2
+                                <LoaderCircle
                                   className='size-4 animate-spin'
                                   aria-hidden='true'
                                 />
@@ -657,7 +657,7 @@ export function SystemInstancesPanel() {
                 }
               >
                 {deleteStaleInstancesMutation.isPending ? (
-                  <Loader2
+                  <LoaderCircle
                     data-icon='inline-start'
                     className='size-4.5 animate-spin'
                     aria-hidden='true'

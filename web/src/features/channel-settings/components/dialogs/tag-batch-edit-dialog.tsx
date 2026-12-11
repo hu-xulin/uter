@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, AlertCircle } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle, AlertCircle } from '@/components/ui/hugeicon-adapter'
 import { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -208,7 +208,7 @@ export function TagBatchEditDialog({
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
               {isSaving ? (
-                <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
               ) : null}
               {isSaving ? t('Saving...') : t('Save Changes')}
             </Button>
@@ -218,7 +218,7 @@ export function TagBatchEditDialog({
     >
       {isLoading ? (
         <div className='flex items-center justify-center py-12'>
-          <Loader2 className='text-muted-foreground h-8 w-8 animate-spin' />
+          <LoaderCircle className='text-muted-foreground h-8 w-8 animate-spin' />
         </div>
       ) : (
         <div className='space-y-4 py-4'>

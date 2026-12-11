@@ -45,7 +45,7 @@ import {
   CalendarClock,
   CreditCard,
   RefreshCw,
-  Settings2,
+  Wrench,
 } from '@/components/ui/hugeicon-adapter'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
@@ -310,7 +310,7 @@ export function SubscriptionsMutateDrawer({
             <SideDrawerSection>
               <h3 className='flex items-center gap-2 text-lg font-semibold'>
                 <IconBadge tone='info' size='xs'>
-                  <Settings2 />
+                  <Wrench />
                 </IconBadge>
                 {t('Basic Info')}
               </h3>

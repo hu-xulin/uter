@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { KeyRound } from '@/components/ui/hugeicon-adapter'
+import { Key } from '@/components/ui/hugeicon-adapter'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -37,7 +37,7 @@ export function ChannelApiAccessSection(props: ChannelApiAccessSectionProps) {
       <SideDrawerSectionHeader
         title={t('Credentials')}
         description={t('Authentication')}
-        icon={<KeyRound className='h-4 w-4' aria-hidden='true' />}
+        icon={<Key className='h-4 w-4' aria-hidden='true' />}
         iconTone='success'
       />
       {props.children}

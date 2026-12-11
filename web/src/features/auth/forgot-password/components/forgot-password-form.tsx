@@ -33,7 +33,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { ArrowRight, Loader2 } from '@/components/ui/hugeicon-adapter'
+import { ArrowRight, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { sendPasswordResetEmail } from '@/features/auth/api'
 import {
@@ -126,7 +126,7 @@ export function ForgotPasswordForm({
           {isActive
             ? t('Resend ({{seconds}}s)', { seconds: secondsLeft })
             : t('Send reset email')}
-          {isLoading ? <Loader2 className='animate-spin' /> : <ArrowRight />}
+          {isLoading ? <LoaderCircle className='animate-spin' /> : <ArrowRight />}
         </Button>
 
         {isTurnstileEnabled && (

@@ -23,7 +23,7 @@ import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import {
@@ -241,7 +241,7 @@ export function FetchModelsDialog({
   } else if (isFetching) {
     dialogBody = (
       <div className='flex items-center justify-center py-12'>
-        <Loader2 className='text-muted-foreground h-8 w-8 animate-spin' />
+        <LoaderCircle className='text-muted-foreground h-8 w-8 animate-spin' />
       </div>
     )
   } else if (fetchedModels.length === 0 && !hasUnlistedModels) {
@@ -288,7 +288,7 @@ export function FetchModelsDialog({
               {t('Cancel')}
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
-              {isSaving && <Loader2 className='h-4.5 w-4.5 animate-spin' />}
+              {isSaving && <LoaderCircle className='h-4.5 w-4.5 animate-spin' />}
               {isSaving ? t('Saving...') : t('Save Models')}
             </Button>
           </>

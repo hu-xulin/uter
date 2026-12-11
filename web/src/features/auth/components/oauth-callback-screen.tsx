@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Loader2, Send, Shield, UserRound, type LucideIcon } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle, Send, Shield, Users, type LucideIcon } from '@/components/ui/hugeicon-adapter'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -62,7 +62,7 @@ export function OAuthCallbackScreen({
     return (
       providerDictionary[normalized] || {
         label: 'account',
-        Icon: UserRound,
+        Icon: Users,
       }
     )
   }, [provider])
@@ -110,7 +110,7 @@ export function OAuthCallbackScreen({
 
         <div className='space-y-4 text-center'>
           <div className='flex items-center justify-center gap-2 text-sm font-medium'>
-            <Loader2 className='h-4 w-4 animate-spin' />
+            <LoaderCircle className='h-4 w-4 animate-spin' />
             <span>{t('Processing OAuth response...')}</span>
           </div>
           <p className='text-muted-foreground text-sm'>{secondaryNote}</p>

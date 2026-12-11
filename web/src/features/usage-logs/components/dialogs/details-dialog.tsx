@@ -44,16 +44,16 @@ import {
   Copy,
   Check,
   Route,
-  Settings2,
-  AlertTriangle,
+  Wrench,
+  TriangleAlert,
   Headphones,
   Monitor,
   Cloud,
-  Globe,
+  Languages,
   ShieldCheck,
   UserCog,
   Info,
-  LogIn,
+  PowerOff,
 } from '@/components/ui/hugeicon-adapter'
 import { Label } from '@/components/ui/label'
 import { DynamicPricingBreakdown } from '@/features/pricing/components/dynamic-pricing-breakdown'
@@ -781,7 +781,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
               label={t('IP Address')}
               value={
                 <span className='flex items-center gap-1'>
-                  <Globe className='text-warning size-4' aria-hidden='true' />
+                  <Languages className='text-warning size-4' aria-hidden='true' />
                   {props.log.ip}
                 </span>
               }
@@ -877,7 +877,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         ) : null}
         {props.isAdmin && other?.admin_info?.quota_saturation && (
           <DetailSection
-            icon={<AlertTriangle className='size-4' aria-hidden='true' />}
+            icon={<TriangleAlert className='size-4' aria-hidden='true' />}
             label={t('Quota clamped')}
             variant='danger'
           >
@@ -912,7 +912,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Reject reason (admin only) */}
         {props.isAdmin && adminInfo?.reject_reason && (
           <DetailSection
-            icon={<AlertTriangle className='size-4' aria-hidden='true' />}
+            icon={<TriangleAlert className='size-4' aria-hidden='true' />}
             label={t('Reject Reason')}
             variant='danger'
           >
@@ -923,7 +923,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Violation fee info */}
         {isViolation && other && (
           <DetailSection
-            icon={<AlertTriangle className='size-4' aria-hidden='true' />}
+            icon={<TriangleAlert className='size-4' aria-hidden='true' />}
             label={t('Violation Fee')}
             variant='danger'
           >
@@ -1122,7 +1122,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Login audit info (type=7) */}
         {isLogin && loginAuditFields.length > 0 && (
           <DetailSection
-            icon={<LogIn className='size-4' aria-hidden='true' />}
+            icon={<PowerOff className='size-4' aria-hidden='true' />}
             iconTone='info'
             label={t('Login Info')}
           >
@@ -1386,7 +1386,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Param override */}
         {other?.po && Array.isArray(other.po) && other.po.length > 0 && (
           <DetailSection
-            icon={<Settings2 className='size-4' aria-hidden='true' />}
+            icon={<Wrench className='size-4' aria-hidden='true' />}
             iconTone='chart-3'
             label={`${t('Param Override')} (${other.po.length})`}
           >

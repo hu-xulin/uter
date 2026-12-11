@@ -35,7 +35,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { SecureVerificationDialog } from '@/features/auth/secure-verification'
 import { changeAccountPassword } from '@/features/profile/api'
 import { accountPasswordSchema } from '@/lib/password-policy'
@@ -177,7 +177,7 @@ export function ChangePasswordDialog(props: ChangePasswordDialogProps) {
               disabled={security.pending}
             >
               {security.pending && (
-                <Loader2 className='size-4.5 animate-spin' />
+                <LoaderCircle className='size-4.5 animate-spin' />
               )}
               {title}
             </Button>

@@ -69,7 +69,7 @@ export function isUterCustomWizardChannel(type: number | null | undefined) {
 /**
  * Uter-owned branded channels whose "fetch prices" preview shows the full
  * six-price grid (vendor official / Uter official / channel original /
- * channel sale / discount rate / billing expression) instead of the legacy
+ * channel sale / Uter purchase price / channel discount) instead of the legacy
  * four-column table.
  *
  * Uter-Router (1002) writes the same six price identities as Uter-Claude (1003)

@@ -27,7 +27,7 @@ import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import {
-  Loader2,
+  LoaderCircle,
   RefreshCw,
   Trash2,
   Power,
@@ -428,7 +428,7 @@ export function MultiKeyManageDialog({
           <div className='min-h-0 flex-1 overflow-auto rounded-md border'>
             {isLoading && (
               <div className='flex items-center justify-center py-12'>
-                <Loader2 className='text-muted-foreground h-8 w-8 animate-spin' />
+                <LoaderCircle className='text-muted-foreground h-8 w-8 animate-spin' />
               </div>
             )}
             {!isLoading && keys.length === 0 && (

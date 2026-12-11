@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -192,7 +192,7 @@ export function PaymentConfirmDialog({
             onClick={onConfirm}
             disabled={processing || calculating || amountInvalid}
           >
-            {processing && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
+            {processing && <LoaderCircle className='mr-2 h-4 w-4 animate-spin' />}
             {t('Confirm Payment')}
           </AlertDialogAction>
         </AlertDialogFooter>

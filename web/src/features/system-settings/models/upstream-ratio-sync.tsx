@@ -25,7 +25,7 @@ import { ErrorState } from '@/components/error-state'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
-  AlertTriangle,
+  TriangleAlert,
   CheckSquare,
   RefreshCcw,
 } from '@/components/ui/hugeicon-adapter'
@@ -568,7 +568,7 @@ export function UpstreamRatioSync() {
     <div className='flex h-full min-h-0 flex-col gap-3'>
       {skippedModels.length > 0 && (
         <Alert className='border-warning/40 bg-warning-soft text-warning dark:text-warning-soft-foreground'>
-          <AlertTriangle aria-hidden='true' />
+          <TriangleAlert aria-hidden='true' />
           <AlertTitle>
             {t('{{count}} models need manual pricing', {
               count: skippedModels.length,

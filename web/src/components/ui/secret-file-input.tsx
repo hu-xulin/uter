@@ -42,7 +42,7 @@ import {
   Eye,
   EyeOff,
   FileKey2,
-  Loader2,
+  LoaderCircle,
   X,
 } from '@/components/ui/hugeicon-adapter'
 import { isMaskedSecret } from '@/lib/secret'
@@ -292,7 +292,7 @@ export function SecretFileInput({
             >
               {isRevealing ? (
                 <>
-                  <Loader2 className='size-4.5 animate-spin' />
+                  <LoaderCircle className='size-4.5 animate-spin' />
                   {t('Revealing...')}
                 </>
               ) : isUncovered || (!isMasked && revealed) ? (

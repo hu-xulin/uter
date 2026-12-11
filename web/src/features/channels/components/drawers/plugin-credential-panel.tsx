@@ -25,7 +25,7 @@ import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { KeyRound, LogIn, UserPlus } from '@/components/ui/hugeicon-adapter'
+import { Key, PowerOff, UserPlus } from '@/components/ui/hugeicon-adapter'
 import {
   Item,
   ItemActions,
@@ -85,7 +85,7 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
   // A single-key channel replaces its account, or adds one and becomes a
   // multi-key channel.
   const canSwitch = loggedIn && !props.multiKey
-  const LoginIcon = loggedIn ? UserPlus : LogIn
+  const LoginIcon = loggedIn ? UserPlus : PowerOff
 
   let list
   if (query.isPending) {
@@ -102,7 +102,7 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
   } else if (items.length === 0) {
     list = (
       <EmptyState
-        icon={KeyRound}
+        icon={Key}
         title={t('Not logged in')}
         description={t('Log in to start using this channel.')}
         bordered
@@ -148,7 +148,7 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
               disabled={props.disabled}
               onClick={() => props.onLogin(null)}
             >
-              <LogIn data-icon='inline-start' />
+              <PowerOff data-icon='inline-start' />
               {t('Switch account')}
             </Button>
           )}

@@ -35,7 +35,7 @@ import {
 import {
   Plus,
   MoreHorizontal,
-  Settings2,
+  Wrench,
   Trash2,
   Tags,
   TestTube,
@@ -269,7 +269,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Repair Channel Consistency')}
               <DropdownMenuShortcut>
-                <Settings2 className='h-4 w-4' />
+                <Wrench className='h-4 w-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 

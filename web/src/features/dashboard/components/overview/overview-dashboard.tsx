@@ -39,7 +39,7 @@ import {
   CircleDollarSign,
   Copy,
   FileText,
-  KeyRound,
+  Key,
   ListChecks,
   RadioTower,
   ShieldCheck,
@@ -526,7 +526,7 @@ export function OverviewDashboard() {
         title: t('Create API Key'),
         description: t('Create a key for your app or service'),
         to: '/keys',
-        icon: KeyRound,
+        icon: Key,
         completed: Boolean(preferredKey),
       },
       {
@@ -553,7 +553,7 @@ export function OverviewDashboard() {
         title: t('API Keys'),
         description: t('Create a key for your app or service'),
         to: '/keys',
-        icon: KeyRound,
+        icon: Key,
       },
       {
         title: t('Channels'),
@@ -701,7 +701,7 @@ export function OverviewDashboard() {
                               {t('Hide setup guide')}
                             </Button>
                             <Button size='sm' render={<Link to='/keys' />}>
-                              <KeyRound data-icon='inline-start' />
+                              <Key data-icon='inline-start' />
                               {t('Create API Key')}
                             </Button>
                           </div>

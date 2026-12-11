@@ -43,7 +43,7 @@ import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import {
   Download,
-  Loader2,
+  LoaderCircle,
   RefreshCcw,
   Terminal,
 } from '@/components/ui/hugeicon-adapter'
@@ -185,7 +185,7 @@ export function ViewLogsDialog({
   if (isLoadingContainers || isLoadingLogs) {
     logsContent = (
       <div className='flex items-center justify-center py-8'>
-        <Loader2 className='text-muted-foreground size-8 animate-spin' />
+        <LoaderCircle className='text-muted-foreground size-8 animate-spin' />
       </div>
     )
   } else if (containers.length === 0) {
@@ -250,7 +250,7 @@ export function ViewLogsDialog({
             disabled={isFetchingLogs || isFetchingContainers}
           >
             {isFetchingLogs || isFetchingContainers ? (
-              <Loader2 className='h-4 w-4 animate-spin' />
+              <LoaderCircle className='h-4 w-4 animate-spin' />
             ) : (
               <RefreshCcw className='h-4 w-4' />
             )}

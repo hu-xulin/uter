@@ -54,7 +54,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  AlertTriangle,
+  TriangleAlert,
   ChevronDown,
   ChevronUp,
   Plus,
@@ -224,7 +224,7 @@ function GroupSection(props: GroupSectionProps) {
             </span>
             {!isKnownGroup && (
               <StatusBadge variant='danger' copyable={false}>
-                <AlertTriangle className='size-4.5' />
+                <TriangleAlert className='size-4.5' />
                 {t('Not in pricing table')}
               </StatusBadge>
             )}
@@ -313,7 +313,7 @@ function GroupSection(props: GroupSectionProps) {
                   />
                   {rule.targetGroup &&
                     !props.groupOptions.includes(rule.targetGroup) && (
-                      <AlertTriangle
+                      <TriangleAlert
                         className='text-destructive h-4 w-4 shrink-0'
                         aria-label={t('Not in pricing table')}
                       />

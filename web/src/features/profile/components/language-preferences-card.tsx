@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Languages, Loader2 } from '@/components/ui/hugeicon-adapter'
+import { Languages, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -135,7 +135,7 @@ export function LanguagePreferencesCard(props: LanguagePreferencesCardProps) {
             placeholder={t('Select language')}
           />
           {saving && (
-            <Loader2 className='text-muted-foreground size-4 animate-spin' />
+            <LoaderCircle className='text-muted-foreground size-4 animate-spin' />
           )}
         </div>
       </div>

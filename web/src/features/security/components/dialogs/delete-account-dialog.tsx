@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useNavigate } from '@tanstack/react-router'
-import { AlertTriangle } from '@/components/ui/hugeicon-adapter'
+import { TriangleAlert } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useId, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -97,7 +97,7 @@ export function DeleteAccountDialog(props: DeleteAccountDialogProps) {
         handleConfirm={handleDelete}
       >
         <Alert variant='destructive'>
-          <AlertTriangle className='size-4.5' />
+          <TriangleAlert className='size-4.5' />
           <AlertDescription>
             {t('Warning: This action is permanent and irreversible!')}
           </AlertDescription>

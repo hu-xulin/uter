@@ -40,7 +40,7 @@ import {
 import { Button } from '@/components/ui/button'
 import {
   CircleCheck,
-  Palette,
+  Sun,
   RotateCcw,
 } from '@/components/ui/hugeicon-adapter'
 import {
@@ -98,7 +98,7 @@ export function ConfigDrawer() {
           />
         }
       >
-        <Palette className='size-4.5' aria-hidden='true' />
+        <Sun className='size-4.5' aria-hidden='true' />
       </SheetTrigger>
       <SheetContent className={sideDrawerContentClassName('sm:max-w-md')}>
         <SheetHeader className={sideDrawerHeaderClassName()}>

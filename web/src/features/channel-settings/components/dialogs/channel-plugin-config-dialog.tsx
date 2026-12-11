@@ -42,7 +42,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { resolveLocalizedText } from '@/lib/localized-text'
@@ -290,7 +290,7 @@ export function ChannelPluginConfigDialog(
         ))}
         <Button type='button' onClick={submitFields} disabled={busy}>
           {busy ? (
-            <Loader2 className='animate-spin' aria-hidden='true' />
+            <LoaderCircle className='animate-spin' aria-hidden='true' />
           ) : null}
           {t('Continue')}
         </Button>
@@ -330,7 +330,7 @@ export function ChannelPluginConfigDialog(
         </div>
         <Button type='button' onClick={submitCallback} disabled={busy}>
           {busy ? (
-            <Loader2 className='animate-spin' aria-hidden='true' />
+            <LoaderCircle className='animate-spin' aria-hidden='true' />
           ) : null}
           {t('Continue')}
         </Button>
@@ -427,7 +427,7 @@ export function ChannelPluginConfigDialog(
                 disabled={busy}
               >
                 {busy ? (
-                  <Loader2 className='animate-spin' aria-hidden='true' />
+                  <LoaderCircle className='animate-spin' aria-hidden='true' />
                 ) : null}
                 {t('Sign in')}
               </Button>

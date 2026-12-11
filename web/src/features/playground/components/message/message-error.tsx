@@ -42,8 +42,8 @@ For commercial licensing, please contact support@uter.ai
 */
 import {
   AlertCircle,
-  AlertTriangle,
-  Settings,
+  TriangleAlert,
+  SlidersHorizontal,
 } from '@/components/ui/hugeicon-adapter'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -87,7 +87,7 @@ export function MessageError({
 
     return (
       <Alert variant='default' className={className}>
-        <AlertTriangle className='text-warning' />
+        <TriangleAlert className='text-warning' />
         <AlertTitle>{t('Model Price Not Configured')}</AlertTitle>
         <AlertDescription className='space-y-2'>
           <p>{content}</p>
@@ -104,7 +104,7 @@ export function MessageError({
                 })
               }
             >
-              <Settings className='h-4.5 w-4.5' />
+              <SlidersHorizontal className='h-4.5 w-4.5' />
               {t('Go to Settings')}
             </Button>
           )}

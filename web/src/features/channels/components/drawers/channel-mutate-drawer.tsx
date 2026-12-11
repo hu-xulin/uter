@@ -66,7 +66,7 @@ import {
   Puzzle,
   ChevronDown,
   ClipboardPaste,
-  Loader2,
+  LoaderCircle,
   Server,
   Sparkles,
   Trash2,
@@ -77,7 +77,6 @@ import {
   RefreshCw,
   Code,
   Route,
-  Settings,
   SlidersHorizontal,
   Wand2,
 } from '@/components/ui/hugeicon-adapter'
@@ -3370,7 +3369,7 @@ export function ChannelMutateDrawer({
                         )
                       }
                     >
-                      <Settings className='h-4 w-4' aria-hidden='true' />
+                      <SlidersHorizontal className='h-4 w-4' aria-hidden='true' />
                       {t('Configure Models')}
                     </Button>
                   </div>
@@ -4732,7 +4731,7 @@ export function ChannelMutateDrawer({
                                 >
                                   {isChannelKeyLoading ||
                                   verification.isActive ? (
-                                    <Loader2 className='h-4 w-4 animate-spin' />
+                                    <LoaderCircle className='h-4 w-4 animate-spin' />
                                   ) : (
                                     <Eye className='h-4 w-4' />
                                   )}
@@ -4789,7 +4788,7 @@ export function ChannelMutateDrawer({
                           }
                         >
                           {isCodexCredentialRefreshing ? (
-                            <Loader2 className='h-4 w-4 animate-spin' />
+                            <LoaderCircle className='h-4 w-4 animate-spin' />
                           ) : (
                             <RefreshCw className='h-4 w-4' />
                           )}
@@ -5034,7 +5033,7 @@ export function ChannelMutateDrawer({
               <CardHeading
                 status={configuration.blocks.requestProcessing}
                 title={t('Request processing')}
-                icon={<Settings className='size-4' />}
+                icon={<SlidersHorizontal className='size-4' />}
               />
               <fieldset
                 disabled={sensitiveLocked}
@@ -5069,7 +5068,7 @@ export function ChannelMutateDrawer({
               <CardHeading
                 status={configuration.blocks.extraSettings}
                 title={t('Channel Extra Settings')}
-                icon={<Settings className='size-4' />}
+                icon={<SlidersHorizontal className='size-4' />}
               />
               <fieldset
                 disabled={sensitiveLocked}
@@ -5329,7 +5328,7 @@ export function ChannelMutateDrawer({
                   (isEditing && !channelData?.data)
                 }
               >
-                {isSubmitting && <Loader2 className='h-4 w-4 animate-spin' />}
+                {isSubmitting && <LoaderCircle className='h-4 w-4 animate-spin' />}
                 {submitLabel}
               </Button>
             )}

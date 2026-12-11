@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Loader2 } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -91,7 +91,7 @@ export function CopyChannelDialog({
             {t('Cancel')}
           </Button>
           <Button onClick={handleCopy} disabled={isCopying}>
-            {isCopying && <Loader2 className='h-4.5 w-4.5 animate-spin' />}
+            {isCopying && <LoaderCircle className='h-4.5 w-4.5 animate-spin' />}
             {isCopying ? t('Copying...') : t('Copy Channel')}
           </Button>
         </>

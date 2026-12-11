@@ -45,7 +45,7 @@ import {
 } from '@/components/ui/empty'
 import {
   Layers3,
-  Loader2,
+  LoaderCircle,
   Pencil,
   Plus,
   RefreshCcw,
@@ -167,7 +167,7 @@ export function PrefillGroupManagementDialog({
   if (isLoading) {
     groupsContent = (
       <div className='flex flex-col items-center justify-center gap-2 py-12 text-center'>
-        <Loader2 className='text-muted-foreground size-8 animate-spin' />
+        <LoaderCircle className='text-muted-foreground size-8 animate-spin' />
         <p className='text-muted-foreground text-sm'>
           {t('Fetching prefill groups...')}
         </p>
@@ -426,7 +426,7 @@ export function PrefillGroupManagementDialog({
               disabled={isFetching}
             >
               {isFetching ? (
-                <Loader2 className='h-4.5 w-4.5 animate-spin' />
+                <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
               ) : (
                 <RefreshCcw className='h-4.5 w-4.5' />
               )}

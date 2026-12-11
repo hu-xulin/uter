@@ -41,7 +41,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Check, Copy, Loader2 } from '@/components/ui/hugeicon-adapter'
+import { Check, Copy, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import {
   Popover,
@@ -96,7 +96,7 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
   let copyIcon = <Copy className='size-4' />
   let copyTooltip = t('Copy API key')
   if (isLoading) {
-    copyIcon = <Loader2 className='size-4 animate-spin' />
+    copyIcon = <LoaderCircle className='size-4 animate-spin' />
     copyTooltip = t('Loading...')
   } else if (isCopied) {
     copyIcon = <Check className='text-success size-4' />
@@ -117,7 +117,7 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
             <p className='text-muted-foreground text-sm'>{t('Full API Key')}</p>
             {isLoading ? (
               <div className='flex items-center gap-2 py-2'>
-                <Loader2 className='size-4 animate-spin' />
+                <LoaderCircle className='size-4 animate-spin' />
                 <span className='text-muted-foreground text-xs'>
                   {t('Loading...')}
                 </span>

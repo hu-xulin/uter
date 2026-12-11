@@ -55,10 +55,10 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  Gauge,
+  Activity,
   Info,
-  Loader2,
-  Settings,
+  LoaderCircle,
+  SlidersHorizontal,
   Trash2,
 } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
@@ -965,9 +965,9 @@ function ChannelTestDialogContent({
                 }
               >
                 {isTestingModel ? (
-                  <Loader2 className='size-4 animate-spin' />
+                  <LoaderCircle className='size-4 animate-spin' />
                 ) : (
-                  <Gauge className='size-4' />
+                  <Activity className='size-4' />
                 )}
               </TooltipTrigger>
               <TooltipContent>{t('Test Connection')}</TooltipContent>
@@ -1205,7 +1205,7 @@ function TestStatusCell({ result }: { result?: TestResult }) {
   if (result.status === 'testing') {
     return (
       <StatusBadge variant='info' copyable={false}>
-        <Loader2 className='size-4 shrink-0 animate-spin' />
+        <LoaderCircle className='size-4 shrink-0 animate-spin' />
         <span className='min-w-0 truncate'>{t('Testing...')}</span>
       </StatusBadge>
     )
@@ -1238,7 +1238,7 @@ function TestResultCell({
   if (result.status === 'testing') {
     return (
       <div className='text-muted-foreground flex min-w-0 items-center gap-2 text-sm'>
-        <Loader2 className='size-4 shrink-0 animate-spin' />
+        <LoaderCircle className='size-4 shrink-0 animate-spin' />
         <span className='truncate'>{t('Testing...')}</span>
       </div>
     )
@@ -1300,7 +1300,7 @@ function FailureResultContent({
               window.open('/system-settings/billing/model-pricing', '_blank')
             }
           >
-            <Settings className='size-4 shrink-0' />
+            <SlidersHorizontal className='size-4 shrink-0' />
             {t('Go to Settings')}
           </Button>
         )}

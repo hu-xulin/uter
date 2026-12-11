@@ -19,7 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity,
-  AlertTriangle,
+  TriangleAlert,
   CheckCircle2,
   Clock3,
   Hourglass,
@@ -127,7 +127,7 @@ export function PriceUpdateOverviewPanel() {
           <Metric
             label={t('Failed')}
             value={data.failed_runs + data.blocked_runs + data.invalidated_runs}
-            icon={<AlertTriangle className='size-4' aria-hidden='true' />}
+            icon={<TriangleAlert className='size-4' aria-hidden='true' />}
             tone='danger'
           />
           <Metric

@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import {
   ChevronDown,
-  Loader2,
+  LoaderCircle,
   X as Cross2Icon,
 } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
@@ -325,7 +325,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
       onClick={props.onSearch}
       disabled={props.searchLoading}
     >
-      {props.searchLoading && <Loader2 className='animate-spin' />}
+      {props.searchLoading && <LoaderCircle className='animate-spin' />}
       {t('Search')}
     </Button>
   ) : null

@@ -46,7 +46,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import {
-  AlertTriangle,
+  TriangleAlert,
   Check,
   ChevronsUpDown,
 } from '@/components/ui/hugeicon-adapter'
@@ -180,7 +180,7 @@ export function ApiKeyGroupCombobox({
             )}
             {selectedOption?.warning && (
               <span className='text-warning flex items-center gap-1 truncate text-xs'>
-                <AlertTriangle aria-hidden='true' className='size-4 shrink-0' />
+                <TriangleAlert aria-hidden='true' className='size-4 shrink-0' />
                 <span className='truncate'>{selectedOption.warning}</span>
               </span>
             )}
@@ -273,7 +273,7 @@ export function ApiKeyGroupCombobox({
                       )}
                       {option.warning && (
                         <span className='text-warning flex items-center gap-1 text-xs'>
-                          <AlertTriangle
+                          <TriangleAlert
                             aria-hidden='true'
                             className='size-4 shrink-0'
                           />

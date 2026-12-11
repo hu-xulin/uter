@@ -68,7 +68,7 @@ import {
   ChevronDown,
   ChevronUp,
   RotateCcw,
-  AlertTriangle,
+  TriangleAlert,
 } from '@/components/ui/hugeicon-adapter'
 import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -874,7 +874,7 @@ function ResetCreditsPanel(props: {
 
       {!canReset ? (
         <Alert>
-          <AlertTriangle />
+          <TriangleAlert />
           <AlertTitle>{t('No reset credits available')}</AlertTitle>
           <AlertDescription>
             {t('The reset request stays disabled until a credit is available.')}
@@ -892,7 +892,7 @@ function ResetCreditsPanel(props: {
 
       {props.resetErrorMessage ? (
         <Alert variant='destructive'>
-          <AlertTriangle />
+          <TriangleAlert />
           <AlertTitle>{t('Reset failed')}</AlertTitle>
           <AlertDescription>{props.resetErrorMessage}</AlertDescription>
         </Alert>

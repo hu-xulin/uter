@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronDown, Settings } from '@/components/ui/hugeicon-adapter'
+import { ChevronDown, SlidersHorizontal } from '@/components/ui/hugeicon-adapter'
 /*
 Copyright (C) 2023-2026 Uter.ai
 
@@ -68,7 +68,7 @@ export function ChannelAdvancedSection(props: ChannelAdvancedSectionProps) {
       >
         <div className='flex items-start gap-3'>
           <span className='bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md'>
-            <Settings className='h-4 w-4' aria-hidden='true' />
+            <SlidersHorizontal className='h-4 w-4' aria-hidden='true' />
           </span>
           <div className='flex flex-col gap-0.5'>
             <div className='text-sm font-semibold'>
