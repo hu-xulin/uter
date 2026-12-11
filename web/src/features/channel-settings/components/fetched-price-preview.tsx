@@ -35,16 +35,11 @@ import {
   officialUnavailableI18nKey,
   resolveBillingExpressionDisplay,
   resolveDisplayPerUnitUSD,
-  resolveInternalExpressionDisplay,
   resolveOfficialDisplayTier,
 } from '../lib/official-price-display'
 import { formatPurchaseCost } from '../lib/purchase-cost-display'
-import {
-  priceBasisI18nKey,
-  usesRouterPriceNames,
-} from '../lib/router-price-labels'
+import { priceBasisI18nKey } from '../lib/router-price-labels'
 import type {
-  ChannelInternalPricingView,
   ChannelModelPricingRecord,
   ChannelOfficialPricingTier,
   ChannelOfficialPricingView,
@@ -53,7 +48,7 @@ import type {
 
 type FetchedPricePreviewProps = {
   channelId: number
-  /** 1002/1003/1004/1005 品牌渠道展示多价列；优特-Router 专享五价顺序。 */
+  /** 1002/1003/1004/1005 品牌渠道统一六列：官网原价/渠道原价/优特原价/渠道售价/优特进价/折扣比例。 */
   channelType?: number
   modelMapping?: string
   models?: string[]
@@ -268,163 +263,43 @@ function discountRateLabel(
   return `${formatRate(inputRate)} / ${formatRate(outputRate)}`
 }
 
-/**
- * 优特售价（⑥）：本渠道已保存的销售价，是定价规则的产物，不是目录价。
- * 优先消费 internal 表达式首档系数（USD/1M），非表达式模式回退到平面
- * per-unit 金额。缺值显示不可用，绝不用渠道售价或原价顶替。
- */
-function internalPriceLabel(
-  internal: ChannelInternalPricingView | undefined,
-  t: (key: string) => string
-): string {
-  if (!internal) return t('Not available')
-  if (
-    typeof internal.per_call_usd === 'number' ||
-    typeof internal.per_second_usd === 'number' ||
-    typeof internal.per_minute_usd === 'number'
-  ) {
-    const amount =
-      internal.per_call_usd ?? internal.per_second_usd ?? internal.per_minute_usd
-    let unit = 'per_minute'
-    if (typeof internal.per_call_usd === 'number') {
-      unit = 'per_call'
-    } else if (typeof internal.per_second_usd === 'number') {
-      unit = 'per_second'
-    }
-    return `${formatUsd(amount)} · ${unitLabel(unit, t)}`
-  }
-  const parsed = resolveInternalExpressionDisplay(internal)
-  if (parsed.status === 'missing') return t('Not available')
-  if (parsed.status === 'unsupported') return t('Expression is not executable')
-  const coefficient = (label: string) =>
-    parsed.dimensions.find((dimension) => dimension.label === label)?.coefficient
-  const input = coefficient('input')
-  const output = coefficient('completion')
-  if (input === undefined && output === undefined) {
-    return t('Executable expression')
-  }
-  return tokenPriceLabel(
-    {
-      input_per_million_usd: input,
-      output_per_million_usd: output,
-      cache_per_million_usd: coefficient('cache read'),
-      create_cache_per_million_usd: coefficient('cache write'),
-      create_cache_1h_per_million_usd: coefficient('cache write 1h'),
-      create_cache_12h_per_million_usd: coefficient('cache write 12h'),
-      image_input_per_million_usd: coefficient('image input'),
-      image_output_per_million_usd: coefficient('image output'),
-      image_cache_per_million_usd: coefficient('image cache'),
-      audio_input_per_million_usd: coefficient('audio input'),
-      audio_output_per_million_usd: coefficient('audio output'),
-    },
-    t
-  )
-}
-
 type SixPricePreviewTableProps = {
   items: ChannelModelPricingRecord[]
   channelType?: number | null
-}/**
- * 品牌渠道价格预览表。优特-Router 只需要官网原价、渠道原价、优特原价、
- * 渠道售价、优特进价五类价格；其余品牌渠道继续展示原有的多价 + 折扣 + 表达式列。
+}
+
+/**
+ * 品牌渠道价格预览表：优特-Router / Bailian / Claude / GPT 共用同一套列口径。
+ *
+ * 列顺序按运营最终裁决固定为六列：
+ *   ① 官网原价（单独从大模型官网获取）
+ *   ② 渠道原价
+ *   ③ 优特原价
+ *   ④ 渠道售价
+ *   ⑤ 优特进价
+ *   ⑥ 折扣比例（渠道售价 ÷ 渠道原价 × 10，中文按「折」展示）
+ *
+ * ⑥优特售价（定价规则产物）与计费表达式不进入本预览表：前者只有价格落库后
+ * 才有意义，目录预览行的 internal 只是上游报价的派生值，展示出来会让运营误判
+ * 规则已生效；后者是诊断信息，在模型详情页查看。后端仍必须生成优特售价，
+ * needs_review 行仍由 pricing_status 阻断计费。
  */
 export function SixPricePreviewTable(props: SixPricePreviewTableProps) {
-  const { t, i18n } = useTranslation()
-  if (usesRouterPriceNames(props.channelType)) {
-    return (
-      <UterRoutePricePreviewTable
-        items={props.items}
-        channelType={props.channelType}
-      />
-    )
-  }
-  // 优特售价（⑥）是本渠道保存后由定价规则产出的销售价。目录预览行的
-  // channel_id 恒为 0：价格还没落库，此时 internal 只是上游报价的自动派生值，
-  // 不是本渠道的销售价。把它当「优特售价」展示会让运营以为规则已经生效，
-  // 也会让「渠道售价」和「优特售价」看起来永远相同。列只在存在已落库销售价
-  // （channel_id > 0）时出现；创建向导 seed 之后草稿行同样带真实 channel_id。
-  const hasSalePrice = props.items.some(
-    (item) => Number(item.channel_id ?? 0) > 0
-  )
-  const columns = hasSalePrice
-    ? 'grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.2fr)]'
-    : 'grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.2fr)]'
   return (
-    <div className='max-h-80 overflow-y-auto rounded-md border text-sm'>
-      <div
-        className={`${columns} bg-muted sticky top-0 z-10 gap-2 border-b px-3 py-2 font-medium`}
-      >
-        <span>{t('Model')}</span>
-        <span>{t(priceBasisI18nKey('official', props.channelType))}</span>
-        <span>{t(priceBasisI18nKey('uter_official', props.channelType))}</span>
-        <span>
-          {t(priceBasisI18nKey('channel_original', props.channelType))}
-        </span>
-        <span>{t(priceBasisI18nKey('channel', props.channelType))}</span>
-        {hasSalePrice ? <span>{t('Uter sale price')}</span> : null}
-        <span>{t('Discount rate')}</span>
-        <span>{t('Billing expression')}</span>
-      </div>
-      {props.items.map((item) => {
-        const officialTier = resolveOfficialDisplayTier(item.official)
-        const cardTier = item.official?.card_original_price
-        const channelOriginalTier = item.official?.channel_original_price
-        return (
-          <div
-            key={item.model_name}
-            className={`${columns} items-center gap-2 border-b px-3 py-2 last:border-b-0`}
-          >
-            <span className='font-mono break-words'>{item.model_name}</span>
-            <span className='tabular-nums'>
-              {officialTier
-                ? officialLabel(officialTier, t)
-                : t(officialUnavailableI18nKey(item.official))}
-            </span>
-            <span className='tabular-nums'>
-              {cardTier ? officialLabel(cardTier, t) : t('Not available')}
-            </span>
-            <span className='tabular-nums'>
-              {channelOriginalTier
-                ? officialLabel(channelOriginalTier, t)
-                : t('Not available')}
-            </span>
-            <span className='tabular-nums'>
-              {canDisplayChannelPrice(item)
-                ? quoteLabel(item.upstream_quote, t)
-                : t('Not available')}
-            </span>
-            {hasSalePrice ? (
-              <span className='tabular-nums'>
-                {internalPriceLabel(item.internal, t)}
-              </span>
-            ) : null}
-            <span className='tabular-nums'>
-              {canDisplayChannelPrice(item)
-                ? discountRateLabel(
-                    cardTier,
-                    item.upstream_quote,
-                    Boolean(i18n.language?.startsWith('zh'))
-                  )
-                : '—'}
-            </span>
-            <span className='text-muted-foreground break-words'>
-              {expressionLabel(item.official, t)}
-            </span>
-          </div>
-        )
-      })}
-    </div>
+    <BrandPricePreviewTable
+      items={props.items}
+      channelType={props.channelType}
+    />
   )
 }
 
 /**
- * 优特-Router 创建渠道预览专属价格表，按运营口径排列：
- * 官网原价（①）、渠道原价（③）、优特原价（②）、渠道售价（④）、
- * 优特进价（⑤）与折扣比例（渠道售价 ÷ 渠道原价，中文按「折」×10 展示）。
- * 折扣比例是纯派生列，与渠道售价 / 渠道原价两列共用同一组 tier 解析结果，
- * 任一维度缺值时显示破折号，绝不渲染 Infinity / NaN，也不拿官方价当分母。
+ * 品牌渠道价格预览表主体（六列，创建与编辑共用）。四个优特品牌渠道
+ * （Router 1002 / Claude 1003 / GPT 1004 / Bailian 1005）共用这一张表：
+ * 官网原价（①）、渠道原价（②）、优特原价（③）、渠道售价（④）、
+ * 优特进价（⑤）与折扣比例（④÷②×10，中文按「折」展示）。
  */
-function UterRoutePricePreviewTable(props: SixPricePreviewTableProps) {
+function BrandPricePreviewTable(props: SixPricePreviewTableProps) {
   const { t, i18n } = useTranslation()
   const columns =
     'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)]'

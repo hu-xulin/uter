@@ -26,7 +26,7 @@ import { CHANNEL_TYPE_UTER_ROUTE } from '../constants'
  *   official         ① 官网原价（从大模型官网直接获取的官方价）
  *   channel_original ② 渠道原价（billing_expr 首档系数原值，factor=1，不含分组倍率）
  *   uter_official    ③ 优特原价（= ②，不计算充值成本率/汇率）
- *   channel          ④ 渠道售价（② × group_ratio ÷ USD汇率）
+ *   channel          ④ 渠道售价（按渠道口径换算；Uter-Router 为 ② × group_ratio，不除汇率）
  *   purchase         ⑤ 优特进价（④ × 充值成本率）
  *   current          ⑥ 优特售价（定价规则产物）
  *
@@ -67,7 +67,7 @@ export function sixPriceColumnI18nKey(
   return SIX_PRICE_KEYS[column]
 }
 
-/** 是否使用优特-Router 专属的五价预览布局（只影响列顺序，不影响命名）。 */
+/** 是否使用优特-Router 专属六列预览布局（五类价格 + 折扣比例；只影响列顺序，不影响命名）。 */
 export function usesRouterPriceNames(channelType?: number | null): boolean {
   return channelType === CHANNEL_TYPE_UTER_ROUTE
 }

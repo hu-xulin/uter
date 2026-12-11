@@ -26,7 +26,7 @@ import { CHANNEL_TYPE_UTER_CLAUDE, CHANNEL_TYPE_UTER_ROUTE } from '../../constan
 import { ChannelModelPricingSection } from '../channel-model-pricing-section'
 
 /**
- * 优特-Router 编辑渠道「价格与定价」的逐模型明细必须按运营口径展示五价：
+ * 优特-Router 编辑渠道「价格与定价」的逐模型明细必须按运营口径展示五类价格与折扣比例：
  * 官网原价 / 渠道原价 / 优特原价 / 渠道售价 / 优特进价。
  * 五个值都来自后端不同字段，任何一处回退成别的价格都会让运营读错成本。
  */
@@ -135,7 +135,7 @@ beforeEach(() => {
   })
 })
 
-test('优特-Router 编辑明细按运营口径展示五价且各自取到对应字段', async () => {
+test('优特-Router 编辑明细按运营口径展示五类价格与折扣比例且各自取到对应字段', async () => {
   renderSection(CHANNEL_TYPE_UTER_ROUTE)
 
   // 等模型行渲染完再断言，避免匹配到顶部说明段落里的旧措辞。

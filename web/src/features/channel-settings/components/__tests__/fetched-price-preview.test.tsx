@@ -538,7 +538,7 @@ const sixPriceTier = (
 
 test.each<SixPriceCase>([
   {
-    name: '六价齐全时按官网原价/优特原价/渠道原价/渠道销售价/折扣比例逐列展示',
+    name: '六价齐全时按官网原价/渠道原价/优特原价/渠道销售价/优特进价/折扣比例逐列展示',
     officialTiers: [sixPriceTier(5, 25)],
     cardTier: sixPriceTier(4, 20),
     originalTier: sixPriceTier(0.617, 3.085),
@@ -546,32 +546,34 @@ test.each<SixPriceCase>([
     quoteOutput: 2.7765,
     expected: [
       '$5.0000 / $25.0000',
-      '$4.0000 / $20.0000',
       '$0.6170 / $3.0850',
+      '$4.0000 / $20.0000',
       '$0.5553 / $2.7765',
-      '13.9% / 13.9%',
+      // 折扣比例 = 渠道售价 ÷ 渠道原价，与优特原价（4/20）无关。
+      '90.0% / 90.0%',
     ],
   },
   {
-    name: '优特原价缺失时该列与折扣列都不可用，官网价与渠道价照常显示',
+    name: '渠道原价缺失时该列与折扣列都不可用，官网价与渠道价照常显示',
     officialTiers: [sixPriceTier(5, 25)],
     quoteInput: 0.5553,
     quoteOutput: 2.7765,
     expected: ['$5.0000 / $25.0000', '$0.5553 / $2.7765', '—'],
   },
   {
-    name: '官网原价缺失时只显示不可用，不影响优特原价与渠道原价',
+    name: '官网原价缺失时只显示不可用，不影响渠道原价与优特原价',
     officialTiers: [],
     cardTier: sixPriceTier(4, 20),
     originalTier: sixPriceTier(0.617, 3.085),
     quoteInput: 0.5553,
     quoteOutput: 2.7765,
-    expected: ['$4.0000 / $20.0000', '$0.6170 / $3.0850', '13.9% / 13.9%'],
+    expected: ['$4.0000 / $20.0000', '$0.6170 / $3.0850', '90.0% / 90.0%'],
   },
   {
-    name: '优特原价为零或负数时不渲染 Infinity 折扣',
+    name: '渠道原价为零或负数时不渲染 Infinity 折扣',
     officialTiers: [sixPriceTier(5, 25)],
     cardTier: sixPriceTier(0, 0),
+    originalTier: sixPriceTier(0, 0),
     quoteInput: 0.5553,
     quoteOutput: 2.7765,
     expected: ['—'],
@@ -599,11 +601,15 @@ test.each<SixPriceCase>([
   render(<SixPricePreviewTable items={[row]} />)
 
   expect(screen.getByText('Vendor official price')).toBeVisible()
-  expect(screen.getByText('Uter original price')).toBeVisible()
   expect(screen.getByText('Channel original price')).toBeVisible()
+  expect(screen.getByText('Uter original price')).toBeVisible()
   expect(screen.getByText('Channel sale price')).toBeVisible()
+  expect(screen.getByText('Uter purchase price')).toBeVisible()
   expect(screen.getByText('Discount rate')).toBeVisible()
-  expect(screen.getByText(/input ×4/)).toBeVisible()
+  // 优特售价与计费表达式不属于这张预览表的列口径。
+  expect(screen.queryByText('Uter sale price')).toBeNull()
+  expect(screen.queryByText('Billing expression')).toBeNull()
+  expect(screen.queryByText(/input ×4/)).toBeNull()
   for (const expected of caseItem.expected) {
     expect(screen.getByText(expected)).toBeVisible()
   }
@@ -649,55 +655,42 @@ test('六价表逐维展示优特原价与渠道销售价的 1h/12h 缓存写和
   expect(screen.getByText(/Image cache \$1\.2000/)).toBeVisible()
 })
 
-test('优特售价列消费内部表达式首档金额并保留 1h 维度，缺失时显示不可用', () => {
-  const withInternal = {
-    ...pricingItem(),
-    internal: {
-      mode: 'tiered_expr' as const,
-      billing_expr:
-        'tier("standard", p * 0.7249626308 + cr * 0.0724962631 + cc * 0.9062032885 + cc1h * 1.4499252616 + c * 3.624813154)',
-      source: 'batch',
-      updated_at: 1,
+// 回归守卫：品牌渠道价格预览表固定六列（官网原价/渠道原价/优特原价/渠道售价/
+// 优特进价/折扣比例）。优特售价是定价规则产物，只有价格落库后才有意义；目录预览
+// 行的 internal 只是上游报价的派生值，把它当销售价展示会让运营误判规则已生效。
+// 计费表达式属于模型详情页的诊断信息，不占预览表列位。
+test('品牌渠道预览表固定六列：任何行都不渲染优特售价与计费表达式列', () => {
+  const rows = [
+    { ...pricingItem(), channel_id: 0 },
+    {
+      ...pricingItem(),
+      channel_id: 2002,
+      internal: {
+        mode: 'tiered_expr' as const,
+        billing_expr:
+          'tier("standard", p * 0.7249626308 + cr * 0.0724962631 + cc * 0.9062032885 + cc1h * 1.4499252616 + c * 3.624813154)',
+        source: 'batch',
+        updated_at: 1,
+      },
     },
-  }
-  const first = render(<SixPricePreviewTable items={[withInternal]} />)
-  expect(screen.getByText('Uter sale price')).toBeVisible()
-  expect(screen.getByText(/^\$0\.7250 \/ \$3\.6248/)).toBeVisible()
-  expect(screen.getByText(/Cache Write \(1h\) \$1\.4499/)).toBeVisible()
-  first.unmount()
+  ]
+  const view = render(<SixPricePreviewTable items={rows} />)
 
-  render(<SixPricePreviewTable items={[pricingItem()]} />)
-  expect(screen.getByText('Uter sale price')).toBeVisible()
-  expect(screen.getAllByText('Not available').length).toBeGreaterThan(0)
-})
-
-// 回归守卫：目录预览行（价格尚未落库，channel_id 恒为 0）不得出现「优特售价」
-// 列。此时 internal 只是上游报价的自动派生值，把它当销售价展示会让运营误判
-// 定价规则已生效，也会让渠道售价与优特售价看起来永远相同。
-test('目录预览行不渲染优特售价列，已落库行才渲染', () => {
-  const catalogRow = {
-    ...pricingItem(),
-    channel_id: 0,
-    internal: {
-      mode: 'tiered_expr' as const,
-      billing_expr: 'tier("standard", p * 0.5979073244 + c * 2.9895366218)',
-      source: 'uterclaude:/api/pricing#group=Claude-kiro',
-      updated_at: 1,
-    },
+  for (const header of [
+    'Vendor official price',
+    'Channel original price',
+    'Uter original price',
+    'Channel sale price',
+    'Uter purchase price',
+    'Discount rate',
+  ]) {
+    expect(screen.getByText(header)).toBeVisible()
   }
-  const catalog = render(<SixPricePreviewTable items={[catalogRow]} />)
   expect(screen.queryByText('Uter sale price')).toBeNull()
-  expect(screen.queryByText(/0\.5979/)).toBeNull()
-  // 其余五价与折扣列必须照常展示，不能因为隐藏一列而退化成四列表。
-  expect(screen.getByText('Channel sale price')).toBeVisible()
-  expect(screen.getByText('Discount rate')).toBeVisible()
-  catalog.unmount()
-
-  const persisted = render(
-    <SixPricePreviewTable items={[{ ...catalogRow, channel_id: 2002 }]} />
-  )
-  expect(screen.getByText('Uter sale price')).toBeVisible()
-  persisted.unmount()
+  expect(screen.queryByText('Billing expression')).toBeNull()
+  // 优特售价的系数（0.7249…）绝不能从任何列漏出来。
+  expect(screen.queryByText(/0\.7249/)).toBeNull()
+  view.unmount()
 })
 
 test('六价表在 per-unit 模型上按首档归一化金额计算单一折扣比例', () => {
@@ -706,7 +699,8 @@ test('六价表在 per-unit 模型上按首档归一化金额计算单一折扣�
     official: {
       ...pricingItem().official,
       tiers: [{ range_name: 'base', unit: 'per_second', per_unit_usd: 5 }],
-      card_original_price: {
+      // 折扣比例的分母是渠道原价（②），不是优特原价（③）。
+      channel_original_price: {
         range_name: 'base',
         unit: 'per_second',
         per_unit_usd: 2,
@@ -728,7 +722,8 @@ test('中文界面折扣比例仍按折展示', async () => {
     official: {
       ...pricingItem().official,
       tiers: [{ range_name: 'base', unit: 'per_second', per_unit_usd: 5 }],
-      card_original_price: {
+      // 折扣比例的分母是渠道原价（②），不是优特原价（③）。
+      channel_original_price: {
         range_name: 'base',
         unit: 'per_second',
         per_unit_usd: 2,
@@ -763,7 +758,7 @@ test('usesSixPricePreview covers Router 1002 / Claude 1003 / GPT 1004 / Bailian 
   expect(usesSixPricePreview(undefined)).toBe(false)
 })
 
-test('FetchedPricePreview renders Uter-Router five-price grid with discount rate but no expression', async () => {
+test('FetchedPricePreview renders Uter-Router six-column price grid with purchase price and discount rate but no sale-price column', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: { channel_id: 7, items: [pricingItem()] } },
   })
@@ -885,10 +880,17 @@ function headerLabels(): string[] {
   return [...(header?.children ?? [])].map((node) => node.textContent ?? '')
 }
 
-test('SixPricePreviewTable uses unified price names and Router five-price order only for Uter-Router 1002', () => {
-  const row = pricingItem()
-  const router = render(
-    <SixPricePreviewTable items={[row]} channelType={CHANNEL_TYPE_UTER_ROUTE} />
+// 回归守卫：四个优特品牌渠道共用同一套六列口径（运营 2026-12-11 最终裁决）。
+// 曾出现 Router 用六列、Claude/GPT/Bailian 用八列（含优特售价与计费表达式）
+// 的分裂，运营在不同渠道看到不同列，误判价格缺失。
+test.each([
+  CHANNEL_TYPE_UTER_ROUTE,
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_GPT,
+  CHANNEL_TYPE_UTER_BAILIAN,
+])('SixPricePreviewTable 渠道 %i 使用统一六列口径', (channelType) => {
+  const view = render(
+    <SixPricePreviewTable items={[pricingItem()]} channelType={channelType} />
   )
   expect(headerLabels()).toEqual([
     'Model',
@@ -899,7 +901,6 @@ test('SixPricePreviewTable uses unified price names and Router five-price order 
     'Uter purchase price',
     'Discount rate',
   ])
-  expect(screen.getByText('Discount rate')).toBeVisible()
   expect(screen.queryByText('Billing expression')).toBeNull()
   expect(screen.queryByText('Uter sale price')).toBeNull()
   expect(screen.queryByText('Router vendor original price')).toBeNull()
@@ -909,32 +910,10 @@ test('SixPricePreviewTable uses unified price names and Router five-price order 
   expect(screen.queryByText('Router purchase cost')).toBeNull()
   expect(screen.queryByText('Dreamrouter catalogue price')).toBeNull()
   expect(screen.queryByText('Dreamrouter sale price')).toBeNull()
-  router.unmount()
-
-  render(
-    <SixPricePreviewTable
-      items={[row]}
-      channelType={CHANNEL_TYPE_UTER_CLAUDE}
-    />
-  )
-  expect(headerLabels()).toEqual([
-    'Model',
-    'Vendor official price',
-    'Uter original price',
-    'Channel original price',
-    'Channel sale price',
-    'Uter sale price',
-    'Discount rate',
-    'Billing expression',
-  ])
-  expect(screen.queryByText('Uter purchase price')).toBeNull()
-  expect(screen.queryByText('Router official price')).toBeNull()
-  expect(screen.queryByText('Dreamrouter catalogue price')).toBeNull()
-  expect(screen.queryByText('Dreamrouter sale price')).toBeNull()
-  expect(screen.queryByText('Router purchase cost')).toBeNull()
+  view.unmount()
 })
 
-type RouterFourPriceCase = {
+type RouterPriceCase = {
   name: string
   officialTiers: ChannelOfficialPricingTier[]
   cardTier?: ChannelOfficialPricingTier
@@ -947,7 +926,7 @@ type RouterFourPriceCase = {
   expected: Array<[string, number]>
 }
 
-test.each<RouterFourPriceCase>([
+test.each<RouterPriceCase>([
   {
     name: '四类价格齐全时按官网价/渠道原价/优特原价/渠道售价顺序展示精确值',
     officialTiers: [sixPriceTier(5, 25)],
@@ -1016,7 +995,7 @@ test.each<RouterFourPriceCase>([
       ['$0.2780 · Per second', 1],
     ],
   },
-])('Uter-Router 四价表 $name', (caseItem) => {
+])('Uter-Router 价格列 $name', (caseItem) => {
   const base = pricingItem()
   const row = {
     ...base,
@@ -1130,6 +1109,64 @@ test.each<RouterPurchaseCostCase>([
   expect(screen.getByText(caseItem.expected)).toBeVisible()
 })
 
+/**
+ * Uter-Claude（1003）的 ⑤ 优特进价列必须显示后端下发的首档金额。
+ *
+ * 修复前后端只写 billing_expr 不写 tiers，而 formatPurchaseCost 不解析表达式，
+ * 于是数据库里有完整采购契约、界面上却恒显示「未配置」，运营看到的现象是
+ * 「进价没生成」。这条用例锁定「同一行 ④渠道售价与 ⑤优特进价同时有值」。
+ */
+test('SixPricePreviewTable 渠道 1003 的优特进价列显示首档金额而不是未配置', () => {
+  const base = pricingItem()
+  const row: ChannelModelPricingRecord = {
+    ...base,
+    model_name: 'claude-opus-4-6',
+    provider: 'uterclaude',
+    official: {
+      ...base.official,
+      tiers: [sixPriceTier(5, 25)],
+      card_original_price: sixPriceTier(5, 25),
+      channel_original_price: sixPriceTier(5, 25),
+    },
+    upstream_quote: {
+      ...base.upstream_quote,
+      price_basis: 'CHANNEL_DISCOUNT',
+      input_per_million_usd: 0.7212,
+      output_per_million_usd: 3.6061,
+    },
+    purchase: {
+      verified: false,
+      pricing: {
+        mode: 'tiered_expr',
+        billing_expr:
+          '(tier("standard", p * 0.1540209268 + cr * 0.0154020927 + cc * 0.1925261584 + cc1h * 0.3080418535 + c * 0.7701046338)) * 0.9',
+        tiers: [
+          {
+            range_name: 'purchase',
+            unit: 'per_1m_token',
+            input_per_million_usd: 0.138618834,
+            output_per_million_usd: 0.693094171,
+            cache_per_million_usd: 0.0138618834,
+            create_cache_per_million_usd: 0.1732735427,
+          },
+        ],
+        updated_at: 1,
+      },
+    },
+  }
+
+  render(<SixPricePreviewTable items={[row]} channelType={CHANNEL_TYPE_UTER_CLAUDE} />)
+
+  expect(
+    screen.getByText(
+      '$0.1386 / $0.6931 · Cache Read $0.0139 · Cache Write $0.1733'
+    )
+  ).toBeVisible()
+  expect(screen.queryByText('Not configured')).toBeNull()
+  // ④渠道售价同列有值，两个价格维度不能出现「一个有值一个无值」。
+  expect(screen.getByText('$0.7212 / $3.6061')).toBeVisible()
+})
+
 test('FetchedPricePreview keeps legacy four-column table for Uter-API 1001', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: { channel_id: 7, items: [pricingItem()] } },
@@ -1139,4 +1176,147 @@ test('FetchedPricePreview keeps legacy four-column table for Uter-API 1001', asy
   expect(screen.getByText('Official price')).toBeVisible()
   expect(screen.getByText('Channel discount')).toBeVisible()
   expect(screen.queryByText('Uter original price')).toBeNull()
+})
+
+/**
+ * 时间门控促销模型（gemini-4-carbon / gemini-4-argon）的折扣比例回归守卫。
+ *
+ * 后端 channelUpstreamQuote 必须用当前生效档（ChannelPrice）作为④渠道售价
+ * 的顶层代表值，不能用 tiers[0] 的过期 discount 促销档。若误用促销首档，
+ * ②渠道原价（peak 默认档 4/20）与④渠道售价（discount 1.2/6）档位错配，
+ * 折扣比例会显示 3折 而非 6折。tiers 数组仍保留全部档位供详情页展示。
+ */
+test.each([
+  {
+    name: 'gemini-4-carbon',
+    saleInput: 2.4,
+    saleOutput: 12,
+    expectedInput: '$2.4000 / $12.0000',
+    zhe: '6.00折',
+    wrongZhe: '3.00折',
+  },
+  {
+    name: 'gemini-4-argon-gemini',
+    saleInput: 2.4,
+    saleOutput: 12,
+    expectedInput: '$2.4000 / $12.0000',
+    zhe: '6.00折',
+    wrongZhe: '3.00折',
+  },
+  {
+    name: 'gemini-4-argon-gemini-uc',
+    saleInput: 3,
+    saleOutput: 15,
+    expectedInput: '$3.0000 / $15.0000',
+    zhe: '7.50折',
+    wrongZhe: '3.75折',
+  },
+])(
+  '时间门控模型 $name 折扣比例取当前生效档而非促销首档',
+  async (tc) => {
+    const original = sixPriceTier(4, 20)
+    const row = {
+      ...pricingItem(),
+      model_name: tc.name,
+      official: {
+        ...pricingItem().official,
+        card_original_price: original,
+        channel_original_price: { ...original, range_name: 'card_original' },
+        billing_mode: 'tiered_expr' as const,
+        expression_status: 'EXECUTABLE' as const,
+      },
+      upstream_quote: {
+        ...pricingItem().upstream_quote,
+        price_basis: 'CHANNEL_CATALOG' as const,
+        source: 'uterroute-expression',
+        // 顶层 = 当前生效档（peak），tiers[0] = 过期促销档（discount）。
+        input_per_million_usd: tc.saleInput,
+        output_per_million_usd: tc.saleOutput,
+        tiers: [
+          { ...sixPriceTier(1.2, 6), range_name: 'discount' },
+          { ...sixPriceTier(tc.saleInput, tc.saleOutput), range_name: 'peak' },
+        ],
+      },
+    }
+
+    const previousLanguage = i18next.language
+    await i18next.changeLanguage('zhCN')
+    try {
+      render(
+        <SixPricePreviewTable
+          items={[row]}
+          channelType={CHANNEL_TYPE_UTER_ROUTE}
+        />
+      )
+
+      // ④渠道售价取顶层当前档；折扣 = 当前档 / 渠道原价（peak 默认档）。
+      expect(screen.getByText(tc.expectedInput)).toBeVisible()
+      expect(screen.getByText(`${tc.zhe} / ${tc.zhe}`)).toBeVisible()
+      // 促销首档 1.2/6 不能作为顶层售价或折扣结果出现。
+      expect(screen.queryByText('$1.2000 / $6.0000')).toBeNull()
+      expect(screen.queryByText(`${tc.wrongZhe} / ${tc.wrongZhe}`)).toBeNull()
+    } finally {
+      await i18next.changeLanguage(previousLanguage)
+    }
+  }
+)
+
+/**
+ * gemini-3.1-flash-lite 存量脏 tiers[0].cache=0.375（cache_storage 覆盖 bug）
+ * 不得进入④渠道售价，否则 cache 维度折扣变成 15 倍。upstream_quote 顶层用
+ * 权威 ChannelPrice.cache=0.01875 时，折扣应为 0.75（7.5折）。
+ */
+test('gemini-3.1-flash-lite 的 cache 折扣取权威渠道售价而非存量脏 tier', async () => {
+  const original: ChannelOfficialPricingTier = {
+    range_name: 'card_original',
+    unit: 'per_1m_token',
+    input_per_million_usd: 0.25,
+    output_per_million_usd: 1.5,
+    cache_per_million_usd: 0.025,
+  }
+  const row = {
+    ...pricingItem(),
+    model_name: 'gemini-3.1-flash-lite',
+    official: {
+      ...pricingItem().official,
+      card_original_price: original,
+      channel_original_price: original,
+      billing_mode: 'tiered_expr' as const,
+      expression_status: 'EXECUTABLE' as const,
+    },
+    upstream_quote: {
+      ...pricingItem().upstream_quote,
+      price_basis: 'CHANNEL_CATALOG' as const,
+      source: 'uterroute-expression',
+      input_per_million_usd: 0.1875,
+      output_per_million_usd: 1.125,
+      cache_per_million_usd: 0.01875,
+      tiers: [
+        {
+          ...sixPriceTier(0.1875, 1.125),
+          range_name: 'mirror_group',
+          cache_per_million_usd: 0.375,
+        },
+      ],
+    },
+  }
+
+  const previousLanguage = i18next.language
+  await i18next.changeLanguage('zhCN')
+  try {
+    render(
+      <SixPricePreviewTable
+        items={[row]}
+        channelType={CHANNEL_TYPE_UTER_ROUTE}
+      />
+    )
+    // ④渠道售价列显示权威 cache≈0.01875，而非存量脏 tier 的 0.375。
+    expect(screen.getByText(/Cache Read \$0\.0187/)).toBeVisible()
+    expect(screen.queryByText(/Cache Read \$0\.3750/)).toBeNull()
+    // 折扣比例列的 cache 维度不应出现 15 倍。
+    expect(screen.queryByText(/1500\.00%/)).toBeNull()
+    expect(screen.queryByText(/1500\.00折/)).toBeNull()
+  } finally {
+    await i18next.changeLanguage(previousLanguage)
+  }
 })
