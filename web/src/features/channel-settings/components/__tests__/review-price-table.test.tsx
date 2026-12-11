@@ -33,6 +33,7 @@ const REVIEW_HEADERS = [
   'Uter original price',
   'Uter sale price',
   'Uter discount',
+  'Review status',
 ]
 
 function tokenItem() {
@@ -133,6 +134,39 @@ test('确认区块逐模型展示六列价格与倍率折扣', async () => {
   // 渠道折扣 = ④/② = 2/4；优特折扣 = 优特售价/③ = 3/5。
   expect(screen.getByText('x0.5 / x0.5')).toBeVisible()
   expect(screen.getByText('x0.6 / x0.6')).toBeVisible()
+  // 2/4、3/5 均为合法折扣：复核状态为正确。
+  expect(screen.getByText('Correct')).toBeVisible()
+})
+
+test('渠道售价为负时复核状态显示错误并给出原因', async () => {
+  const item = tokenItem()
+  const quote = item.upstream_quote
+  if (!quote) throw new Error('missing upstream quote')
+  quote.input_per_million_usd = -4
+  quote.output_per_million_usd = -20
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { channel_id: 7, items: [item] } },
+  })
+  renderTable({ models: ['router-model'] })
+
+  expect(await screen.findByText('Incorrect')).toBeVisible()
+  expect(
+    screen.getByTitle(/Channel discount must be a positive finite number/)
+  ).toBeVisible()
+})
+
+test('折扣加点加价（倍率 > 1）为合法配置，复核状态正确', async () => {
+  const item = tokenItem()
+  const tier = item.internal.tiers[0]
+  if (!tier) throw new Error('missing internal tier')
+  tier.input_per_million_usd = 5.5
+  tier.output_per_million_usd = 27.5
+  vi.spyOn(api, 'get').mockResolvedValue({
+    data: { success: true, data: { channel_id: 7, items: [item] } },
+  })
+  renderTable({ models: ['router-model'] })
+
+  expect(await screen.findByText('Correct')).toBeVisible()
 })
 
 test('确认区块按 per-unit 模型展示单一倍率折扣', async () => {

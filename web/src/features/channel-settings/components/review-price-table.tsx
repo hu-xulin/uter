@@ -20,6 +20,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { cn } from '@/lib/utils'
+
 import { getChannelModelPricing } from '../api'
 import { canDisplayChannelPrice } from '../lib/channel-price-display'
 import {
@@ -32,6 +34,7 @@ import {
   filterPricingRowsToSelectedModels,
   remapPricingRowsForPreview,
 } from '../lib/model-mapping-validation'
+import { reviewPricingRow } from '../lib/price-review'
 import {
   isPerUnitTier,
   resolveDisplayPerUnitUSD,
@@ -90,10 +93,13 @@ function amountLabel(
  * 「其他与确认 → 确认」区块下方的价格复核表（五个优特自建渠道共用）。
  *
  * 逐模型展示六列：渠道原价 / 渠道售价 / 渠道折扣 / 优特原价 / 优特售价 /
- * 优特折扣。折扣统一用 x0.5 倍率口径：
+ * 优特折扣、复核状态。折扣统一用 x0.5 倍率口径：
  *   渠道折扣 = 渠道售价 ÷ 渠道原价
  *   优特折扣 = 优特售价 ÷ 优特原价
- * 表头在任何数据状态下都渲染；没有同步到价格时只显示空表头与提示。
+ * 复核状态由 lib/price-review 做只读自洽判定：渠道价来源不可信、任一折扣
+ * 非正 / 非有限即错误；缺维度 fail-closed；倍率 ≥1 是合法加价（折扣加点 /
+ * 高倍率分组），不判错。表头在任何数据状态下都渲染；
+ * 没有同步到价格时只显示空表头与提示。
  */
 export function ReviewPriceTable(props: ReviewPriceTableProps) {
   const { t } = useTranslation()
@@ -123,7 +129,7 @@ export function ReviewPriceTable(props: ReviewPriceTableProps) {
   }, [query.data?.data?.items, props.modelMapping, props.models])
 
   const columns =
-    'grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]'
+    'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.7fr)]'
   return (
     <section className='space-y-2' data-channel-form-stack='review-price'>
       <div>
@@ -143,6 +149,7 @@ export function ReviewPriceTable(props: ReviewPriceTableProps) {
           <span>{t('Uter original price')}</span>
           <span>{t('Uter sale price')}</span>
           <span>{t('Uter discount')}</span>
+          <span>{t('Review status')}</span>
         </div>
         {items.length === 0 ? (
           <p className='text-muted-foreground px-3 py-4 text-sm'>
@@ -169,6 +176,7 @@ export function ReviewPriceTable(props: ReviewPriceTableProps) {
               uterAmounts,
               amountsFromTier(uterOriginal)
             )
+            const review = reviewPricingRow(item)
             return (
               <div
                 key={item.model_name}
@@ -193,6 +201,17 @@ export function ReviewPriceTable(props: ReviewPriceTableProps) {
                     : t('Not configured')}
                 </span>
                 <span className='tabular-nums'>{uterDiscount}</span>
+                <span
+                  className={cn(
+                    'tabular-nums',
+                    review.status === 'error'
+                      ? 'text-destructive'
+                      : 'text-success'
+                  )}
+                  title={reviewReasonText(review.codes, t)}
+                >
+                  {review.status === 'error' ? t('Incorrect') : t('Correct')}
+                </span>
               </div>
             )
           })
@@ -200,6 +219,27 @@ export function ReviewPriceTable(props: ReviewPriceTableProps) {
       </div>
     </section>
   )
+}
+
+/**
+ * 复核失败原因码 → 七语言可读提示。原因码来自 lib/price-review 的二值判定，
+ * 只描述本地自洽性问题；真值是否等于上游账号报价仍需人工登录核对。
+ */
+function reviewReasonText(
+  codes: Array<keyof ReturnType<typeof reviewPricingRow>['reasons']>,
+  t: (key: string) => string
+): string {
+  const labels: Record<string, string> = {
+    untrustedChannelQuote: t('Channel sale price source is not authoritative'),
+    channelDiscountInvalid: t(
+      'Channel discount must be a positive finite number'
+    ),
+    uterDiscountInvalid: t(
+      'Uter discount must be a positive finite number'
+    ),
+    missingDimension: t('Required price dimension is missing'),
+  }
+  return codes.map((code) => labels[code] ?? code).join(' · ')
 }
 
 /** 优特售价列：tiered_expr 用首档系数展示，其余按计费金额展示。 */
