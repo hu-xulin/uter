@@ -550,6 +550,15 @@ test.each([
     if (!valid) {
       expect(save).toBeDisabled()
       expect(put).not.toHaveBeenCalled()
+      // 置灰必须有解释文案，否则操作员不知道为何无法保存。
+      // jsdom 不会因点击 summary 打开 details，需显式展开再断言可见性。
+      const advanced = screen
+        .getByText('Advanced options')
+        .closest('details') as HTMLDetailsElement
+      advanced.open = true
+      expect(
+        screen.getByText('Enter a whole number between 0 and 525600 (one year).')
+      ).toBeVisible()
       return
     }
 
@@ -867,6 +876,89 @@ test('操作按钮独占整行并位于两个间隔输入框下方，而不是�
 
 // 自动更新会重写售价，定价页的卡片与折扣角标都来自 ['pricing'] 查询。
 // 点完「立即更新」若不刷新它，运营回到定价页看到的仍是旧价格与旧角标。
+// 节奏查询瞬时失败（后端重启、连接被拒）时，组件会回落到默认值。若不显式
+// 告警，操作员在默认值上点保存就会把线上节奏覆盖出厂值——失败必须可见可重试。
+test('节奏加载失败时显示可重试告警，且同步摘要失败独立提示', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    if (String(url).endsWith('/model_pricing/schedule')) {
+      throw new Error('connection refused')
+    }
+    return {
+      data: { success: true, data: { channel_id: 7, price_changes: [] } },
+    }
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingScheduleSection channelId={7} />
+    </QueryClientProvider>
+  )
+
+  const banner = await screen.findByText(
+    'Could not load the saved update cadence. The form below shows defaults; saving now would overwrite them.'
+  )
+  expect(banner).toBeVisible()
+  const retry = screen.getAllByRole('button', { name: 'Retry' })[0]
+  const getSpy = vi.spyOn(api, 'get')
+  await userEvent.click(retry)
+  await waitFor(() => expect(getSpy).toHaveBeenCalled())
+  expect(
+    screen.queryByText(
+      'Could not load the sync summary. The panel below may be empty.'
+    )
+  ).not.toBeInTheDocument()
+})
+
+test('同步摘要加载失败时单独提示，不影响节奏表单可用性', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+    if (String(url).endsWith('/model_pricing/sync-summary')) {
+      throw new Error('connection refused')
+    }
+    return savedScheduleResponse()
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <ChannelPricingScheduleSection channelId={7} />
+    </QueryClientProvider>
+  )
+
+  expect(
+    await screen.findByText(
+      'Could not load the sync summary. The panel below may be empty.'
+    )
+  ).toBeVisible()
+  expect(
+    screen.queryByText(
+      'Could not load the saved update cadence. The form below shows defaults; saving now would overwrite them.'
+    )
+  ).not.toBeInTheDocument()
+  // 节奏本身加载成功，官方间隔应正常回显为已保存的 11 而不是默认值。
+  await waitFor(() =>
+    expect(
+      screen.getByLabelText('Official price interval (minutes)')
+    ).toHaveValue('11')
+  )
+})
+
+test('创建向导（无渠道 id）不显示加载失败告警', async () => {
+  vi.spyOn(api, 'get').mockRejectedValue(new Error('should not be called'))
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ChannelPricingScheduleSection channelId={null} />
+    </QueryClientProvider>
+  )
+  expect(
+    screen.queryByText(
+      'Could not load the saved update cadence. The form below shows defaults; saving now would overwrite them.'
+    )
+  ).not.toBeInTheDocument()
+})
+
 test('立即更新成功后必须刷新定价页缓存', async () => {
   mockSyncSummary([])
   vi.spyOn(api, 'post').mockResolvedValue({

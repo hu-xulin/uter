@@ -331,6 +331,41 @@ export function ChannelPricingScheduleSection(
         </p>
       </div>
 
+      {/* 保存过的节奏加载失败时必须可见：静默回落到默认值后直接保存会把
+          运营配置打回出厂值（瞬时网络/后端重启即可触发）。 */}
+      {props.channelId != null && scheduleQuery.isError && (
+        <div className='border-destructive/40 bg-destructive-subtle text-destructive flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm'>
+          <span>
+            {t(
+              'Could not load the saved update cadence. The form below shows defaults; saving now would overwrite them.'
+            )}
+          </span>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => void scheduleQuery.refetch()}
+          >
+            {t('Retry')}
+          </Button>
+        </div>
+      )}
+      {props.channelId != null && syncSummaryQuery.isError && (
+        <div className='border-destructive/40 bg-destructive-subtle text-destructive flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm'>
+          <span>
+            {t('Could not load the sync summary. The panel below may be empty.')}
+          </span>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => void syncSummaryQuery.refetch()}
+          >
+            {t('Retry')}
+          </Button>
+        </div>
+      )}
+
       <div className='flex items-start gap-3'>
         <Switch
           checked={schedule.enabled}
@@ -402,6 +437,11 @@ export function ChannelPricingScheduleSection(
           <p className='text-muted-foreground text-sm'>
             {t('0 follows the global detection interval.')}
           </p>
+          {!intervalValid(detectionInterval) && (
+            <p className='text-destructive text-sm'>
+              {t('Enter a whole number between 0 and 525600 (one year).')}
+            </p>
+          )}
         </div>
 
         <details className='space-y-3 border-t pt-3'>
@@ -423,6 +463,11 @@ export function ChannelPricingScheduleSection(
                 }}
                 placeholder={String(DEFAULT_OFFICIAL_SYNC_INTERVAL_MINUTES)}
               />
+              {!intervalValid(officialInterval) && (
+                <p className='text-destructive text-sm'>
+                  {t('Enter a whole number between 0 and 525600 (one year).')}
+                </p>
+              )}
             </div>
             <div className='space-y-1.5'>
               <Label htmlFor='schedule-channel-interval'>
@@ -438,6 +483,11 @@ export function ChannelPricingScheduleSection(
                 }}
                 placeholder={String(DEFAULT_CHANNEL_SYNC_INTERVAL_MINUTES)}
               />
+              {!intervalValid(channelInterval) && (
+                <p className='text-destructive text-sm'>
+                  {t('Enter a whole number between 0 and 525600 (one year).')}
+                </p>
+              )}
             </div>
           </div>
           {props.control ? (

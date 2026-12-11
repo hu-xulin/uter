@@ -2182,6 +2182,21 @@ func batchUterRouteChannelOriginalBase(row model.ChannelModelPricing) (batchBase
 	if view.ChannelPrice == nil {
 		return batchBasePrice{}, "UterRoute channel original unavailable: no channel price"
 	}
+	// 六价唯一来源：②渠道原价已随 NormalizedPricing 落库时直接消费，
+	// 禁止用 ④÷折扣二次反算（上游 price line 与 expr 系数漂移时会产生两套②）。
+	// 仅当单位与渠道售价一致才采纳，避免把 token 形状基准用到 per-unit 模型；
+	// 历史行没有落库②时仍按原路径反算，保持 fail-closed。
+	for _, stored := range []*model.ChannelPricingTier{
+		view.ChannelOriginalPrice,
+		view.CardOriginalPrice,
+	} {
+		if stored == nil || !strings.EqualFold(strings.TrimSpace(stored.Unit), strings.TrimSpace(view.ChannelPrice.Unit)) {
+			continue
+		}
+		if base, reason := batchBaseFromTier(*stored); reason == "" {
+			return base, ""
+		}
+	}
 	discount := 0.0
 	if view.DiscountRatio != nil {
 		discount = *view.DiscountRatio

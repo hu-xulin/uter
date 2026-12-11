@@ -2073,6 +2073,10 @@
     "Could not fetch the plugin source from this browser. The host may block cross-origin requests or be unreachable.": "Impossible de récupérer le code du plugin depuis ce navigateur. L’hôte bloque peut-être les requêtes cross-origin ou est injoignable.",
     "Could not fetch this URL from the browser. The host may block cross-origin requests or be unreachable. Download the file and paste its source below.": "Impossible de récupérer cette URL depuis le navigateur. L’hôte bloque peut-être les requêtes cross-origin ou est injoignable. Téléchargez le fichier et collez son code ci-dessous.",
     "Could not load the changelog": "Impossible de charger le journal",
+    "Enter a whole number between 0 and 525600 (one year).": "Saisissez un nombre entier entre 0 et 525600 (un an).",
+    "Could not load the saved pricing rule. The form shows defaults; saving the channel would overwrite them.": "Impossible de charger la règle de tarification enregistrée. Le formulaire affiche les valeurs par défaut ; enregistrer le canal maintenant les écraserait.",
+    "Could not load the saved update cadence. The form below shows defaults; saving now would overwrite them.": "Impossible de charger le rythme de mise à jour enregistré. Le formulaire ci-dessous affiche les valeurs par défaut ; enregistrer maintenant les écraserait.",
+    "Could not load the sync summary. The panel below may be empty.": "Impossible de charger le résumé de synchronisation. Le panneau ci-dessous peut être vide.",
     "Could not load this source": "Impossible de charger cette source",
     "Count": "Quantité",
     "Count must be between {{min}} and {{max}}": "Le nombre doit être compris entre {{min}} et {{max}}",
@@ -9501,6 +9505,13 @@
     "Tiered metering": "Facturation par paliers",
     "Group metering": "Facturation par groupe",
     "Image billing": "Facturation d'images",
-    "Task metering": "Facturation par tâche"
+    "Task metering": "Facturation par tâche",
+    "Review status": "Statut de vérification",
+    "Correct": "Correct",
+    "Incorrect": "Incorrect",
+    "Channel sale price source is not authoritative": "La source du prix de vente du canal n'est pas fiable",
+    "Channel discount must be a positive finite number": "La remise du canal doit être un nombre fini positif",
+    "Uter discount must be a positive finite number": "La remise Uter doit être un nombre fini positif",
+    "Required price dimension is missing": "Une dimension de prix requise est manquante"
   }
 }

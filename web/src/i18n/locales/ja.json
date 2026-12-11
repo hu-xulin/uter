@@ -2073,6 +2073,10 @@
     "Could not fetch the plugin source from this browser. The host may block cross-origin requests or be unreachable.": "このブラウザからプラグインのソースを取得できませんでした。ホストがクロスオリジンリクエストを拒否しているか、到達できない可能性があります。",
     "Could not fetch this URL from the browser. The host may block cross-origin requests or be unreachable. Download the file and paste its source below.": "ブラウザからこの URL を取得できませんでした。ホストがクロスオリジンリクエストを拒否しているか、到達できない可能性があります。ファイルをダウンロードし、下のソース欄に貼り付けてください。",
     "Could not load the changelog": "変更履歴を読み込めません",
+    "Enter a whole number between 0 and 525600 (one year).": "0〜525600（1年）の整数を入力してください。",
+    "Could not load the saved pricing rule. The form shows defaults; saving the channel would overwrite them.": "保存済みの価格ルールを読み込めませんでした。フォームは既定値を表示しています。このままチャネルを保存すると上書きされます。",
+    "Could not load the saved update cadence. The form below shows defaults; saving now would overwrite them.": "保存済みの更新間隔設定を読み込めませんでした。下のフォームは既定値を表示しています。このまま保存すると上書きされます。",
+    "Could not load the sync summary. The panel below may be empty.": "同期サマリーを読み込めませんでした。下のパネルは空の場合があります。",
     "Could not load this source": "このソースを読み込めませんでした",
     "Count": "回数",
     "Count must be between {{min}} and {{max}}": "カウントは{{min}}から{{max}}の間である必要があります",
@@ -9501,6 +9505,13 @@
     "Tiered metering": "段階課金",
     "Group metering": "グループ課金",
     "Image billing": "画像課金",
-    "Task metering": "タスク課金"
+    "Task metering": "タスク課金",
+    "Review status": "レビュー状態",
+    "Correct": "正しい",
+    "Incorrect": "誤り",
+    "Channel sale price source is not authoritative": "チャネル販売価格の出所が信頼できません",
+    "Channel discount must be a positive finite number": "チャネル割引は正の有限数である必要があります",
+    "Uter discount must be a positive finite number": "Uter 割引は正の有限数である必要があります",
+    "Required price dimension is missing": "必要な価格次元が不足しています"
   }
 }

@@ -2073,6 +2073,10 @@
     "Could not fetch the plugin source from this browser. The host may block cross-origin requests or be unreachable.": "Не удалось загрузить код плагина из браузера. Хост может блокировать кросс-доменные запросы или быть недоступен.",
     "Could not fetch this URL from the browser. The host may block cross-origin requests or be unreachable. Download the file and paste its source below.": "Не удалось загрузить этот URL из браузера. Хост может блокировать кросс-доменные запросы или быть недоступен. Скачайте файл и вставьте его код ниже.",
     "Could not load the changelog": "Не удалось загрузить историю изменений",
+    "Enter a whole number between 0 and 525600 (one year).": "Введите целое число от 0 до 525600 (один год).",
+    "Could not load the saved pricing rule. The form shows defaults; saving the channel would overwrite them.": "Не удалось загрузить сохранённое правило ценообразования. В форме показаны значения по умолчанию; сохранение канала сейчас перезапишет их.",
+    "Could not load the saved update cadence. The form below shows defaults; saving now would overwrite them.": "Не удалось загрузить сохранённый ритм обновления. Ниже показаны значения по умолчанию; сохранение сейчас перезапишет их.",
+    "Could not load the sync summary. The panel below may be empty.": "Не удалось загрузить сводку синхронизации. Панель ниже может быть пустой.",
     "Could not load this source": "Не удалось загрузить этот источник",
     "Count": "Количество",
     "Count must be between {{min}} and {{max}}": "Количество должно быть от {{min}} до {{max}}",
@@ -9501,6 +9505,13 @@
     "Tiered metering": "Поступенчатая плата",
     "Group metering": "Групповая плата",
     "Image billing": "Оплата изображений",
-    "Task metering": "Плата за задачу"
+    "Task metering": "Плата за задачу",
+    "Review status": "Статус проверки",
+    "Correct": "Верно",
+    "Incorrect": "Ошибка",
+    "Channel sale price source is not authoritative": "Источник цены продажи канала ненадёжен",
+    "Channel discount must be a positive finite number": "Скидка канала должна быть положительным конечным числом",
+    "Uter discount must be a positive finite number": "Скидка Uter должна быть положительным конечным числом",
+    "Required price dimension is missing": "Отсутствует обязательное измерение цены"
   }
 }

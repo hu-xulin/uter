@@ -872,3 +872,50 @@ func TestBatchPricingIdentityKeyIncludesUpstreamGroup(t *testing.T) {
 	require.Empty(t, conditionKey)
 	require.Empty(t, group)
 }
+
+// TestBatchUterRouteChannelOriginalBasePrefersStoredOriginal 钉死②渠道原价
+// 唯一来源：落库的 channel_original_price（单位一致）必须直接消费，禁止用
+// ④÷折扣反算——上游 price line 与 expr 系数漂移时两套②会打架。历史行没有
+// 落库②（或单位不匹配）时才回退反算，保持 fail-closed。
+func TestBatchUterRouteChannelOriginalBasePrefersStoredOriginal(t *testing.T) {
+	drifted := model.ChannelModelPricing{
+		ModelName: "m2.5",
+		NormalizedPricing: `{
+			"currency":"USD","unit":"per_1m_token",
+			"channel_price":{"range_name":"default","unit":"per_1m_token","input_per_million_usd":0.285,"output_per_million_usd":1.14},
+			"channel_original_price":{"range_name":"default","unit":"per_1m_token","input_per_million_usd":0.4,"output_per_million_usd":1.6},
+			"discount_ratio":0.95
+		}`,
+	}
+	base, reason := batchUterRouteChannelOriginalBase(drifted)
+	require.Empty(t, reason)
+	require.NotNil(t, base.inputUSD)
+	require.Equal(t, 0.4, *base.inputUSD, "必须消费落库②，而非反算值 0.285/0.95=0.3")
+
+	legacyRow := model.ChannelModelPricing{
+		ModelName: "m2.5-legacy",
+		NormalizedPricing: `{
+			"currency":"USD","unit":"per_1m_token",
+			"channel_price":{"range_name":"default","unit":"per_1m_token","input_per_million_usd":0.285,"output_per_million_usd":1.14},
+			"discount_ratio":0.95
+		}`,
+	}
+	base, reason = batchUterRouteChannelOriginalBase(legacyRow)
+	require.Empty(t, reason)
+	require.NotNil(t, base.inputUSD)
+	require.InDelta(t, 0.3, *base.inputUSD, 1e-9, "无落库②时按④÷折扣反算")
+
+	mismatched := model.ChannelModelPricing{
+		ModelName: "m2.5-mismatch",
+		NormalizedPricing: `{
+			"currency":"USD","unit":"per_1m_token",
+			"channel_price":{"range_name":"default","unit":"per_1m_token","input_per_million_usd":0.285,"output_per_million_usd":1.14},
+			"channel_original_price":{"range_name":"default","unit":"per_second","per_unit_usd":9},
+			"discount_ratio":0.95
+		}`,
+	}
+	base, reason = batchUterRouteChannelOriginalBase(mismatched)
+	require.Empty(t, reason)
+	require.NotNil(t, base.inputUSD)
+	require.InDelta(t, 0.3, *base.inputUSD, 1e-9, "单位不一致的落库②不得用于 token 基准")
+}

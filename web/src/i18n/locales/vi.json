@@ -2073,6 +2073,10 @@
     "Could not fetch the plugin source from this browser. The host may block cross-origin requests or be unreachable.": "Không thể tải mã nguồn plugin từ trình duyệt này. Máy chủ có thể chặn yêu cầu cross-origin hoặc không truy cập được.",
     "Could not fetch this URL from the browser. The host may block cross-origin requests or be unreachable. Download the file and paste its source below.": "Không thể tải URL này từ trình duyệt. Máy chủ có thể chặn yêu cầu cross-origin hoặc không truy cập được. Hãy tải tệp về và dán mã nguồn vào bên dưới.",
     "Could not load the changelog": "Không thể tải nhật ký thay đổi",
+    "Enter a whole number between 0 and 525600 (one year).": "Hãy nhập số nguyên từ 0 đến 525600 (một năm).",
+    "Could not load the saved pricing rule. The form shows defaults; saving the channel would overwrite them.": "Không tải được quy tắc định giá đã lưu. Biểu mẫu đang hiển thị giá trị mặc định; lưu kênh bây giờ sẽ ghi đè chúng.",
+    "Could not load the saved update cadence. The form below shows defaults; saving now would overwrite them.": "Không tải được nhịp cập nhật đã lưu. Biểu mẫu bên dưới đang hiển thị giá trị mặc định; lưu bây giờ sẽ ghi đè chúng.",
+    "Could not load the sync summary. The panel below may be empty.": "Không tải được tóm tắt đồng bộ. Bảng bên dưới có thể trống.",
     "Could not load this source": "Không thể tải nguồn này",
     "Count": "Số lượng",
     "Count must be between {{min}} and {{max}}": "Số lượng phải nằm trong khoảng từ {{min}} đến {{max}}.",
@@ -9501,6 +9505,13 @@
     "Tiered metering": "Tính theo cấp bậc",
     "Group metering": "Tính theo nhóm",
     "Image billing": "Tính theo hình ảnh",
-    "Task metering": "Tính theo tác vụ"
+    "Task metering": "Tính theo tác vụ",
+    "Review status": "Trạng thái kiểm tra",
+    "Correct": "Đúng",
+    "Incorrect": "Sai",
+    "Channel sale price source is not authoritative": "Nguồn giá bán của kênh không đáng tin cậy",
+    "Channel discount must be a positive finite number": "Chiết khấu kênh phải là số hữu hạn dương",
+    "Uter discount must be a positive finite number": "Chiết khấu Uter phải là số hữu hạn dương",
+    "Required price dimension is missing": "Thiếu kích thước giá bắt buộc"
   }
 }

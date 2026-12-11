@@ -1154,6 +1154,25 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
             )}
           </p>
         </div>
+        {/* 与更新节奏同款防线：规则加载失败若静默停在默认值，渠道保存会把
+            运营配置覆盖回出厂值，必须可见并可重试。 */}
+        {props.channelId != null && savedConfigQuery.isError && (
+          <div className='border-destructive/40 bg-destructive-subtle text-destructive flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm'>
+            <span>
+              {t(
+                'Could not load the saved pricing rule. The form shows defaults; saving the channel would overwrite them.'
+              )}
+            </span>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              onClick={() => void savedConfigQuery.refetch()}
+            >
+              {t('Retry')}
+            </Button>
+          </div>
+        )}
         <div className='grid gap-3 sm:grid-cols-3'>
           <div className='text-sm font-medium sm:col-span-3'>
             {`1. ${t('Price basis')} · ${t('Pricing rule')}`}

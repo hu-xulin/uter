@@ -2072,6 +2072,10 @@
     "Could not fetch the plugin source from this browser. The host may block cross-origin requests or be unreachable.": "Could not fetch the plugin source from this browser. The host may block cross-origin requests or be unreachable.",
     "Could not fetch this URL from the browser. The host may block cross-origin requests or be unreachable. Download the file and paste its source below.": "Could not fetch this URL from the browser. The host may block cross-origin requests or be unreachable. Download the file and paste its source below.",
     "Could not load the changelog": "Could not load the changelog",
+    "Enter a whole number between 0 and 525600 (one year).": "Enter a whole number between 0 and 525600 (one year).",
+    "Could not load the saved pricing rule. The form shows defaults; saving the channel would overwrite them.": "Could not load the saved pricing rule. The form shows defaults; saving the channel would overwrite them.",
+    "Could not load the saved update cadence. The form below shows defaults; saving now would overwrite them.": "Could not load the saved update cadence. The form below shows defaults; saving now would overwrite them.",
+    "Could not load the sync summary. The panel below may be empty.": "Could not load the sync summary. The panel below may be empty.",
     "Could not load this source": "Could not load this source",
     "Count": "Count",
     "Count must be between {{min}} and {{max}}": "Count must be between {{min}} and {{max}}",
@@ -9500,6 +9504,13 @@
     "Tiered metering": "Tiered metering",
     "Group metering": "Group metering",
     "Image billing": "Image billing",
-    "Task metering": "Task metering"
+    "Task metering": "Task metering",
+    "Review status": "Review status",
+    "Correct": "Correct",
+    "Incorrect": "Incorrect",
+    "Channel sale price source is not authoritative": "Channel sale price source is not authoritative",
+    "Channel discount must be a positive finite number": "Channel discount must be a positive finite number",
+    "Uter discount must be a positive finite number": "Uter discount must be a positive finite number",
+    "Required price dimension is missing": "Required price dimension is missing"
   }
 }

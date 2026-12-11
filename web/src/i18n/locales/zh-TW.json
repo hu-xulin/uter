@@ -2073,6 +2073,10 @@
     "Could not fetch the plugin source from this browser. The host may block cross-origin requests or be unreachable.": "無法在瀏覽器中取得外掛原始碼。該主機可能禁止跨來源請求或無法連線。",
     "Could not fetch this URL from the browser. The host may block cross-origin requests or be unreachable. Download the file and paste its source below.": "無法在瀏覽器中取得該 URL。該主機可能禁止跨來源請求或無法連線。請下載檔案後將原始碼貼到下方。",
     "Could not load the changelog": "無法載入更新日誌",
+    "Enter a whole number between 0 and 525600 (one year).": "請輸入 0 到 525600（一年）之間的整數。",
+    "Could not load the saved pricing rule. The form shows defaults; saving the channel would overwrite them.": "無法載入已儲存的定價規則。表單顯示的是預設值；此時儲存渠道會將其覆蓋。",
+    "Could not load the saved update cadence. The form below shows defaults; saving now would overwrite them.": "無法載入已儲存的更新節奏。下方表單顯示的是預設值；此時儲存會將其覆蓋。",
+    "Could not load the sync summary. The panel below may be empty.": "無法載入同步摘要。下方面板可能為空。",
     "Could not load this source": "無法載入該來源",
     "Count": "數量",
     "Count must be between {{min}} and {{max}}": "計數必須介於{{min}}和{{max}}之間",
@@ -9501,6 +9505,13 @@
     "Tiered metering": "分檔收費",
     "Group metering": "分組收費",
     "Image billing": "圖像收費",
-    "Task metering": "任務收費"
+    "Task metering": "任務收費",
+    "Review status": "複核狀態",
+    "Correct": "正確",
+    "Incorrect": "錯誤",
+    "Channel sale price source is not authoritative": "渠道售價來源不可信",
+    "Channel discount must be a positive finite number": "渠道折扣必須為正的有限數值",
+    "Uter discount must be a positive finite number": "優特折扣必須為正的有限數值",
+    "Required price dimension is missing": "缺少必要的價格維度"
   }
 }

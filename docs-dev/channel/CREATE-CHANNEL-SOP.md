@@ -528,3 +528,52 @@ npx vitest run src/features/channel-settings src/features/pricing src/features/c
 - **源头修复**：`PreviewRecordToPricingRow` 原样透传 `record.PurchasePricing`，预览链路不重新推导、不写库；`needs_review` 仍只清空⑥计费表达式，不清空⑤。回归锁 `service/channel_price_preview_test.go#TestPreviewRecordToPricingRowKeepsPurchaseContract` 覆盖 needs_review 行仍保留采购契约，`go test ./service/ -run TestPreviewRecordToPricingRow -count=1 -v` 3/3 PASS，`EXIT=0`。
 - **重建**：`./rebuild-all.sh --no-cs` 本次 `REBUILD_EXIT=0`，`GET /api/status` 版本 `v1.12.13`，`VERSION=v1.12.13`，新 PID `84863` 监听 3000，HTTP 200。
 - **浏览器复验**：创建态与编辑态预览表⑤均已显示真实值：MiniMax-H3 `$0.0384/秒`、MiniMax-M2.5 `$0.2933/$1.1734`、claude-fable-5 多组 `$5.6611/$28.3057`、`$6.1758/$30.8789` 等，与「④×充值成本率÷USD汇率」一致；创建过程未提交，未产生重复渠道。
+
+## 12. 2026-12-12 优特-Router（2001）编辑渠道 UAT 记录
+
+本轮按任务清单在 3000 端口走「编辑渠道」全流程（连接与模型 → 价格与定价 → 检测与更新 → 其他与确认），发现并修复三类缺陷，全部带回归锁。
+
+### 12.1 静默降级缺陷（查询失败回落默认值，保存即覆盖运营配置）
+
+- **现象**：`schedule` / `sync-summary` / 批量定价规则三处查询均为 `retry:false + meta.errorToast:false`，后端瞬时不可用（实测两次 GET `ERR_CONNECTION_REFUSED`）时表单静默回显默认值，管理员无感知点「更新渠道」即覆盖线上运营配置。
+- **修复**：`channel-pricing-schedule-section.tsx` 新增节奏/同步摘要两条可重试错误横幅（`isError` 时显示 + Retry 按钮 refetch）；`channel-pricing-panel.tsx` 批量规则同险位点补 savedConfigQuery 错误横幅。新增 3 个 i18n 键 × 7 语言，`bun run i18n:check` 通过（10378 静态键 + 737 登记键）。
+- **回归锁**：`channel-pricing-schedule-section.test.tsx` 36/36（含失败横幅、独立提示、channelId=null 不告警 3 例）；`channel-pricing-panel.test.tsx` 23/23（含批量规则加载失败横幅）。
+- **横扫**：其余 `errorToast:false` 查询多为只读面板，不构成数据破坏路径，未扩改。
+
+### 12.2 「糟糕！出错了」崩溃＝旧构建产物，非源码缺陷
+
+console 堆栈 `ReferenceError: reviewReasonText is not defined` 出现在 3000 上的过期异步 chunk；源码 `review-price-table.tsx` 中该函数为模块级定义（227 行）。`./rebuild-all.sh --no-cs` 重建后消失。教训：3000 是内嵌 SPA 的生产二进制，无 HMR，验证前端源码修复前必须先重建。
+
+### 12.3 间隔边界内联校验
+
+三个间隔输入（检测/官方/渠道）非法值（非纯整数或 >525600）时除按钮置灰外新增内联提示「请输入 0 到 525600（一年）之间的整数。」，7 语言同步。实测：999999 → 置灰 + 提示；525600/1 → 可用；测试后恢复 10/10/10。
+
+### 12.4 ②渠道原价唯一来源收敛（六价审计收尾）
+
+- **缺陷**：`batchUterRouteChannelOriginalBase` 用 ④÷折扣反算②，与上游 price line/expr 系数漂移时产生两套②，违反唯一来源契约。
+- **修复**：优先消费落库 `channel_original_price`（次选 `card_original_price`），仅单位与渠道售价一致才采纳；无落库②的历史行保留反算兜底，fail-closed 语义不变。
+- **回归锁**：`TestBatchUterRouteChannelOriginalBasePrefersStoredOriginal`（落库②漂移采纳落库值 / 无落库②反算 / 单位不一致回退反算）3 分支 PASS；`go vet ./service/` 0，`go test ./service/ -run 'UterRoute|Batch|Pricing'` 全绿。
+- **附带**：`model/channel_model_pricing.go` ②③字段注释命名倒置已按实际消费方向修正（纯注释）。
+
+### 12.5 价格审核表误报修复（55→0）
+
+- **现象**：「其他与确认 → 价格审核」183 行中 55 行判「错误」，但 MiniMax-M2.5（x1.05）、claude-fable-5（x1.0）等行价格与 Excel 折扣加点口径完全一致。
+- **根因**：`lib/price-review.ts` 复核口径写死「折扣必须 <1」，与定价引擎的合法加价规则（折扣加点 ⑥=④+0.1×② → 1.05×、高倍率分组 1.2×）冲突；另将图像/视频模型 output 维度两侧为 0 的「未参与维度」误判为缺失/非法。
+- **修复**：`checkPair` 去掉 `<1` 上限、两侧非正视为未参与维度跳过；保留非正有限值、来源不可信、单边缺失 fail-closed。提示文案改为「折扣必须为正的有限数值」，2 键 × 7 语言替换，`i18n:check` 通过。
+- **回归锁**：`price-review.test.ts` + `review-price-table.test.tsx` 合计 17/17（新增 x1.2 渠道分组、x1.05 折扣加点、output 双零跳过 3 个正例；负价/零价/来源不可信/缺维度仍判错）。
+- **浏览器复验**：重建后价格审核表 87/87 全部「正确」，无空白价格。
+
+### 12.6 定价规则双规则实测与恢复
+
+固定倍率 0.5 保存生效：M2.5 卡片「优特 $0.14/$0.57」角标 x0.48（=④×0.5÷③），充值 tab ×1.02929 对齐；恢复 Excel 折扣加点 0.1 后卡片回到「优特 $0.31/$1.26、原价 $0.30/$1.20、角标 x1.05」，⑥=④+0.1×② 逐维吻合。deferSave 语义（应用=暂存、更新渠道=落库）全程正常。
+
+### 12.7 定价页逐卡复核（87 张全量）
+
+- 分页 5 页 × 逐卡脚本审计：角标 x 值与「优特÷原价」首维及多档（480p/768p/2k）逐维一致，容差含 2 位小数舍入；「暂无描述」= 0。
+- 5 个提取告警人工复核均为脚本对齐伪影（划线行缓存列「--」、折扣 % 混入原价序列、档位标签），非价格错误。
+- 详情页抽验：claude-fable-5-2 基础定价五维与卡片一致；缓存写 5m/1h = 输入价 ×1.25/×2（时段维度）；MiniMax-H3-Max 分辨率档位 $0.03/$0.04 与审核表 ④×1.05 逐档吻合。
+- **提取通道伪影登记**：浏览器 SDK 文本转写出现系统性缺字符（如 `response→re pon e`、`flash→fla h`），截图证实 UI 渲染正常，非页面缺陷；逐卡脚本断言须以 DOM/截图为准。
+
+### 12.8 本轮门禁汇总
+
+`bun run typecheck` 0；`bunx oxlint`（4 个触碰文件）0 错；`bun run i18n:check` 通过；vitest 定向（schedule 36 + panel 23 + review 17）全绿；`gofmt -l` 无输出、`go vet ./service/ ./model/` 0、`go test ./service/ -run 'UterRoute|Batch|Pricing' -count=1` PASS。两次 `./rebuild-all.sh --no-cs` 后 3000 复验。状态维持 `PARTIALLY_VERIFIED`（未跑 UAP 全量编排链）。

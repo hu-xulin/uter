@@ -689,3 +689,24 @@ test('保护策略下拉与预览/应用按钮使用同一高度档，底部对�
     'invisible'
   )
 })
+
+// 与「检测与更新」节奏同款防线：规则 GET 瞬时失败时表单停在默认值，若不告警，
+// 渠道保存会把运营配置的定价规则覆盖回出厂值。失败必须可见并可重试。
+test('批量定价规则加载失败时显示可重试告警', async () => {
+  const previous = vi.mocked(api.get).getMockImplementation()
+  vi.spyOn(api, 'get').mockImplementation(async (url, ...args) => {
+    if (url.endsWith('/model_pricing/batch_config')) {
+      throw new Error('connection refused')
+    }
+    if (previous) return previous(url, ...args)
+    return { data: { success: true, data: { items: [] } } }
+  })
+  renderPanel()
+
+  expect(
+    await screen.findByText(
+      'Could not load the saved pricing rule. The form shows defaults; saving the channel would overwrite them.'
+    )
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
+})
