@@ -12,6 +12,7 @@ import (
 // 解析链路（card_original_tiers / channel prices），本链路只补模型资料维度。
 const (
 	DimensionSourceInternal = "internal_catalog"
+	DimensionSourceBuiltin  = "builtin_catalog"
 	DimensionSourceUpstream = "upstream_raw"
 	DimensionSourceOfficial = "official_catalog"
 	DimensionSourceLLM      = "llm_text"

@@ -223,3 +223,27 @@ func TestDimensionCompletionSkipsSyncOptOut(t *testing.T) {
 	require.NoError(t, db.First(&row, "model_name = ?", "opt-out-model").Error)
 	require.Empty(t, row.Description)
 }
+
+// TestInternalDocDescriptionMiniNoFalseMatch 锁定真实 bug：子串匹配时
+// seedance-2.0-mini 的 "mini" 命中 gemini（Gemini 音频文档），把视频模型
+// 错配成音频接口说明。改用文档名 token 整词相等后，必须稳定命中 seedance。
+func TestInternalDocDescriptionMiniNoFalseMatch(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("MODEL_DIMENSION_DOC_DIR", dir)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "ai-model-audio-gemini.mdx"), []byte(`# Gemini 音频
+
+Gemini 原生音频生成接口，用于语音合成，返回 PCM / WAV 数据。`), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "ai-model-videos-seedance.mdx"), []byte(`# Seedance
+
+Seedance 视频生成，支持文生视频、图生视频与视频续写。`), 0o600))
+
+	for _, name := range []string{
+		"seedance-2.0-mini", "seedance-2.0-fast", "seedance-2.0",
+		"seedance-2.5", "seedance-2.5-ab", "seedance-2.0-ab",
+	} {
+		desc, path := InternalModelDocDescription(name)
+		require.Contains(t, desc, "视频生成", "%s 不应误配到 Gemini 音频文档", name)
+		require.NotContains(t, desc, "音频", "%s 描述不应含音频内容", name)
+		require.Contains(t, path, "ai-model-videos-seedance.mdx")
+	}
+}

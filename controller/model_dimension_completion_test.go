@@ -27,6 +27,18 @@ Seedance 视频生成模型，支持文生视频、图生视频与视频续写�
 		candidates["seedance-2.5"][0].Values.Description)
 }
 
+func TestAddBuiltinDescriptionCandidatePriority(t *testing.T) {
+	candidates := make(map[string][]model.DimensionCandidate)
+	addBuiltinDescriptionCandidate(candidates, "seedance-2.0-mini")
+	require.Len(t, candidates["seedance-2.0-mini"], 1)
+	require.Equal(t, model.DimensionSourceBuiltin, candidates["seedance-2.0-mini"][0].Source)
+	require.Contains(t, candidates["seedance-2.0-mini"][0].Values.Description, "视频生成")
+
+	// 非内置模型不产生候选。
+	addBuiltinDescriptionCandidate(candidates, "gpt-4o")
+	require.Empty(t, candidates["gpt-4o"])
+}
+
 func TestMergeDimensionModelNamesCoversAllSettingsChannels(t *testing.T) {
 	got := mergeDimensionModelNames(
 		[]string{"seedance-2.5", "api-route-model"},

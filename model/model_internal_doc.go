@@ -65,9 +65,20 @@ func InternalModelDocDescription(modelName string) (string, string) {
 			if !strings.HasSuffix(name, ".mdx") && !strings.HasSuffix(name, ".md") {
 				continue
 			}
+			// 文档名按与模型名相同的规则切成 token 后做**整词相等**比较，
+			// 而不是子串包含。子串匹配会让 seedance-2.0-mini 的 "mini"
+			// 命中 ai-model-audio-gemini.mdx 里的 "gemini"，把视频模型
+			// 错配成 Gemini 音频接口的说明（真实线上 bug）。文档名形如
+			// ai-model-videos-seedance.mdx，token 以 "-" / "." 分隔，
+			// 整词相等既能命中 seedance，又不会误伤别名子串。
+			fileTokens := internalDocMatchTokens(name)
+			fileTokenSet := make(map[string]struct{}, len(fileTokens))
+			for _, token := range fileTokens {
+				fileTokenSet[token] = struct{}{}
+			}
 			score := 0
 			for _, token := range tokens {
-				if strings.Contains(name, token) {
+				if _, ok := fileTokenSet[token]; ok {
 					score++
 				}
 			}

@@ -522,6 +522,13 @@ func migrateDB() error {
 	if err := migrateModelIcons(DB); err != nil {
 		return err
 	}
+	// seedance 短名模型的内置描述回填：这批渠道私有模型官方目录与上游都不
+	// 认识，描述补全链路在缺少 LLM 配置时会留空，卡片显示「暂无描述。」。
+	// 排在 AutoMigrate 之后（models.descriptions 列已就绪），且只补空白，
+	// 不覆盖运营手填内容。
+	if err := migrateSeedanceDescriptions(DB); err != nil {
+		return err
+	}
 	// 模型设置页的独立厂商表：仅在空表时从 vendors 复制一份初始数据，
 	// 之后两页的增删改各自独立，不再互相覆盖。
 	if err := SeedModelSettingVendors(); err != nil {

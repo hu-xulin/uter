@@ -41,6 +41,12 @@ func completeMissingDimensions(ctx context.Context, names []string) {
 		if name == "" {
 			continue
 		}
+		// 内置描述优先：渠道私有短名（seedance-* 等）官方目录与内部文档都
+		// 无法精确覆盖，内部文档只能给出整条系列的通用说明，且子串匹配曾把
+		// seedance-2.0-mini 误配到 Gemini 音频文档。内置表按真实模型名给出
+		// 一一对应的确定性描述，且自带七语副本，放在候选首位保证最贴近的
+		// 描述先落库（MergeDimensionCandidates 先到先得）。
+		addBuiltinDescriptionCandidate(candidates, name)
 		addInternalDocCandidate(candidates, name, name)
 		for _, target := range aliases[name] {
 			if values, ok := catalog[target]; ok {
@@ -73,6 +79,37 @@ func completeMissingDimensions(ctx context.Context, names []string) {
 	}
 	if len(result.Updated) > 0 {
 		common.SysLog(fmt.Sprintf("dimension completion filled %d models: %v", len(result.Updated), result.Updated))
+	}
+}
+
+// addBuiltinDescriptionCandidate 把模型的内置确定性描述作为最高优先级候选。
+//
+// 内置描述自带七语副本，这里在候选之外直接写入多语列：ApplyDimensionCompletions
+// 的描述落库只会检测单字段语种、写进一个语种位，若只走候选，其余六语仍要等
+// LLM 补译——而这些私有模型往往没有配置翻译模型，界面就会回退到单一语种。
+// 写入复用 FillLocalizedDescriptions 的「只补空白」语义，绝不覆盖已有译文。
+func addBuiltinDescriptionCandidate(candidates map[string][]model.DimensionCandidate, modelName string) {
+	builtin := model.BuiltinDescriptionForModel(modelName)
+	if len(builtin) == 0 {
+		return
+	}
+
+	candidates[modelName] = append(candidates[modelName], model.DimensionCandidate{
+		ModelName: modelName,
+		Source:    model.DimensionSourceBuiltin,
+		URL:       "builtin:seedance-descriptions",
+		Values: model.MetadataValues{
+			Description: strings.TrimSpace(builtin.Resolve("zh")),
+		},
+	})
+
+	if model.DB == nil {
+		return
+	}
+	if _, err := model.FillLocalizedDescriptions(map[string]map[string]string{
+		modelName: map[string]string(builtin),
+	}); err != nil {
+		common.SysLog(fmt.Sprintf("builtin description fill failed for %s: %v", modelName, err))
 	}
 }
 
