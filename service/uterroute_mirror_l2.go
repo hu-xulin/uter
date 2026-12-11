@@ -51,9 +51,9 @@ const (
 // UterRouteMirrorTier 是表达式的一个档位：档位名 + 该档逐维度单价。
 // 档位是维度内的细分，不是新维度；多单位档位在这里保持多维度。
 type UterRouteMirrorTier struct {
-	Label      string                      `json:"label"`
-	Body       string                      `json:"body"`
-	Dimensions []UterRouteMirrorDimension  `json:"dimensions,omitempty"`
+	Label      string                     `json:"label"`
+	Body       string                     `json:"body"`
+	Dimensions []UterRouteMirrorDimension `json:"dimensions,omitempty"`
 	// Comparable 为 false 表示该档含多个计价单位，不可压成单一标量比价。
 	Comparable bool `json:"comparable"`
 }

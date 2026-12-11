@@ -587,7 +587,7 @@
 - 已配置渠道价（尤其 `tiered_expr`）必须压过全局 `billing_setting.billing_expr`；顶层 `QuotaType=0`，用 `BillingMode/BillingExpr` 表达阶梯价，内部 mode 4 不外泄。
 - 官方参考价必须来自同一渠道行 `normalized_pricing`；`overlayChannelOfficialPrices` 与前端 `applyChannelView` 不得因 tiered/quota_type 跳过。
 - DreamRouter `official.input` 三单位；按秒模型只写 `official_price_per_second`（原始 $/秒，不除 2、不写 `model_ratio`）；无官方秒价则角标提前返回空。插件只声明能力，不含价格。
-- DreamRouter/Uter Route **所有模型**统一按定价卡片详情页取官方价与渠道价：Uter 为 `default` 组，渠道价只取 `auto_groups` 与模型 `enable_groups` 的首个交集分组倍率（`group_group_ratio.default`，缺项回退 `group_ratio`），禁止从多个分组猜最低价；参考价/历史快照仍受 `REFERENCE_PRICE_BILLING_NOT_AUTHORIZED` 门禁，未明确授权不得自动启用计费。
+- DreamRouter/Uter Route **所有模型**统一按定价卡片详情页取官方价与渠道价：Uter 为 `default` 组，渠道价只取 `auto_groups` 与模型 `enable_groups` 的首个交集分组倍率（`group_group_ratio.default`，缺项回退 `group_ratio`），禁止从多个分组猜最低价；2026-12-11 用户裁决后，倍率推导/历史快照来源只作展示 provenance，`REFERENCE_PRICE_BILLING_NOT_AUTHORIZED` 门禁已退役，不得再阻断自动计费。
 - DreamRouter 定时同步与批量重定向必须走 mapping-aware 价格生成：价格行按请求别名落库；抽屉预览未保存重定向时需把上游原名价格行映射到表单别名，否则会误报“渠道价不可用”。
 - 改定价必跑：`model/pricing_channel_view_test.go`、`controller/pricing_source_test.go`、`web/.../channel-view.test.ts`、`go test ./model/ ./controller/ ./service/`、`bun test -- src/features/pricing`。本地旧 `:3000` 二进制不会自动生效；未授权不得 restart/kill。
 

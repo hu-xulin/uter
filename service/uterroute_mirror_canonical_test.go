@@ -109,6 +109,67 @@ func hasUterRoutePrefix(values map[string]string, prefix string) bool {
 	return false
 }
 
+// TestUterRouteMirrorMetadataIsOrderInvariant 锁定 mirror 元数据抖动根因：
+// enable_groups / supported_endpoints 是集合语义，换序不得改变文档指纹、L1
+// MirrorSpec 或 L2 MirrorPriceView；价格金额更不能被元数据顺序带动。
+func TestUterRouteMirrorMetadataIsOrderInvariant(t *testing.T) {
+	build := func(groups, endpoints []string) *UpstreamSnapshot {
+		ratio := 1.0
+		completion := 2.0
+		model := UpstreamModelRecord{
+			ModelName:          "mirror-model",
+			VendorID:           1,
+			EnableGroups:       groups,
+			SupportedEndpoints: endpoints,
+			ModelRatio:         &ratio,
+			CompletionRatio:    &completion,
+			PriceStatus:        "DERIVED_FROM_RATIOS",
+			RawUpstream: common.RawMessage(`{"model_name":"mirror-model","vendor_id":1,` +
+				`"model_ratio":1,"enable_groups":["claude","openai"],` +
+				`"supported_endpoint_types":["openai","gemini"]}`),
+		}
+		return &UpstreamSnapshot{
+			ProviderID:      "uterroute",
+			PricingVersion:  "mirror-v1",
+			GroupRatio:      map[string]float64{"default": 1, "vip": 0.8},
+			GroupGroupRatio: map[string]map[string]float64{"default": {"openai": 1, "claude": 1}},
+			AutoGroups:      []string{"default"},
+			Models:          []UpstreamModelRecord{model},
+			RawPayload: []byte(`{"success":true,"pricing_version":"mirror-v1",` +
+				`"group_ratio":{"default":1,"vip":0.8},` +
+				`"auto_groups":["default"],"data":[{"model_name":"mirror-model",` +
+				`"vendor_id":1,"model_ratio":1,"enable_groups":["claude","openai"],` +
+				`"supported_endpoint_types":["openai","gemini"]}]}`),
+		}
+	}
+
+	first := build([]string{"claude", "openai"}, []string{"openai", "gemini"})
+	second := build([]string{"openai", "claude"}, []string{"gemini", "openai"})
+
+	firstFP, err := UterRouteDocumentFingerprint(first.RawPayload)
+	require.NoError(t, err)
+	secondFP, err := UterRouteDocumentFingerprint(second.RawPayload)
+	require.NoError(t, err)
+	require.Equal(t, firstFP, secondFP, "集合数组换序不得改变 L0 文档指纹")
+
+	firstL1, err := BuildUterRouteMirrorL1(first)
+	require.NoError(t, err)
+	secondL1, err := BuildUterRouteMirrorL1(second)
+	require.NoError(t, err)
+	require.Equal(t, firstL1.Fingerprint, secondL1.Fingerprint)
+	require.Equal(t, firstL1.Models[0].EnableGroups, secondL1.Models[0].EnableGroups)
+	require.Equal(t, firstL1.Models[0].SupportedEndpoints, secondL1.Models[0].SupportedEndpoints)
+
+	firstView := BuildUterRouteMirrorPriceView(first, firstL1, firstL1.Models[0])
+	secondView := BuildUterRouteMirrorPriceView(second, secondL1, secondL1.Models[0])
+	firstJSON, err := common.Marshal(firstView)
+	require.NoError(t, err)
+	secondJSON, err := common.Marshal(secondView)
+	require.NoError(t, err)
+	require.Equal(t, string(firstJSON), string(secondJSON),
+		"MirrorPriceView 全文必须逐字节稳定，禁止换序触发伪变更")
+}
+
 func TestUterRouteLiveSnapshotFingerprint(t *testing.T) {
 	raw, err := os.ReadFile("testdata/uterroute-pricing-live.json")
 	require.NoError(t, err)

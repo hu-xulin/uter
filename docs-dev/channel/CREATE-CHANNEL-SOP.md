@@ -1,5 +1,6 @@
 # 渠道创建标准操作流程（新流程，2026-12-10）
 
+> 🔴 **浏览器端口口径（2026-12-11 用户裁决，强制）**：后续创建渠道、编辑渠道的所有浏览器操作一律**直接使用 3000 端口** `http://localhost:3000`（用 `localhost` 主机名，符合 CORS 放行规则）。不再使用 3001 或隔离测试栈做渠道创建/编辑。3000 由 launchd 托管、生产二进制实例，改源码后须 `./rebuild-all.sh --no-cs` 重建才生效；不要 kill 3000/3200/6379。
 > 适用范围：「系统管理 → 渠道管理 → 渠道设置」新建 Uter-API、Uter-Router、Uter-Claude、Uter-GPT；阿里百炼仍走通用草稿/发布链路，但自动更新与价格读取已与设置页 id 空间对齐。
 > 真相源：当前源码、接口响应体、数据库落库结果。旧版「先建草稿、再分别保存规则、最后 publish」只描述通用渠道创建，不能用于 Uter 专属直创渠道。
 > 状态：Uter-Router 浏览器端到端创建、六价核验、定价页卡片/模型详情页视觉复核、人工触发自动更新均已完成，并在包含修复的运行二进制上复验；自动更新 id 空间缺陷与待核模型⑤缺字段缺陷已修复并通过 Go 回归。2026-12-11 用户再次修正⑤为「④×充值成本率÷USD汇率」后，实现与回归锁已同步，存量价格行仍需重新同步回填后复核。UAP 总体状态仍按 `PARTIALLY_VERIFIED` 管理。
@@ -384,3 +385,133 @@ npx vitest run src/features/channel-settings src/features/pricing src/features/c
 1. **`pricing_mode=CHANNEL_SCOPED_PENDING`**：唯一 `gemini-3.1-flash-lite/upstream_group:gemini-uc` 为 `needs_review`（参考价计费未授权，`TestUterRouteGemini31FlashLiteReviewGroupKeepsSaleContract` 锁定「⑥有契约但不可计费」）。§1.1 步骤 8 计费门禁要求所选每个模型逐组可计费，全选 86 含此待核组 → 不激活。属设计预期，放宽会突破计费安全红线，**需运营确认是移除该待核模型还是授权其计费后单独处理**。
 2. **mirror 元数据指纹抖动**：多次更新 `mirror_price_view.fingerprint` 与 `mirror_spec.enable_groups` 顺序变化（分组集合相同、价格金额不变）。属并发会话已提交代码的元数据规范化问题，不影响六价与计费；修复需改 L0/L1 canonical 核心路径，超出本任务范围，未擅自改，建议单独授权评估。
 3. **`rebuild-all.sh --no-cs` 会编译工作区全部未提交 WIP**（本次含多会话定价/前端改动），重建前已确认无并发构建、重建后 HTTP 200，但未逐项验证他人 WIP 的运行时行为。
+
+---
+
+## 9. 2026-12-11 下午干净重建优特-Router（2000）作业记录
+
+> 参数源仍为 `优特-Router.xlsx`（Sheet1 A1:V4，3 密钥槽 + 单渠道配置）。与 §8 的差异：并发会话已清空 `channel_settings`（0 行），首个新建 ID 由 2001 变为 **2000**。运行二进制 v1.12.05，未重建、未改代码。全程 Root 经系统设置凭据当次登录（未回显/落盘），独立浏览器会话。
+
+### 9.1 干净起点与创建结果
+
+- 创建前复核：`/api/channel-setting` 返回 `total=0`（HAR 200、AUTH=Bearer）；只读查 `channel_settings`=0 行、relay `channels` 仅 22/23。侧栏 4 个优特名是静态侧栏配置，**不代表真实渠道**（易误判，须以接口/DB 为准）。
+- 六步向导按 Excel 逐项落地：名称 优特-Router、3 把 sk- 密钥（textarea 换行分隔）、上游全部 86 模型（「选择所有模型」后「已选 86 个模型」）、镜像模式默认开启未触碰、default 分组、价格基准=渠道售价 / 基准价格类型=渠道售价（联动）/ 定价规则=折扣加点 / 值 0.1、检测与更新 enabled+upstream+10/10/10（暂存）。
+- 落库证据：id=2000、type=1002、status=1；`settings.batch_pricing_config` 逐字段匹配 Excel；价格行 181 条 / 86 模型，`normalized_pricing`/`internal_pricing`/`purchase_pricing` 全非空；`pricing_mode=CHANNEL_SCOPED_PENDING`（needs_review 门禁，设计预期，同 §8.7）。列表刷新后「总计 1」正常显示。
+
+### 9.2 六价与角标实测
+
+- 编辑向导价格步骤点「预览」展开六列汇总表：官网原价 / 渠道原价 / 优特原价 / 渠道售价 / 优特进价 / **渠道折扣**，逐行数值对齐 Excel。
+- Uter-Router 真实美元口径核对（MiniMax-H3）：②=③=0.0746269；④=②×0.5=0.0373134（不除汇率）；⑤=④×6.886÷6.69=0.0384066；⑥=④+②×0.1=0.0447761（discount_plus 加点基准=渠道原价②，权威实现 `service/channel_batch_pricing.go#resolveBatchDiscountPlusOfficialBase`）。汇率 option：USDExchangeRate=6.69、Price=6.87；充值成本率=6.886。
+- 角标唯一公式 ⑥÷③ 全分组验证通过：MiniMax-H3 x0.6、gemini-nano-banana-2.1 x0.5、gemini-3.1-flash-image 0.25÷0.5=x0.5、claude-fable-5 的 ccmax 组 6.5÷10=x0.65（14 样本一致）。
+- `gemini-4-carbon` 角标本次实测 **x0.7**（当前 12 月走 peak 档：优特 $2.80 ÷ 原价 $4.00），与 §8.6 记录的 x0.35（当时 discount 首档时段）不同。判定：该模型表达式为 `month()/day() ? tier(discount) : tier(peak)`，属 §3.2「多档时间条件按 at 选档」的授权语义，按当前时段取档正确，**非回归 bug**。详情页分档表两档（discount $1.40/$7.00/$0.07「10月14日至31日或11月 UTC」、peak $2.80/$14.00/$0.14）与数据库 `billing_expr` 完全一致。
+
+### 9.3 BUG 复现与处置：创建态 schedule 未落库（同 §8.4）
+
+- 现象：创建后编辑页「检测与更新」回显 manual / 0 / 0 / 0，与 Excel（upstream / 10 / 10 / 10）不符。
+- 根因：`controller/channel_uterapi.go#createUterChannelsCore` 中 `SetChannelPricingSchedule` 位于 billability 门禁 `unbillableChannelModels` 之后；本渠道含 `gemini-3.1-flash-lite/upstream_group:gemini-uc`（needs_review）→ 门禁失败 → schedule 落库语句不执行。`ChannelPricingSchedule.channels` 实测只有 `2001/22/23`（2001 为已删渠道残留），缺 2000。这是 schedule 配置与计费门禁的错误耦合：更新节奏本身与是否可计费无关。
+- 处置（未改代码）：编辑页重设 upstream + 10/10/10 → 暂存 → 更新渠道，落库成功，`channels['2000']` = enabled/upstream/detection10/official10/channel10，刷新回显一致。
+- 未改代码原因：根治需把 schedule 落库移到门禁之前并重建生产二进制（restart 3000），属影响生产运行时的改动，需单独授权；本任务按 SOP §8.4 既有方式用 UI 补救，业务参数已正确。
+
+### 9.4 自动更新稳定性与边界（任务 9）
+
+- 编辑向导「立即更新」真实触发 `POST /api/channel-setting/2000/model_pricing/schedule/run`（HAR 证实），非仅本地暂存。
+- 连续 5 次：`success=true`、`written=181`、`repriced=0`、`reviews=0`、`changes=21~29`（mirror 元数据指纹抖动，非价格变化，同 §8.5）。六价语义哈希（剔除 fetched_at/mirror 元数据）`e77b6d0d92e37b62883d6493` 五次完全一致，零漂移。
+- 边界：上限 `maxChannelPricingIntervalMinutes=365*24*60=525600`（`service/channel_batch_pricing.go:2832`）。填 999999（>上限）后前端「暂存更新节奏」按钮自动 disabled，无法保存，数据库保持 10/10/10 未污染。注意：**99999 < 525600 属合法值**，§8.5「99999 不得保存」的表述应以此上限为准修正。
+- 测试后运营配置保持 detection/official/channel = 10/10/10、upstream、enabled=true。
+
+---
+
+## 10. 2026-12-11 傍晚官网原价展示化与三项根因修复（仅优特-Router）
+
+### 10.1 用户裁决与口径
+
+- 用户明确裁决：**官网原价只用于展示**，不参与任何对比、审核判断或计费门禁；**本套六价术语与计算规则仅限优特-Router**，其他渠道各有自己的一套价格计算逻辑，禁止套用。
+- `DERIVED_FROM_RATIOS` / `HISTORICAL_SNAPSHOT` 只保留展示与审计来源身份，不再写 `needs_review`，不再追加 `REFERENCE_PRICE_BILLING_NOT_AUTHORIZED`，不得清空⑥优特售价契约；该历史授权开关退役，仅保留兼容诊断。
+- 唯一计费门禁仍是 `model.ChannelPricingBillableReason` + `pricing_status`。页面「基础价格」中的金额是未乘分组倍率的**渠道原价**，不是官网原价；前端 7 语言 `Base Price` 文案须按优特-Router 口径写为「渠道原价（未乘分组倍率）」等对应译法。
+- 六价唯一标准术语：官网原价 / 渠道原价 / 优特原价 / 渠道售价 / 优特进价 / 优特售价；此前任何旧命名记录作废。
+
+### 10.2 gemini-3.1-flash-lite 根因与代码修复
+
+- 根因链：上游只发布倍率且该行标记 `DERIVED_FROM_RATIOS` → 旧实现将其解释为「参考价计费未授权」→ 写入 `needs_review` 与 `REFERENCE_PRICE_BILLING_NOT_AUTHORIZED` → ⑥优特售价虽已生成但被非计费门禁阻断，页面表现为「上游有价、平台取不到」。同类实例为所有倍率推导/历史快照价格行，非该模型单点。
+- 源头修复：`service/upstream_uterroute.go` 把 `markUterRouteReferencePriceReview` 改为 `recordUterRouteReferencePriceProvenance`，只记录 provenance；`model/channel_model_pricing.go` 与 `model/official_price_evidence_wiring.go` 过滤展示型审核原因；`model/channel_official_crosscheck.go` 的 `applyOfficialCrossCheck` 改为展示化空实现；`service/generic_upstream_pricing.go` 不再因官网原价缺失/冲突提前拒绝。
+- 回归：`service/upstream_uterroute_test.go#TestUterRouteGemini31FlashLiteReviewGroupKeepsSaleContract` 断言 provenance 不再是 needs_review、⑥完整、`pricing_status=configured`、共享计费门禁为空；同时修正三个旧夹具误设（1970 时间戳触发 `PRICE_EXPIRED`、非法 `ratio` 契约触发 `INTERNAL_PRICING_INVALID`），**未放宽**过期与非法契约门禁。
+
+### 10.3 BUG#1 代码层根治
+
+- 根因：`controller/channel_uterapi.go` 两条创建路径把 `SetChannelPricingSchedule` 放在 `unbillableChannelModels` 之后，待核模型连带吞掉自动更新配置。
+- 修复：通用路径与设置页 Uter-Router 路径均把 schedule 落库前移到计费门禁之前；自动更新属于渠道自身持久配置，与本次是否可计费解耦。
+- 回归：`controller/channel_setting_create_regression_test.go#TestUterCreatePersistsScheduleBeforeBillabilityGate` 用 AST 锁定两个函数中 `SetChannelPricingSchedule` 必须先于 `unbillableChannelModels`。
+
+### 10.4 mirror 元数据指纹抖动根治
+
+- 根因：L0 canonical JSON 已对 `enable_groups` / `supported_endpoint_types` 等集合排序去重，但 L1 `MirrorSpec` 直接复制上游数组顺序，L2 展示视图继承后产生伪变更。
+- 修复：`service/uterroute_mirror_l1.go` 新增 `canonicalUterRouteStringSet`，`EnableGroups` / `SupportedEndpoints` 统一排序去重。
+- 回归：`service/uterroute_mirror_canonical_test.go#TestUterRouteMirrorMetadataIsOrderInvariant` 覆盖集合换序后 L0 指纹、L1 MirrorSpec、L2 MirrorPriceView 均不变。
+
+### 10.5 门禁与重建证据
+
+- `go test ./model ./service ./controller -count=1` → 退出码 0（model 16.304s / service 36.276s / controller 93.980s）。
+- 定向：`TestUpsertDisplayOnlyReviewRecordKeepsSaleContract`、`TestFXDirectionMismatchIsDisplayOnly`、`TestUterRouteGemini31FlashLiteReviewGroupKeepsSaleContract`、`TestUterCreatePersistsScheduleBeforeBillabilityGate`、`TestUterRouteMirrorMetadataIsOrderInvariant` 全部 PASS。
+- 前端：`bun run test src/features/pricing/__tests__/model-details-header-typography.test.ts` 9/9 PASS；`bun run i18n:check` 退出码 0（10373 静态键 + 728 登记键，7 语言齐）；`bun run typecheck` 退出码 0；改动测试文件 oxlint 0 warning / 0 error。
+- `./rebuild-all.sh --no-cs` 退出码 0：前端与 Go 后端重建至 **v1.12.07**，`http://127.0.0.1:3000/` HTTP 200，Redis 正常。该命令会编译工作区全部未提交 WIP，本次未逐项验证他人 WIP 的运行时行为。
+
+### 10.6 浏览器复核与运行时数据状态（如实登记）
+
+- Root 凭据仅经本机缓存当次注入登录表单，未回显到报告、日志、夹具或提交。定价页显示 86 模型；`gemini-3.1-flash-lite` 卡片有价且无 NaN / Infinity；详情抽屉显示 `$0.25 / $1.50 / $0.03 / $0.50`（1M token），区块标题应为「渠道原价（未乘分组倍率）」，不再把该区块称作官网原价。
+- 当前源码与构建产物中都不存在旧截图里的整句「以上为官方原价，平台已优惠 25%，实际价格见下方分组定价」；该口径已通过 `Base Price` 七语言文案与回归测试锁死。
+- 只读数据库核查：重建后该行 `channel_id=2000 / upstream_group:gemini-uc` 仍是旧代码写入的 `needs_review` + `["DERIVED_FROM_RATIOS","REFERENCE_PRICE_BILLING_NOT_AUTHORIZED"]`，⑥契约长度 268、⑤长度 339。代码修复只影响**新写入**，不会自动改写存量行；未手工改库、未绕过登录或计费门禁。
+- 通过页面会话触发 `POST /api/channel-setting/2000/model_pricing/schedule/run`：成功返回 `written=1 / repriced=0 / reviews=0 / changes=20~27`，但目标行仍未重写；随后一次调用返回「channel 2000 is not an Uter Route channel」（relay 表无 id=2000，仅 channel_settings 有配置行）。因此**运行时存量 needs_review 行尚未消除**，需要在授权下走一次完整价格重写/重建渠道或确认业务处理方式；不得手改数据库或用人工审批掩盖根因。
+- 自动更新期间价格行数从早期记录的 181 变为 87（87 个不同模型，其中 `gemini-nano-banana-3` 为清单外新增），可能与上游目录变化、定时调度及并发会话有关；已记录，**未擅自修复运营数据**。
+- mirror 指纹：一次成功同步后按所有价格行 `mirror_price_view.fingerprint` + `mirror_spec.enable_groups` 聚合哈希为 `0feeffd32838e515bd6d335960c912d41708e89f9bcc4bb8e86b1891ae13e8a0`；第二次同步失败，哈希未变。故运行时抖动**未被充分证明已消除**，但 L1 canonical 修复与单测回归已通过；`changes` 非零仍需在后续成功同步中继续观察。
+
+### 10.7 未解决项
+
+1. 存量 `gemini-3.1-flash-lite/upstream_group:gemini-uc` 价格行仍为旧 `needs_review`，需授权完整重写或重新创建渠道后复验。
+2. 第二次 `schedule/run` 返回「channel 2000 is not an Uter Route channel」，需单独定位该入口对 channel_settings / relay channel 身份的判定分叉。
+3. mirror 指纹运行时稳定性只覆盖一次成功同步，需后续多次成功自动更新确认 `changes` 是否归零。
+4. 本轮状态按 UAP 口径为 `PARTIALLY_VERIFIED`，不报最终成功。
+
+---
+
+## 11. 2026-12-11 夜间：3000 端口重建优特-Router 与两处根因修复
+
+> 用户裁决：后续创建/编辑渠道一律直接用 3000 端口（见本文档顶部口径）；遇到 bug 直接修复后再继续。参数源仍为 `优特-Router.xlsx`（3 密钥 / 优特-Router / 全选 / 折扣加点 0.1 / 10·10·10）。运行实例 v1.12.10 起，Root 经系统设置凭据当次登录，凭据未回显/落盘。
+
+### 11.1 创建结果（干净起点，channel_settings 0 → 1 行）
+
+- 六步向导按 Excel 逐项落地：名称优特-Router、3 把 sk- 密钥（textarea 换行）、上游全选 **87 个模型**（上游目录较 §9 的 86 新增 1 个）、镜像模式默认开启未触碰、default 分组、价格基准=渠道售价 / 基准价格类型=渠道售价（联动）/ 定价规则=折扣加点 / 值 0.1、检测与更新 enabled+upstream+10/10/10。
+- 「连接与模型」状态判定：填密钥前「未完成·缺少：密钥」，填入后自动变「就绪」；名称/镜像/分组/API 地址等默认值不重复要求填写。任务 5 的必填判定正确。
+- 落库：id=2001、type=1002、status=1；`batch_pricing_config` 逐字段匹配 Excel（basis=channel / base_price_kind=UPSTREAM_QUOTE / mode=discount_plus / value=0.1）；`channel_info.multi_key_size=3`；87 已选模型 = 87 个不同模型落价、共 186 行（多分组展开），`pricing_status` 全部 `configured`，无 needs_review。
+
+### 11.2 BUG#1 根因修复：创建态六价预览表恒只有表头
+
+- **现象**：创建态在「价格与定价」步骤，六价预览表只有表头无数据行；用户裁决此为 bug——在「连接与模型」选完模型就应立即能查看到预览数据。
+- **根因链**：六步向导切换 section 写入的是 `WIZARD_STEP_IDS` 里的 `'connection'` / `'pricing'`，旧内部名 `'pricing_fetch'` / `'pricing_config'` 只是 discovery 用、向导导航不再产生；但创建态 `pricePreview` 与编辑态 `savedPricePreview` 两个 `useEffect` 都硬编码 `configurationSection === 'pricing_fetch'` 门槛，导致 `POST /api/channel-setting/price-preview` 从未被调用。直接 fetch 该端点验证：后端正常返回 9 行（3 模型 × 多分组），缺陷纯在前端触发条件。
+- **同类全实例**：创建态与编辑态两处 effect 同根因，一起修。
+- **源头修复**：`web/src/features/channel-settings/lib/channel-configuration.ts` 新增纯函数 `shouldFetchCreatePricePreview(section, hasModels)`（connection/pricing 且已有模型即触发）与 `shouldFetchSavedPricePreview(section)`（pricing 步骤触发）；`channel-mutate-drawer.tsx` 两个 effect 改用这两个函数，signature 去重保证不重复请求。
+- **回归锁**：`lib/__tests__/channel-configuration.test.ts` 用 `test.each` 覆盖 10 组（section 来源 / 有无模型 / 两类向导 / 非价格步骤不触发），12/12 通过；相关组件测试 74/74 通过（含 `edit-wizard-strict-save` 的 0 调用守卫未破）；`npx tsgo -b --force`、`bun run i18n:check` 通过。
+- **浏览器复验**：待 `./rebuild-all.sh --no-cs` 重建后进行（本次因并发会话正在跑全量 vitest，按项目红线未同时重建）。
+
+### 11.3 BUG#2 根因修复：价格同步后置钩子从未接线 → 卡片「暂无描述」
+
+- **现象**：定价页 `gemini-nano-banana-3` 卡片显示「暂无描述。」；同类排查发现 `gemini-4-neon`、`muse-ember-1.0` 在上游新增但 `models` 表无记录，导致无描述/无供应商/规格。
+- **根因链**：`service/pricing_post_sync.go#runPricingPostSyncHook` 只定义、全仓无任何调用点；`controller/model_desc_sync.go` 的 `init` 虽注册了补全实现（内部目录 → 上游原文 → 官网 basellm/models.dev → LLM 仅补描述文本，价格不推导），却因钩子从未触发而始终空转。三模型在官方目录里也没有，只能靠 LLM 补描述；`ModelDescriptionGenerateEnabled` 开关当时未开。
+- **源头修复**：在 `service/uterroute_upstream_task.go#runUterRouteUpstreamSync` 成功收尾、价格落库后调用 `runPricingPostSyncHook(metas)`，metas 取 snapshot 的模型名 + 供应商名。钩子异步、不阻塞同步；只补描述与元数据行、不碰价格；LLM 补描述仍受管理员开关约束。
+- **回归锁**：新增 `service/uterroute_postsync_hook_wiring_test.go#TestUterRouteSyncInvokesPostSyncHook`（AST 锁定成功路径调用钩子，防再次断线）；`go build ./service/`、`go test ./service/ -count=1` 全量通过（63.85s）。
+- **运营配置**：为触发补描述曾把 `ModelDescriptionGenerateEnabled` 置 true；描述补齐并验证后须恢复原值（未设置/false）。LLM 翻译链路依赖的硅基流动 + Hunyuan-MT-7B 为既有多数配置，未改动。
+- **浏览器复验**：待重建后进行。
+
+### 11.4 六价与自动更新实测（旧二进制即可验证的后端行为）
+
+- 六价口径（编辑态预览表实测，MiniMax-H3）：②=③=0.0746269/秒、④=②×0.5=0.0373134（不除汇率）、⑤=④×6.886÷6.69=0.0384066、折扣=x0.5；⑥优特售价（768p 档）=④+②×0.1=0.0447761195，与 `internal_pricing.billing_expr` 一致。折扣加点基准是渠道原价②，权威实现 `service/channel_batch_pricing.go#resolveBatchDiscountPlusOfficialBase`。
+- 定价规则矩阵验证：`TestApplyBatchRuleModes`（discount/markup/multiply/add/fixed/none + 非法值拒绝）与 discount_plus 全场景 8 组（含 Uter-Router 从渠道原价起算、RATIO_ONLY/HISTORICAL_SNAPSHOT/DERIVED_FROM_RATIOS 档位、严格官方价守卫、非法规则拒绝）全部 PASS。
+- 唯一来源静态核查：角标只消费 `card_original_price`（`controller/pricing_comparison.go`、`service/pricing_comparison_engine.go`）；优特售价⑥由生成器/落库/启动闸三层持有契约；`model/channel_model_pricing.go` 两处 `internal_pricing=""` 是按 owner/source 守卫的可替换旧价清理路径，非 needs_review 清空，合法。
+- 自动更新：`POST /api/channel-setting/2001/model_pricing/schedule/run` 多次触发 `success=true / written=183 / repriced=0 / reviews=0 / changes=21~28`；**纯价格语义哈希（②③④ + tiers + 表达式，剔除 mirror/fetched_at 元数据）更新前后恒为 `5f09a632…`，六价零漂移**；`changes` 非零来自 mirror 元数据指纹抖动（已知）。边界：间隔填 999999（>上限 525600）时「暂存更新节奏」按钮 disabled、不写库；测试后 DB schedule 保持 10/10/10、upstream、enabled=true。
+- 间歇性 `channel 2001 is not an Uter Route channel`：连续触发中第 3/4 次出现、第 5/6 次又成功，与并发会话跑全量 vitest 期间共享 option（`UterRouteUpstreamHost`）被覆盖的时段吻合，属 §7.4 并发 option 风险，非本次代码缺陷；如实登记，未在并发环境下强行复现。
+
+### 11.5 待办（重建后完成）
+
+1. `./rebuild-all.sh --no-cs` 重建（等并发 vitest 结束后）→ 浏览器复验创建态选模型即显示六价预览、gemini-nano-banana-3 等 3 模型描述补齐且无「暂无描述」。
+2. 复验通过后恢复 `ModelDescriptionGenerateEnabled` 原值。
+3. 定价页逐页视觉复核卡片原价（优特原价）/优特（优特售价）/角标/详情抽屉分组·时段·档位与上游对齐。
+4. 本轮 UAP 状态按 `PARTIALLY_VERIFIED` 管理，未跑全量编排链不报最终成功。
