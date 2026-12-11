@@ -466,3 +466,45 @@ func TestVerifyPricingRecordsFetchTimestampsDoNotDriftFingerprint(t *testing.T) 
 	require.Empty(t, report.Passed)
 	require.Equal(t, []string{"official:fun-asr"}, testVerifyRejectKinds(report))
 }
+
+// TestVerifyPricingRecordsMultiGroupConditionKeyIsIdentity 复现 2026-12-11 创建
+// 优特-Router(2001) 的真实根因：全量镜像为同一模型的每个真实结算组各写一行，
+// 但验证身份不含 ConditionKey，142/184 条多分组行被判为 duplicate identity
+// 全部 fail-closed 拒绝，44 个多分组模型整批缺价、渠道停在 PENDING。
+// 修复后：同模型不同 ConditionKey 是独立身份，各自通过；其中一行的价格被
+// 篡改时只拒绝那一行，不牵连同模型的其他分组；无 ConditionKey 的历史行身份
+// 与修复前逐字节一致（回归保护）。
+func TestVerifyPricingRecordsMultiGroupConditionKeyIsIdentity(t *testing.T) {
+	baseDefault := verifyTestRecord("claude-fable-5", 5, 25)
+	baseDefault.Provider = "uterroute"
+	baseGroup := baseDefault
+	baseGroup.ConditionKey = model.UpstreamGroupConditionKey("claude")
+
+	// 无分组历史身份必须与修复前完全一致（五段、末尾无额外分隔符）。
+	require.Equal(t, "42|uterroute|||claude-fable-5", pricingWriteIdentity(baseDefault))
+	require.NotEqual(t, pricingWriteIdentity(baseDefault), pricingWriteIdentity(baseGroup),
+		"multi-group rows must have distinct verification identities")
+
+	records := []model.ChannelOfficialPricingRecord{baseDefault, baseGroup}
+	report := VerifyPricingRecordsBeforeWrite(context.Background(), 2001, records,
+		func(context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+			return []model.ChannelOfficialPricingRecord{baseDefault, baseGroup}, nil
+		})
+	require.Empty(t, report.Rejected, "distinct group identities must not be rejected as duplicates")
+	require.Len(t, report.Passed, 2)
+
+	// 只篡改一个分组的价格：只拒绝那一行，另一个分组照常落库。
+	tamperedGroup := mutateVerifyRecord(baseGroup, func(n *model.ChannelOfficialPricing) {
+		if n.ChannelPrice != nil && n.ChannelPrice.InputPerMillionUSD != nil {
+			n.ChannelPrice.InputPerMillionUSD = verifyMoneyPtr(model.MoneyFromFloat(9))
+		}
+	})
+	report = VerifyPricingRecordsBeforeWrite(context.Background(), 2001, records,
+		func(context.Context) ([]model.ChannelOfficialPricingRecord, error) {
+			return []model.ChannelOfficialPricingRecord{baseDefault, tamperedGroup}, nil
+		})
+	require.Len(t, report.Passed, 1)
+	require.Equal(t, []string{pricingWriteIdentity(baseDefault)}, report.Passed)
+	require.Len(t, report.Rejected, 1)
+	require.Equal(t, pricingWriteIdentity(baseGroup), report.Rejected[0].Identity)
+}

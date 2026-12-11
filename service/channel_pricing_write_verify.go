@@ -46,11 +46,21 @@ func pricingWriteIdentity(record model.ChannelOfficialPricingRecord) string {
 	// Each component is escaped so a literal "|" inside a provider, region or
 	// model name cannot collide with another record's identity and borrow its
 	// verification result.
-	return strings.Join([]string{
+	// ConditionKey 是价格身份的一部分：Uter-Router 全量镜像会为同一模型的
+	// 每个真实结算组（upstream_group:*）各写一行，同模型不同分组是不同的
+	// 可计价行。若身份忽略 ConditionKey，这些合法的多分组行会被下面的重复
+	// 判据当成 ambiguous duplicate 全部 fail-closed 拒绝，导致多分组模型
+	// 创建后整批缺价、渠道停在 CHANNEL_SCOPED_PENDING。单分组/其他 provider
+	// 的 ConditionKey 为空，身份串与历史完全一致（不追加空段），行为不变。
+	identity := strings.Join([]string{
 		strconv.Itoa(record.ChannelId), url.QueryEscape(record.Provider),
 		url.QueryEscape(record.Region), url.QueryEscape(record.DeploymentId),
 		url.QueryEscape(record.ModelName),
 	}, "|")
+	if key := strings.TrimSpace(record.ConditionKey); key != "" {
+		identity += "|" + url.QueryEscape(key)
+	}
+	return identity
 }
 
 func marshalPricingWritePart(v any) (string, error) {
