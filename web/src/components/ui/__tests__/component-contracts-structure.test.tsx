@@ -86,7 +86,7 @@ describe('UDS8 结构与数据组件契约', () => {
         </BreadcrumbList>
       </Breadcrumb>
     )
-    const nav = screen.getByRole('navigation', { name: 'breadcrumb' })
+    const nav = screen.getByRole('navigation', { name: /^breadcrumb$/i })
     expect(nav).not.toBeNull()
     expect(within(nav).getByRole('link', { name: '首页' })).not.toBeNull()
     expect(within(nav).getByText('当前')).not.toBeNull()
