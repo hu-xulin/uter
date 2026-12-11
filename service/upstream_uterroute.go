@@ -2056,13 +2056,10 @@ func uterRouteChannelPricingRecordsWithMappingAndGroups(
 				// 完全镜像上游：原始整行随 normalized_pricing 一起落库，供审计与
 				// 未来新增上游字段时消费；它不参与任何金额生成或覆盖。
 				officialView.RawUpstream = item.RawUpstream
-				// 定价函数同时返回门控后的 ⑥计费契约与未门控的 ④售价契约。
-				// needs_review 只清空 internalPricing，不能一起删掉 ④：⑤优特进价
-				// 的唯一来源是 ④ × 充值成本率 ÷ USD汇率，RATIO_ONLY / DERIVED_FROM_RATIOS
-				// 模型即使待核，也必须有与④逐维同构的采购价字段。
-				if officialView.NeedsReview {
-					internalPricing = ""
-				}
+				// 定价函数同时返回 ⑥计费契约与 ④售价契约。needs_review 只由
+				// pricing_status 阻断自动计费，⑥本身是定价规则产物，必须保留；
+				// ⑤优特进价的唯一来源是 ④ × 充值成本率 ÷ USD汇率，RATIO_ONLY /
+				// DERIVED_FROM_RATIOS 模型即使待核也必须有与④逐维同构的采购价字段。
 				officialRaw, err := common.Marshal(item)
 				if err != nil {
 					return nil, err
@@ -2100,8 +2097,8 @@ func uterRouteChannelPricingRecordsWithMappingAndGroups(
 				// 契约乘「成本率÷汇率」即可保证与展示的④逐维同构；不再另取
 				// group_ratio 重算，也不在④上二次除汇率。
 				// ④ 契约为空（无上游分组折扣 / 无价）时不写采购价，前端按
-				// 「未配置」展示，绝不用 ③ 优特原价冒充进价。needs_review 只清空
-				// ⑥计费字段，不清空这里的 ④契约，待核模型也必须字段齐全。
+				// 「未配置」展示，绝不用 ③ 优特原价冒充进价。needs_review 只阻断
+				// 计费，不清空⑥或④契约，待核模型也必须字段齐全。
 				if strings.TrimSpace(channelSalePricing) != "" {
 					if purchasePricing, ok := uterRoutePurchasePricing(
 						channelSalePricing, officialView.ChannelPrice, channelFactor,
@@ -2300,9 +2297,10 @@ func uterRouteChannelOfficialPricing(
 // uterRouteChannelOfficialPricingWithSaleContract converts the upstream price
 // line into the channel pricing table's normalized view. Derived prices stay
 // reviewable so an operator can audit the ratio-to-price conversion before
-// billing. The second return is the gated ⑥ billing contract; the third is the
-// ungated ④ sales contract used only to mirror ⑤ purchase cost. ④ is never
-// written as a billable price by this function.
+// billing via pricing_status only. The second return is the complete ⑥ pricing
+// contract; the third is the ④ sales contract used only to mirror ⑤ purchase
+// cost. Neither is cleared for review rows, and ④ is never written as a
+// billable price by this function.
 func uterRouteChannelOfficialPricingWithSaleContract(
 	snapshot *UpstreamSnapshot,
 	item UpstreamModelRecord,
@@ -2433,11 +2431,9 @@ func uterRouteChannelOfficialPricingWithSaleContract(
 		}
 		if isUterRouteReferencePriceStatus(item.PriceStatus) {
 			markUterRouteReferencePriceReview(&view, item.PriceStatus)
-			if view.NeedsReview {
-				// ④契约已经生成；只把⑥计费契约按门控清空，⑤仍可镜像④。
-				return view, "", internalPricing
-			}
 		}
+		// 未授权参考价保持 needs_review，但⑥仍生成完整定价规则；自动计费
+		// 唯一由 pricing_status 门禁阻断（见 ChannelPricingBillableReason）。
 		return view, internalPricing, internalPricing
 	}
 	if line == nil || line.Input == nil {
@@ -2528,11 +2524,8 @@ func uterRouteChannelOfficialPricingWithSaleContract(
 		}
 	}
 	channelSalePricing = internalPricing
-	if view.NeedsReview {
-		// Hard gate: a review-only record may never auto-enable billing.
-		// ④ sales contract stays available for ⑤ purchase-cost mirroring.
-		internalPricing = ""
-	}
+	// needs_review 不再清空⑥：⑥是定价规则产物与计费契约，自动计费由
+	// pricing_status 唯一门禁阻断；④契约同时供⑤优特进价逐维镜像。
 	channelTier := uterRoutePricingTier(channelLine)
 	view.ChannelPrice = &channelTier
 	view.DiscountGroup = group

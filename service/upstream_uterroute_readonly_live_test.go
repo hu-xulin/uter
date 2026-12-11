@@ -61,8 +61,13 @@ func TestUterRouteUpstreamReadOnlyAcceptance(t *testing.T) {
 			view.PriceKind == "HISTORICAL_SNAPSHOT"
 		if view.NeedsReview {
 			reviewOnly++
-			require.Empty(t, record.InternalPricing,
-				"review-only model %s must not carry an auto sale price", record.ModelName)
+			require.Equal(t, model.ChannelPricingStatusNeedsReview,
+				model.IncomingChannelPricingStatus(record),
+				"review-only model %s must stay parked by pricing_status", record.ModelName)
+			if view.ChannelPrice != nil {
+				require.NotEmpty(t, record.InternalPricing,
+					"review-only model %s with a ④ price must keep the ⑥ contract", record.ModelName)
+			}
 			continue
 		}
 		autoConfigured++

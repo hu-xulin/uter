@@ -217,7 +217,14 @@ func TestUterRouteLiveReferenceBillingFailClosedWhenDisabled(t *testing.T) {
 	for _, rec := range records {
 		if strings.Contains(rec.NormalizedPricing, `"needs_review":true`) {
 			parked++
-			assert.Empty(t, rec.InternalPricing, "%s: parked rows must not bill", rec.ModelName)
+			assert.Equal(t, model.ChannelPricingStatusNeedsReview, model.IncomingChannelPricingStatus(rec),
+				"%s: parked rows must stay needs_review", rec.ModelName)
+			var view model.ChannelOfficialPricing
+			require.NoError(t, common.UnmarshalJsonStr(rec.NormalizedPricing, &view))
+			if view.ChannelPrice != nil {
+				assert.NotEmpty(t, rec.InternalPricing,
+					"%s: parked rows with a ④ price must keep the ⑥ contract", rec.ModelName)
+			}
 		} else {
 			billable++
 		}

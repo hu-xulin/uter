@@ -2380,13 +2380,10 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 					LastSeenAt:         record.FetchedAt,
 					LifecycleUpdatedAt: now,
 				}
-				status := IncomingChannelPricingStatus(incoming)
-				if status == ChannelPricingStatusNeedsReview {
-					// A review-only official record must never auto-enable billing.
-					// An operator/batch price is an explicit decision and stays.
-					row.InternalPricing = ""
-				}
-				row.PricingStatus = status
+				// Review-only rows keep the generated ⑥ pricing contract; the
+				// shared pricing_status gate is the only billing blocker.
+				// An operator/batch price is an explicit decision and stays too.
+				row.PricingStatus = IncomingChannelPricingStatus(incoming)
 				applyChannelPricingReleaseContext(&row, record)
 				row.PricingVersion = channelPricingVersion(row)
 				if err := tx.Create(&row).Error; err != nil {
@@ -2419,12 +2416,17 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 			existing.UpdatedAt = now
 			reviewOnly := officialPricingNeedsReview(record.NormalizedPricing)
 			incomingOwner := PricingOwnerForSource(internalPricingSource(incomingSaleRaw))
-			incomingAuto := incomingSaleRaw != "" && incomingOwner == ChannelPricingOwnerAuto
 			replaceable := pricingReplaceableByOwner(existing.PricingOwner, existing.InternalPricing)
-			if !salePriceRejected && incomingSaleRaw != "" && replaceable && (!reviewOnly || !incomingAuto) {
+			if !salePriceRejected && incomingSaleRaw != "" && replaceable {
 				existing.InternalPricing = incomingSaleRaw
 				existing.PricingOwner = incomingOwner
-				existing.PricingStatus = ChannelPricingStatusConfigured
+				incoming := record
+				incoming.InternalPricing = incomingSaleRaw
+				if IncomingChannelPricingStatus(incoming) == ChannelPricingStatusNeedsReview {
+					existing.PricingStatus = ChannelPricingStatusNeedsReview
+				} else {
+					existing.PricingStatus = ChannelPricingStatusConfigured
+				}
 			}
 			// Official catalog syncs no longer derive a sale price. A row whose
 			// previous internal price was auto-derived by the same provider
@@ -2437,10 +2439,9 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 				existing.PricingStatus = ChannelPricingStatusOfficialOnly
 			}
 			if reviewOnly && pricingReplaceableByOwner(existing.PricingOwner, existing.InternalPricing) {
-				// A stale automatic sale price cannot survive a review flag.
-				// Operator, batch and approved prices are explicit and stay.
-				existing.InternalPricing = ""
-				existing.PricingOwner = ""
+				// A stale automatic sale price stays as the ⑥ contract but cannot
+				// bill while the review flag is set. Operator, batch and approved
+				// prices are explicit decisions and remain unaffected.
 				existing.PricingStatus = ChannelPricingStatusNeedsReview
 			} else if reviewOnly && existing.InternalPricing == "" {
 				existing.PricingStatus = ChannelPricingStatusNeedsReview
@@ -2992,10 +2993,11 @@ func ClearAutoDerivedInternalForModels(channelId int, provider string, modelName
 	return cleared, nil
 }
 
-// EnforcePricingReviewGate clears automatic sale prices whose official record
-// is marked for review and pauses their billing. Operator, batch and approved
-// prices are explicit decisions and are left billable.
-func EnforcePricingReviewGate() (cleared int, err error) {
+// EnforcePricingReviewGate parks automatic sale prices whose official record
+// is marked for review: the ⑥ pricing contract is kept, but pricing_status
+// becomes needs_review so the shared billing gate refuses the charge. Operator,
+// batch and approved prices are explicit decisions and are left billable.
+func EnforcePricingReviewGate() (parked int, err error) {
 	if DB == nil {
 		return 0, nil
 	}
@@ -3011,14 +3013,10 @@ func EnforcePricingReviewGate() (cleared int, err error) {
 		if !pricingReplaceableByOwner(row.PricingOwner, row.InternalPricing) {
 			continue
 		}
-		row.InternalPricing = ""
-		row.PricingOwner = ""
 		row.PricingStatus = ChannelPricingStatusNeedsReview
 		row.UpdatedAt = time.Now().Unix()
 		markUnversionedChannelPricingChange(row)
 		if err := DB.Model(row).Updates(map[string]any{
-			"internal_pricing":     "",
-			"pricing_owner":        "",
 			"pricing_status":       row.PricingStatus,
 			"pricing_version":      row.PricingVersion,
 			"release_id":           "",
@@ -3027,15 +3025,15 @@ func EnforcePricingReviewGate() (cleared int, err error) {
 			"billing_rule_version": "",
 			"updated_at":           row.UpdatedAt,
 		}).Error; err != nil {
-			return cleared, err
+			return parked, err
 		}
-		cleared++
+		parked++
 	}
-	if cleared > 0 {
+	if parked > 0 {
 		InvalidateChannelPricingCache()
 		InvalidateSalePriceCaches()
 	}
-	return cleared, nil
+	return parked, nil
 }
 
 // ClearAutoDerivedInternalExcept clears a provider's automatic sale prices for

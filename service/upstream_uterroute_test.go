@@ -682,7 +682,7 @@ func TestUterRouteRatioDerivedPriceStaysReviewOnly(t *testing.T) {
 	require.Contains(t, view.ReviewReasons, "DERIVED_FROM_RATIOS")
 	require.Contains(t, view.ReviewReasons, "REFERENCE_PRICE_BILLING_NOT_AUTHORIZED")
 	require.Equal(t, "uterroute-ratio-reference", view.Source)
-	require.Empty(t, internal, "review-only rows must never carry an auto sale price")
+	require.NotEmpty(t, internal, "待核行仍须保留⑥定价契约；自动计费由 pricing_status 阻断")
 }
 
 func TestUterRouteReferencePriceAuthorizationRejectsInvalidValue(t *testing.T) {
@@ -704,7 +704,7 @@ func TestUterRouteReferencePriceAuthorizationRejectsInvalidValue(t *testing.T) {
 	view, internal := uterRouteChannelOfficialPricing(snapshot, item, 100, "default")
 	require.True(t, view.NeedsReview, "unrecognized authorization value must fail closed")
 	require.Contains(t, view.ReviewReasons, "REFERENCE_PRICE_BILLING_NOT_AUTHORIZED")
-	require.Empty(t, internal)
+	require.NotEmpty(t, internal, "非法授权值只阻断计费，不能抹掉⑥定价契约")
 }
 
 func TestDiffUterRouteUpstreamDetectsDiscountGroupChanges(t *testing.T) {
@@ -857,7 +857,7 @@ func TestUterRouteHistoricalSnapshotStaysReviewOnly(t *testing.T) {
 	require.Contains(t, view.ReviewReasons, "HISTORICAL_SNAPSHOT")
 	require.Contains(t, view.ReviewReasons, "REFERENCE_PRICE_BILLING_NOT_AUTHORIZED")
 	require.Contains(t, view.Source, "historical")
-	require.Empty(t, internal)
+	require.NotEmpty(t, internal, "历史快照待核行也要保留⑥定价契约")
 }
 
 // 2026-11-28 起参考价计费默认 fail-closed：只有显式 truthy 配置才授权
@@ -921,7 +921,9 @@ func TestUterRouteSyncRequiresExplicitReferencePriceAuthorization(t *testing.T) 
 	for _, rec := range records {
 		require.Contains(t, rec.NormalizedPricing, "REFERENCE_PRICE_BILLING_NOT_AUTHORIZED",
 			"%s 未授权参考价必须保持待审", rec.ModelName)
-		require.Empty(t, rec.InternalPricing, "%s 未授权时不得携带可计费售价", rec.ModelName)
+		require.NotEmpty(t, rec.InternalPricing, "%s 未授权时仍需保留⑥定价契约", rec.ModelName)
+		require.Equal(t, model.ChannelPricingStatusNeedsReview,
+			model.IncomingChannelPricingStatus(rec), "%s 未授权参考价必须保持 needs_review", rec.ModelName)
 	}
 }
 
@@ -993,7 +995,8 @@ func TestUterRouteExpressionKeepsAllTiersAndParksRatioReference(t *testing.T) {
 	// 官方价全局唯一：表达式系数只保留在 billing_expr，官方价字段留给全局参考链。
 	require.Contains(t, records[0].NormalizedPricing, `"tiers":null`)
 
-	require.Empty(t, records[1].InternalPricing, "ratio-derived rows must stay review-only")
+	require.NotEmpty(t, records[1].InternalPricing, "ratio-derived rows keep the ⑥ contract")
+	require.Equal(t, model.ChannelPricingStatusNeedsReview, model.IncomingChannelPricingStatus(records[1]))
 	require.Contains(t, records[1].NormalizedPricing, `"needs_review":true`)
 	require.Contains(t, records[1].NormalizedPricing, `"REFERENCE_PRICE_BILLING_NOT_AUTHORIZED"`)
 	require.Contains(t, records[1].NormalizedPricing, `"price_kind":"RATIO_ONLY"`)
@@ -1452,7 +1455,9 @@ func TestUterRouteRatioReferenceRecordsKeepBrandPriceFields(t *testing.T) {
 		)
 		require.NoError(t, err)
 		require.Len(t, records, 1)
-		require.Empty(t, records[0].InternalPricing, "参考价未授权时不得自动计费")
+		require.NotEmpty(t, records[0].InternalPricing, "参考价未授权时仍保留⑥契约")
+		require.Equal(t, model.ChannelPricingStatusNeedsReview,
+			model.IncomingChannelPricingStatus(records[0]), "参考价未授权时必须保持待核")
 
 		var official model.ChannelOfficialPricing
 		require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &official))
@@ -1717,7 +1722,8 @@ func TestUterRouteRatioOnlyReviewRowStillMirrorsPurchaseCost(t *testing.T) {
 	require.Len(t, records, 1)
 	row := records[0]
 	require.Contains(t, row.NormalizedPricing, `"needs_review":true`)
-	require.Empty(t, row.InternalPricing, "待核行不得自动启用⑥优特售价计费")
+	require.NotEmpty(t, row.InternalPricing, "待核行仍须有⑥定价契约，不能靠清空价格字段实现门禁")
+	require.Equal(t, model.ChannelPricingStatusNeedsReview, model.IncomingChannelPricingStatus(row))
 	require.NotEmpty(t, row.PurchasePricing, "⑤优特进价必须从④渠道售价镜像生成")
 
 	var official model.ChannelOfficialPricing
@@ -1737,6 +1743,70 @@ func TestUterRouteRatioOnlyReviewRowStillMirrorsPurchaseCost(t *testing.T) {
 		cost.Pricing.InputUSDPerMillion.Float64(), 1e-9, "⑤ = ④ × 充值成本率 ÷ USD汇率")
 	assert.InDelta(t, official.ChannelPrice.OutputPerMillionUSD.Float64()*factor,
 		cost.Pricing.OutputUSDPerMillion.Float64(), 1e-9, "⑤ = ④ × 充值成本率 ÷ USD汇率")
+}
+
+// gemini-3.1-flash-lite 的真实故障变体：RATIO_ONLY + 未授权参考价 + 上游分组行。
+// ⑥必须有完整定价契约，同时 pricing_status 必须为 needs_review，计费门禁拒绝。
+func TestUterRouteGemini31FlashLiteReviewGroupKeepsSaleContract(t *testing.T) {
+	withReferenceBillingAuthorization(t, "false")
+	ratio := func(v float64) *float64 { return &v }
+	snapshot := &UpstreamSnapshot{
+		ProviderID: "uterroute",
+		PriceBasis: UpstreamPriceBasisRatioOnly,
+		FetchedAt:  time.Unix(1700000000, 0).UTC(),
+		GroupRatio: map[string]float64{"default": 1, "gemini-uc": 0.6},
+		GroupGroupRatio: map[string]map[string]float64{
+			"default": {"gemini-uc": 0.6},
+		},
+		Models: []UpstreamModelRecord{{
+			ModelName:       "gemini-3.1-flash-lite",
+			ModelRatio:      ratio(1),
+			CompletionRatio: ratio(2),
+			EnableGroups:    []string{"gemini-uc"},
+			PriceStatus:     "DERIVED_FROM_RATIOS",
+			OfficialPrice: &UpstreamPriceLine{
+				Input: ratio(0.3), Output: ratio(1.2), Currency: "USD", Unit: "per_1m_token",
+			},
+		}},
+	}
+	records, err := UterRouteChannelPricingRecordsForAllGroupsWithMapping(
+		snapshot, 2001, []string{"gemini-3.1-flash-lite"}, "default", "")
+	require.NoError(t, err)
+	require.Len(t, records, 1)
+	row := records[0]
+	require.Equal(t, "gemini-3.1-flash-lite", row.ModelName)
+	require.Equal(t, model.UpstreamGroupConditionKey("gemini-uc"), row.ConditionKey)
+	require.Contains(t, row.NormalizedPricing, `"needs_review":true`)
+	require.Contains(t, row.NormalizedPricing, "REFERENCE_PRICE_BILLING_NOT_AUTHORIZED")
+	require.NotEmpty(t, row.InternalPricing, "⑥不能因待核而计算失败")
+
+	var sale model.ChannelInternalPricing
+	require.NoError(t, common.UnmarshalJsonStr(row.InternalPricing, &sale))
+	require.NotNil(t, sale.InputUSDPerMillion)
+	require.NotNil(t, sale.OutputUSDPerMillion)
+	assert.InDelta(t, 0.18, sale.InputUSDPerMillion.Float64(), 1e-9)
+	assert.InDelta(t, 0.72, sale.OutputUSDPerMillion.Float64(), 1e-9)
+	require.NotEmpty(t, row.PurchasePricing, "⑤优特进价必须从④镜像生成")
+
+	status := model.IncomingChannelPricingStatus(row)
+	require.Equal(t, model.ChannelPricingStatusNeedsReview, status)
+	stored := model.ChannelModelPricing{
+		ChannelId:         row.ChannelId,
+		Provider:          row.Provider,
+		ModelName:         row.ModelName,
+		ConditionKey:      row.ConditionKey,
+		NormalizedPricing: row.NormalizedPricing,
+		InternalPricing:   row.InternalPricing,
+		PurchasePricing:   row.PurchasePricing,
+		PricingSource:     row.Source,
+		PricingOwner:      model.ChannelPricingOwnerAuto,
+		PricingStatus:     status,
+		LifecycleStatus:   model.ChannelModelLifecycleActive,
+		FetchedAt:         row.FetchedAt,
+	}
+	require.Equal(t, "STATUS_NOT_CONFIGURED",
+		model.ChannelPricingBillableReason(stored, "", time.Now()),
+		"⑥存在也不得让待核行自动计费")
 }
 
 // tiered_expr 采购价契约只带规则不带金额，运营在「优特进价」列需要看到钱，

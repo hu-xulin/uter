@@ -1505,13 +1505,13 @@ func TestUpsertReviewRecordNeverBecomesBillable(t *testing.T) {
 	require.NoError(t, err)
 	var row ChannelModelPricing
 	require.NoError(t, db.Where("channel_id = ? AND model_name = ?", 61, "reviewed").First(&row).Error)
-	assert.Empty(t, row.InternalPricing)
+	assert.NotEmpty(t, row.InternalPricing, "待核行保留⑥定价契约，不靠清空价格字段做门禁")
 	assert.Equal(t, ChannelPricingStatusNeedsReview, row.PricingStatus)
 	effective := ResolveEffectiveChannelPricing(61, "reviewed")
-	assert.False(t, effective.Billable)
+	assert.False(t, effective.Billable, "⑥存在也必须用 pricing_status 阻断计费")
 }
 
-func TestReviewGateKeepsBatchPriceAndClearsAutoPrice(t *testing.T) {
+func TestReviewGateKeepsBatchPriceAndParksAutoPrice(t *testing.T) {
 	db := setupChannelModelPricingDB(t)
 	input, output := 2.0, 4.0
 	batchPricing, _ := common.Marshal(ChannelInternalPricing{
@@ -1529,9 +1529,9 @@ func TestReviewGateKeepsBatchPriceAndClearsAutoPrice(t *testing.T) {
 			InternalPricing: internal, PricingStatus: ChannelPricingStatusConfigured,
 		}).Error)
 	}
-	cleared, err := EnforcePricingReviewGate()
+	parked, err := EnforcePricingReviewGate()
 	require.NoError(t, err)
-	assert.Equal(t, 1, cleared)
+	assert.Equal(t, 1, parked)
 
 	var batchRow, autoRow ChannelModelPricing
 	require.NoError(t, db.Where("channel_id = ? AND model_name = ?", 71, "batch-row").First(&batchRow).Error)
@@ -1539,7 +1539,9 @@ func TestReviewGateKeepsBatchPriceAndClearsAutoPrice(t *testing.T) {
 	assert.Equal(t, ChannelPricingStatusConfigured, batchRow.PricingStatus)
 	assert.NotEmpty(t, batchRow.InternalPricing)
 	assert.Equal(t, ChannelPricingStatusNeedsReview, autoRow.PricingStatus)
-	assert.Empty(t, autoRow.InternalPricing)
+	assert.NotEmpty(t, autoRow.InternalPricing, "⑥契约保留，计费由 pricing_status 阻断")
+	assert.Equal(t, "STATUS_NOT_CONFIGURED",
+		ChannelPricingBillableReason(autoRow, "", time.Now()))
 }
 
 func TestAutoDerivedSourcesAgreeAcrossFunctions(t *testing.T) {
