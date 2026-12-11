@@ -24,6 +24,7 @@ type ChannelPricingReview struct {
 	Provider       string `gorm:"size:64"`
 	Region         string `gorm:"size:64"`
 	DeploymentId   string `gorm:"size:128"`
+	ConditionKey   string `gorm:"size:255"`
 	PricingVersion string `gorm:"size:64"`
 	// SyncStartedAt ties the review to the sync attempt that raised it; the
 	// channel's channel_sync_states row carries the same last_started_at.
@@ -63,8 +64,8 @@ func AppendChannelPricingReviews(rows []ChannelPricingReview) error {
 			if row.CreatedAt == 0 {
 				row.CreatedAt = time.Now().Unix()
 			}
-			if err := tx.Where("channel_id = ? AND model_name = ? AND field = ? AND status = ?",
-				row.ChannelID, row.ModelName, row.Field, ChannelPricingReviewStatusPending).
+			if err := tx.Where("channel_id = ? AND model_name = ? AND condition_key = ? AND field = ? AND status = ?",
+				row.ChannelID, row.ModelName, row.ConditionKey, row.Field, ChannelPricingReviewStatusPending).
 				Delete(&ChannelPricingReview{}).Error; err != nil {
 				return err
 			}
@@ -73,8 +74,8 @@ func AppendChannelPricingReviews(rows []ChannelPricingReview) error {
 			// exact old/new pair. Explicit values are compared in Go so no
 			// dialect-specific quoting of the `new` column is needed.
 			var decided []ChannelPricingReview
-			if err := tx.Where("channel_id = ? AND model_name = ? AND field = ? AND status IN ?",
-				row.ChannelID, row.ModelName, row.Field,
+			if err := tx.Where("channel_id = ? AND model_name = ? AND condition_key = ? AND field = ? AND status IN ?",
+				row.ChannelID, row.ModelName, row.ConditionKey, row.Field,
 				[]string{ChannelPricingReviewStatusApproved, ChannelPricingReviewStatusRejected}).
 				Find(&decided).Error; err != nil {
 				return err

@@ -17,7 +17,6 @@ import (
 	"github.com/shopspring/decimal"
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/model"
-	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
 // UterRouteUpstreamSnapshotKey stores UterRoute's official catalog and
@@ -686,6 +685,92 @@ func resolveUterRouteAutoGroupChain(
 	}
 	return "", 0, false, false
 }
+
+// billableUterRouteGroups enumerates every upstream group that has a valid
+// ratio for this model under the requested user level. A complete mirror must
+// write one billable price identity per group: the catalogue publishes all of
+// them, and the request's actual settlement group is not known until runtime.
+func billableUterRouteGroups(
+	snapshot *UpstreamSnapshot,
+	item UpstreamModelRecord,
+	billingGroup string,
+) []string {
+	if snapshot == nil {
+		return nil
+	}
+	level := strings.TrimSpace(billingGroup)
+	if level == "" {
+		level = UterRouteDiscountGroupDefault
+	}
+	levelTable := snapshot.GroupGroupRatio[level]
+	groups := make([]string, 0, len(item.EnableGroups))
+	seen := make(map[string]bool, len(item.EnableGroups))
+	for _, candidate := range item.EnableGroups {
+		candidate = strings.TrimSpace(candidate)
+		if candidate == "" || seen[candidate] {
+			continue
+		}
+		seen[candidate] = true
+		if ratio, ok := levelTable[candidate]; ok && validUpstreamRatio(ratio) {
+			groups = append(groups, candidate)
+			continue
+		}
+		if ratio, ok := snapshot.GroupRatio[candidate]; ok && validUpstreamRatio(ratio) {
+			groups = append(groups, candidate)
+		}
+	}
+	sort.Strings(groups)
+	return groups
+}
+
+// resolveUterRouteDiscountForRecord resolves the ratio for one explicitly
+// requested upstream group. An empty preferredGroup keeps the historical
+// automatic-chain resolution used by legacy previews and tests.
+func resolveUterRouteDiscountForRecord(
+	snapshot *UpstreamSnapshot,
+	item UpstreamModelRecord,
+	billingGroup string,
+	preferredGroup string,
+) (float64, string, bool) {
+	preferredGroup = strings.TrimSpace(preferredGroup)
+	if preferredGroup == "" {
+		return UterRouteDiscountForModel(snapshot, item, billingGroup)
+	}
+	if snapshot == nil {
+		return 0, "", false
+	}
+	enabled := false
+	for _, candidate := range item.EnableGroups {
+		if strings.TrimSpace(candidate) == preferredGroup {
+			enabled = true
+			break
+		}
+	}
+	if !enabled || preferredGroup == UterRouteUnresolvedGroup {
+		return 0, "", false
+	}
+	level := strings.TrimSpace(billingGroup)
+	if level == "" {
+		level = UterRouteDiscountGroupDefault
+	}
+	if ratio, ok := snapshot.GroupGroupRatio[level][preferredGroup]; ok {
+		if !validUpstreamRatio(ratio) {
+			return 0, "", false
+		}
+		return ratio, preferredGroup, true
+	}
+	if ratio, ok := snapshot.GroupRatio[preferredGroup]; ok {
+		if !validUpstreamRatio(ratio) {
+			return 0, "", false
+		}
+		return ratio, preferredGroup, true
+	}
+	return 0, "", false
+}
+
+// UterRouteUnresolvedGroup is never a real upstream group. It is only used
+// as a guard so a malformed sentinel cannot be mistaken for a billable group.
+const UterRouteUnresolvedGroup = "UNRESOLVED"
 
 type uterRouteGroupResolution struct {
 	ratio     float64
@@ -1395,6 +1480,46 @@ func LoadUterRouteUpstreamSnapshot() *UpstreamSnapshot {
 	return &snapshot
 }
 
+// UterRouteSettlementUpstreamGroup resolves the exact upstream group a request
+// settles under. It is the runtime counterpart of the group-aware price rows:
+// if the authoritative snapshot or group chain cannot prove a group, callers
+// must write a non-matching condition and let pricing fail closed instead of
+// borrowing the default group's price.
+func UterRouteSettlementUpstreamGroup(
+	upstreamModelName string,
+	billingGroup string,
+	modelMapping string,
+) (string, bool) {
+	snapshot := LoadUterRouteUpstreamSnapshot()
+	if snapshot == nil {
+		return "", false
+	}
+	upstreamModelName = strings.TrimSpace(upstreamModelName)
+	if upstreamModelName == "" {
+		return "", false
+	}
+	if strings.TrimSpace(modelMapping) != "" {
+		var mapping map[string]string
+		if err := common.UnmarshalJsonStr(modelMapping, &mapping); err != nil {
+			return "", false
+		}
+		resolved, cyclic := followUterRouteModelMapping(mapping, upstreamModelName)
+		if cyclic || resolved == "" {
+			return "", false
+		}
+		upstreamModelName = resolved
+	}
+	item, ok := findUterRouteModel(snapshot, upstreamModelName)
+	if !ok {
+		return "", false
+	}
+	_, group, ok := UterRouteDiscountForModel(snapshot, item, billingGroup)
+	if !ok || strings.TrimSpace(group) == "" {
+		return "", false
+	}
+	return strings.TrimSpace(group), true
+}
+
 // NormalizeCatalogModelNames de-duplicates model names after separator
 // normalization, keeping the first spelling of each model. It is the shared
 // helper for catalog fallbacks across all channel types: "claude-fable-5.1"
@@ -1490,6 +1615,7 @@ type UpstreamPriceChange struct {
 	// published under several identities.
 	Region         string    `json:"region,omitempty"`
 	DeploymentId   string    `json:"deployment_id,omitempty"`
+	ConditionKey   string    `json:"condition_key,omitempty"`
 	Kind           string    `json:"kind"`
 	Field          string    `json:"field,omitempty"`
 	Old            *float64  `json:"old,omitempty"`
@@ -1674,7 +1800,7 @@ func upstreamRatioEqual(a, b *float64) bool {
 // snapshot write fails must not create a second entry with a newer timestamp.
 func upstreamPriceChangeDedupeKey(change UpstreamPriceChange) string {
 	encoded, err := common.Marshal([]any{
-		change.ProviderID, change.ModelID, change.Region, change.DeploymentId,
+		change.ProviderID, change.ModelID, change.Region, change.DeploymentId, change.ConditionKey,
 		change.Kind, change.Field, change.Old, change.New,
 		change.OldText, change.NewText, change.PricingVersion,
 	})
@@ -1764,6 +1890,22 @@ func UterRouteChannelPricingRecords(
 	)
 }
 
+// UterRouteChannelPricingRecordsForAllGroupsWithMapping writes one billable
+// price identity per upstream group published for each model. Preview, sync
+// and backfill must use this form once multi-group mirroring is enabled; the
+// legacy single-group builder remains only for focused compatibility tests.
+func UterRouteChannelPricingRecordsForAllGroupsWithMapping(
+	snapshot *UpstreamSnapshot,
+	channelID int,
+	channelModels []string,
+	billingGroup string,
+	modelMapping string,
+) ([]model.ChannelOfficialPricingRecord, error) {
+	return uterRouteChannelPricingRecordsWithMappingAndGroups(
+		snapshot, channelID, channelModels, billingGroup, modelMapping, true,
+	)
+}
+
 // UterRouteChannelPricingRecordsWithMapping is the mapping-aware form. After a
 // (batch) redirect the channel's model list holds request names while the
 // upstream catalogue holds raw model names. Matching the two directly drops
@@ -1779,6 +1921,19 @@ func UterRouteChannelPricingRecordsWithMapping(
 	channelModels []string,
 	billingGroup string,
 	modelMapping string,
+) ([]model.ChannelOfficialPricingRecord, error) {
+	return uterRouteChannelPricingRecordsWithMappingAndGroups(
+		snapshot, channelID, channelModels, billingGroup, modelMapping, false,
+	)
+}
+
+func uterRouteChannelPricingRecordsWithMappingAndGroups(
+	snapshot *UpstreamSnapshot,
+	channelID int,
+	channelModels []string,
+	billingGroup string,
+	modelMapping string,
+	allGroups bool,
 ) ([]model.ChannelOfficialPricingRecord, error) {
 	// Channel id 0 is the read-only preview used by the create wizard, which
 	// must show real official/channel prices before any channel row exists.
@@ -1815,22 +1970,17 @@ func UterRouteChannelPricingRecordsWithMapping(
 	}
 
 	records := make([]model.ChannelOfficialPricingRecord, 0, len(snapshot.Models))
-	// 充值成本率 ÷ USD 汇率因子只解析一次：③渠道原价与⑤优特进价必须来自
-	// 同一份冻结口径，且没有任何模型命中时不得因为设置非法而让预览报错，
-	// 所以这里做成惰性解析——第一次真正需要时才读设置并 fail-closed。
-	var channelFactor decimal.Decimal
-	factorResolved := false
-	resolveChannelFactor := func() (decimal.Decimal, error) {
-		if factorResolved {
-			return channelFactor, nil
-		}
-		factor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
-		if err != nil {
-			return decimal.Zero, err
-		}
-		channelFactor = factor
-		factorResolved = true
-		return channelFactor, nil
+	// ⑤优特进价因子只解析一次：没有任何模型命中时不得因为设置非法而让预览
+	// 报错，所以这里提前解析一次 + fail-closed。
+	//
+	// 2026-12-11 用户裁决的优特-Router 六价口径：
+	//   ④渠道售价 = ② × group_ratio（Dreamrouter 上游即真实美元，不除汇率）
+	//   ⑤优特进价 = ④ × 充值成本率 ÷ USD汇率（采购成本以人民币付出，须换回真实美元）
+	// 因此 ⑤ 的 factor 是「充值成本率 ÷ USD汇率」，由 provider 专属成本率解析；
+	// 只有 ④ 去掉了汇率除法，⑤ 的汇率换算必须保留，两者互不干扰。
+	channelFactor, err := currentUterAPICreditChannelFactorForProvider("uterroute")
+	if err != nil {
+		return nil, fmt.Errorf("Uter Route purchase cost factor: %w", err)
 	}
 	// 保真镜像 L1 规范只解析一次：每个价格行携带自己模型的 ModelSpec，
 	// 供展示与审计按维度回溯；文档级折扣表与择组规则另行落库。
@@ -1847,121 +1997,140 @@ func UterRouteChannelPricingRecordsWithMapping(
 			servedNames = []string{item.ModelName}
 		}
 		for _, servedName := range servedNames {
-			officialView, internalPricing, channelSalePricing := uterRouteChannelOfficialPricingWithSaleContract(
-				snapshot, item, snapshot.FetchedAt.Unix(), billingGroup,
-			)
-			// L1 规范按上游模型名落库：同一上游模型被映射成多个请求名时，
-			// 每行都携带同一份原语镜像，禁止按请求名重新解析。
-			if spec, ok := mirrorL1.Spec(item.ModelName); ok {
-				if encoded, marshalErr := common.Marshal(spec); marshalErr == nil {
-					officialView.MirrorSpec = encoded
-				} else {
-					return nil, fmt.Errorf("%s: encode mirror spec: %w", item.ModelName, marshalErr)
+			groups := []string{""}
+			if allGroups {
+				groups = billableUterRouteGroups(snapshot, item, billingGroup)
+				if len(groups) == 0 {
+					groups = []string{""}
 				}
 			}
-			// ②优特官方价与优特-Claude 共用同一构造点：billing_expr 首档系数
-			// 原值，不乘上游分组折扣。优特-Router 的渠道销售价由分组折扣单独
-			// 生成，因此这里必须写未折扣的系数，否则批量定价选「优特官方价」
-			// 作基准时会拿到折后价，角标分母与真实官方价错位。
-			// NeedsReview 只阻断自动计费，不隐藏官方价，所以不受它约束。
-			setBrandedCardOriginalPrice(&officialView, item.BillingExpr, "uterroute")
-			// 上游没有 billing_expr 的模型（MiniMax-M2.5 的倍率参考价、
-			// 图片/视频模型的 model_price 绝对价）仍会在同一行给出合法的
-			// official_price 首档。②优特官方价与③渠道原价必须从这一同源档位
-			// 建立，否则同一模型会出现②缺失、③连锁缺失的字段不一致。
-			// 这里只补品牌展示身份，不能写回 Tiers：Tiers 是①官网官方价，
-			// 必须由全局权威参考链独占；needs_review 仍由 internalPricing 门控。
-			if officialView.CardOriginalPrice == nil &&
-				strings.TrimSpace(item.BillingExpr) == "" &&
-				item.OfficialPrice != nil && item.OfficialPrice.Input != nil {
-				tier := uterRoutePricingTier(item.OfficialPrice)
-				tier.RangeName = "card_original"
-				officialView.CardOriginalPrice = &tier
-			}
-			// 完全镜像上游：原始整行随 normalized_pricing 一起落库，供审计与
-			// 未来新增上游字段时消费；它不参与任何金额生成或覆盖。
-			officialView.RawUpstream = item.RawUpstream
-			// 定价函数同时返回门控后的 ⑥计费契约与未门控的 ④售价契约。
-			// needs_review 只清空 internalPricing，不能一起删掉 ④：⑤优特进价
-			// 的唯一来源是 ④ × 充值成本率，RATIO_ONLY / DERIVED_FROM_RATIOS
-			// 模型即使待核，也必须有与④逐维同构的采购价字段。
-			if officialView.NeedsReview {
-				internalPricing = ""
-			}
-			officialRaw, err := common.Marshal(item)
-			if err != nil {
-				return nil, err
-			}
-			normalizedRaw, err := common.Marshal(officialView)
-			if err != nil {
-				return nil, err
-			}
-			record := model.ChannelOfficialPricingRecord{
-				ChannelId:         channelID,
-				Provider:          "uterroute",
-				ModelName:         servedName,
-				Currency:          "USD",
-				OfficialPricing:   string(officialRaw),
-				NormalizedPricing: string(normalizedRaw),
-				InternalPricing:   internalPricing,
-				Source:            "uterroute-official",
-				FetchedAt:         snapshot.FetchedAt.Unix(),
-			}
-			// 2026-12-10 三品牌统一六价口径：
-			//   ②渠道原价 = 系数原值；③优特原价 = ②（不乘成本率/汇率）
-			//   ④渠道售价 = ② × 上游分组折扣 ÷ USD汇率（本函数原样产出的是
-			//     credit dollars 面值，下面单独应用纯汇率因子转成真实美元）
-			//   ⑤优特进价 = ④ × 充值成本率
-			//   ⑥优特售价 = 定价规则产物（internalPricing 计费表达式，保持
-			//     credit dollars 语义，不在此处改，避免影响现有扣款）
-			// ④的 internalPricing 已经含上游分组折扣（discount），⑤对同一份
-			// 契约乘「成本率÷汇率」即可保证与展示的④逐维同构；这个因子在
-			// 数值上等于「新④（已除汇率）× 成本率」，不再另取 group_ratio 重算。
-			// ④ 契约为空（无上游分组折扣 / 无价）时不写采购价，前端按
-			// 「未配置」展示，绝不用 ③ 优特原价冒充进价。needs_review 只清空
-			// ⑥计费字段，不清空这里的 ④契约，待核模型也必须字段齐全。
-			if strings.TrimSpace(channelSalePricing) != "" {
-				factor, factorErr := resolveChannelFactor()
-				if factorErr != nil {
-					return nil, fmt.Errorf("Uter Route purchase cost factor: %w", factorErr)
+			for _, upstreamGroup := range groups {
+				officialView, internalPricing, channelSalePricing := uterRouteChannelOfficialPricingWithSaleContract(
+					snapshot, item, snapshot.FetchedAt.Unix(), billingGroup, upstreamGroup,
+				)
+				// L1 规范按上游模型名落库：同一上游模型被映射成多个请求名时，
+				// 每行都携带同一份原语镜像，禁止按请求名重新解析。
+				if spec, ok := mirrorL1.Spec(item.ModelName); ok {
+					if encoded, marshalErr := common.Marshal(spec); marshalErr == nil {
+						officialView.MirrorSpec = encoded
+					} else {
+						return nil, fmt.Errorf("%s: encode mirror spec: %w", item.ModelName, marshalErr)
+					}
+					// L2 展示契约与 L1 原语同事务写入同一行：定价卡片、详情页与比较 API
+					// 只消费该视图，禁止再从旧标量或原始表达式复算第二套价格。
+					view := BuildUterRouteMirrorPriceView(snapshot, mirrorL1, spec)
+					if encoded, marshalErr := common.Marshal(view); marshalErr == nil {
+						officialView.MirrorPriceView = encoded
+					} else {
+						return nil, fmt.Errorf("%s: encode mirror price view: %w", item.ModelName, marshalErr)
+					}
+					// ④渠道售价的多档真值同样只能来自镜像视图；旧链路的
+					// channel_price_tiers 为空会让详情页丢失 480p/768p 等档位。
+					tiers := view.GroupTiers("default")
+					if upstreamGroup != "" {
+						tiers = view.GroupTiersFor(billingGroup, upstreamGroup)
+					}
+					if len(tiers) > 0 {
+						officialView.ChannelPriceTiers = tiers
+					}
 				}
-				if purchasePricing, ok := uterRoutePurchasePricing(
-					channelSalePricing, officialView.ChannelPrice, factor,
-				); ok {
-					record.PurchasePricing = purchasePricing
+				// ②优特官方价与优特-Claude 共用同一构造点：billing_expr 首档系数
+				// 原值，不乘上游分组折扣。优特-Router 的渠道销售价由分组折扣单独
+				// 生成，因此这里必须写未折扣的系数，否则批量定价选「优特官方价」
+				// 作基准时会拿到折后价，角标分母与真实官方价错位。
+				// NeedsReview 只阻断自动计费，不隐藏官方价，所以不受它约束。
+				setBrandedCardOriginalPrice(&officialView, item.BillingExpr, "uterroute")
+				// 上游没有 billing_expr 的模型（MiniMax-M2.5 的倍率参考价、
+				// 图片/视频模型的 model_price 绝对价）仍会在同一行给出合法的
+				// official_price 首档。②优特官方价与③渠道原价必须从这一同源档位
+				// 建立，否则同一模型会出现②缺失、③连锁缺失的字段不一致。
+				// 这里只补品牌展示身份，不能写回 Tiers：Tiers 是①官网官方价，
+				// 必须由全局权威参考链独占；needs_review 仍由 internalPricing 门控。
+				if officialView.CardOriginalPrice == nil &&
+					strings.TrimSpace(item.BillingExpr) == "" &&
+					item.OfficialPrice != nil && item.OfficialPrice.Input != nil {
+					tier := uterRoutePricingTier(item.OfficialPrice)
+					tier.RangeName = "card_original"
+					officialView.CardOriginalPrice = &tier
 				}
+				// 完全镜像上游：原始整行随 normalized_pricing 一起落库，供审计与
+				// 未来新增上游字段时消费；它不参与任何金额生成或覆盖。
+				officialView.RawUpstream = item.RawUpstream
+				// 定价函数同时返回门控后的 ⑥计费契约与未门控的 ④售价契约。
+				// needs_review 只清空 internalPricing，不能一起删掉 ④：⑤优特进价
+				// 的唯一来源是 ④ × 充值成本率 ÷ USD汇率，RATIO_ONLY / DERIVED_FROM_RATIOS
+				// 模型即使待核，也必须有与④逐维同构的采购价字段。
+				if officialView.NeedsReview {
+					internalPricing = ""
+				}
+				officialRaw, err := common.Marshal(item)
+				if err != nil {
+					return nil, err
+				}
+				normalizedRaw, err := common.Marshal(officialView)
+				if err != nil {
+					return nil, err
+				}
+				record := model.ChannelOfficialPricingRecord{
+					ChannelId:         channelID,
+					Provider:          "uterroute",
+					ModelName:         servedName,
+					Currency:          "USD",
+					OfficialPricing:   string(officialRaw),
+					NormalizedPricing: string(normalizedRaw),
+					InternalPricing:   internalPricing,
+					Source:            "uterroute-official",
+					FetchedAt:         snapshot.FetchedAt.Unix(),
+				}
+				// 分组是价格身份，不是展示备注。全量镜像必须为同一模型写出互不
+				// 覆盖的多行；relay 再按本次请求命中的真实上游组精确选行。
+				if upstreamGroup != "" {
+					resolvedGroup := strings.TrimSpace(officialView.DiscountModelGroup)
+					if resolvedGroup == "" {
+						resolvedGroup = upstreamGroup
+					}
+					record.ConditionKey = model.UpstreamGroupConditionKey(resolvedGroup)
+				}
+				// 2026-12-11 用户裁决的优特-Router 六价口径：
+				//   ②渠道原价 = 系数原值；③优特原价 = ②（不乘成本率/汇率）
+				//   ④渠道售价 = ② × 上游分组折扣（Dreamrouter 上游即真实美元，不除汇率）
+				//   ⑤优特进价 = ④ × 充值成本率 ÷ USD汇率
+				//   ⑥优特售价 = 定价规则产物（internalPricing 计费表达式）
+				// ④的 channelSalePricing 已经含上游分组折扣（discount），⑤对同一份
+				// 契约乘「成本率÷汇率」即可保证与展示的④逐维同构；不再另取
+				// group_ratio 重算，也不在④上二次除汇率。
+				// ④ 契约为空（无上游分组折扣 / 无价）时不写采购价，前端按
+				// 「未配置」展示，绝不用 ③ 优特原价冒充进价。needs_review 只清空
+				// ⑥计费字段，不清空这里的 ④契约，待核模型也必须字段齐全。
+				if strings.TrimSpace(channelSalePricing) != "" {
+					if purchasePricing, ok := uterRoutePurchasePricing(
+						channelSalePricing, officialView.ChannelPrice, channelFactor,
+					); ok {
+						record.PurchasePricing = purchasePricing
+					}
+				}
+				// 2026-12-11 用户裁决：Dreamrouter 上游本身就是真实美元标价
+				// （billing_expr 系数 $10/$50 即真实美元，不是 credit dollars 面值），
+				// 因此 ④渠道售价绝不能再除 USD 汇率。此前这里套用了 Uter-API/xxapi
+				// 的「credit dollars ÷ 汇率 → 真实美元」公式，把 $6 缩成 $0.89686，
+				// 再经批量定价反算原价（$0.89686/0.6=$1.49477）与 discount_plus 0.1
+				// 生成 ⑥=$1.046 —— relay 按此扣款导致每笔少收约 6.69 倍。
+				// 现在 ②=首档原值（$10）、④=②×group_ratio（$6）、⑥=定价规则产物
+				// （discount_plus: $6+$10×0.1=$7）全部保持上游真实美元语义，不再
+				// 做汇率缩放。⑤优特进价由 channelFactor（充值成本率 ÷ USD汇率）
+				// 生成，保留用户最新定义的汇率换算，与④的修正互不干扰。
+				// officialView 已由上面的构造函数写入 ChannelPrice，NormalizedPricing
+				// 在 record 构造时一次性编码，不再二次改写。
+				records = append(records, record)
 			}
-			// ④渠道售价展示档位除以纯汇率：上游 credit dollars 面值 → 真实 USD。
-			// 只缩放 ChannelPrice / ChannelPriceTiers，②卡片与③优特原价保持系数
-			// 原值，⑥计费表达式保持原样（relay 继续按现有 modelRatio×groupRatio
-			// 路径扣款，口径不变）。汇率非法时 fail-closed。
-			if officialView.ChannelPrice != nil || len(officialView.ChannelPriceTiers) > 0 {
-				rate := operation_setting.USDExchangeRate
-				if math.IsNaN(rate) || math.IsInf(rate, 0) || rate <= 0 {
-					return nil, fmt.Errorf("Uter Route channel sale FX: invalid USD exchange rate %v", rate)
-				}
-				fxFactor := decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))
-				scaleChannelPricingTier(officialView.ChannelPrice, fxFactor)
-				for i := range officialView.ChannelPriceTiers {
-					scaleChannelPricingTier(&officialView.ChannelPriceTiers[i], fxFactor)
-				}
-				if encoded, err := common.Marshal(officialView); err == nil {
-					record.NormalizedPricing = string(encoded)
-				}
-			}
-			records = append(records, record)
 		}
 	}
 	// ③优特原价 = ②渠道原价，由唯一写入器产出，且与保存/定时同步共用同一入口：
 	// 本函数同时服务创建前预览（channelID=0）和上游同步落库，若只在一侧补写
 	// 会出现同一模型在「获取价格」页与定价页显示不同价格。setBrandedChannelOriginalPricing
-	// 已忽略入参因子，恒等复制②，汇率/成本率不再进入③。
+	// 已忽略入参因子，恒等复制②，成本率/汇率都不进入③。
 	if len(records) > 0 {
-		factor, err := resolveChannelFactor()
-		if err != nil {
-			return nil, fmt.Errorf("Uter Route channel original price factor: %w", err)
-		}
-		if err := setBrandedChannelOriginalPricing(records, factor, "uterroute"); err != nil {
+		if err := setBrandedChannelOriginalPricing(records, channelFactor, "uterroute"); err != nil {
 			return nil, err
 		}
 	}
@@ -2123,7 +2292,7 @@ func uterRouteChannelOfficialPricing(
 	billingGroup string,
 ) (model.ChannelOfficialPricing, string) {
 	view, billingPricing, _ := uterRouteChannelOfficialPricingWithSaleContract(
-		snapshot, item, fetchedAt, billingGroup,
+		snapshot, item, fetchedAt, billingGroup, "",
 	)
 	return view, billingPricing
 }
@@ -2139,6 +2308,7 @@ func uterRouteChannelOfficialPricingWithSaleContract(
 	item UpstreamModelRecord,
 	fetchedAt int64,
 	billingGroup string,
+	preferredGroup string,
 ) (view model.ChannelOfficialPricing, billingPricing string, channelSalePricing string) {
 	view = model.ChannelOfficialPricing{
 		Currency:  "USD",
@@ -2196,7 +2366,7 @@ func uterRouteChannelOfficialPricingWithSaleContract(
 		if group == "" {
 			group = UterRouteDiscountGroupDefault
 		}
-		discount, modelGroup, ok := UterRouteDiscountForModel(snapshot, item, group)
+		discount, modelGroup, ok := resolveUterRouteDiscountForRecord(snapshot, item, group, preferredGroup)
 		if !ok {
 			view.NeedsReview = true
 			view.ReviewReasons = append(view.ReviewReasons, "NO_UPSTREAM_DISCOUNT")
@@ -2319,7 +2489,7 @@ func uterRouteChannelOfficialPricingWithSaleContract(
 	if group == "" {
 		group = UterRouteDiscountGroupDefault
 	}
-	discount, modelGroup, ok := UterRouteDiscountForModel(snapshot, item, group)
+	discount, modelGroup, ok := resolveUterRouteDiscountForRecord(snapshot, item, group, preferredGroup)
 	if !ok {
 		view.NeedsReview = true
 		view.ReviewReasons = append(view.ReviewReasons, "NO_UPSTREAM_DISCOUNT")

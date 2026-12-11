@@ -182,6 +182,52 @@ func TestChannelModelPricingViewExposesDiscountedChannelQuote(t *testing.T) {
 	require.Equal(t, 0.6, *view.UpstreamQuote.DiscountRatio)
 }
 
+// 渠道售价必须逐维透传 1h/12h 缓存写与图片输出/缓存：定价预览与详情页
+// 一旦少了这些维度，就会出现「原价有值、售价无值」的展示缺陷。
+func TestChannelModelPricingViewCarriesLongCacheAndImageQuoteDimensions(t *testing.T) {
+	input, output, cache, cacheWrite := 0.6726457399103141, 3.3632286995515703, 0.0672645739910314, 0.8408071748878926
+	cache1h, cache12h := 1.3452914798206281, 2.0
+	imageOut, imageCache := 30.0, 1.5
+	normalized, err := common.Marshal(model.ChannelOfficialPricing{
+		Currency: "USD",
+		ChannelPrice: &model.ChannelPricingTier{
+			Unit:                        "per_1m_token",
+			InputPerMillionUSD:          model.MoneyFromFloatPtr(&input),
+			OutputPerMillionUSD:         model.MoneyFromFloatPtr(&output),
+			CachePerMillionUSD:          model.MoneyFromFloatPtr(&cache),
+			CreateCachePerMillionUSD:    model.MoneyFromFloatPtr(&cacheWrite),
+			CreateCache1hPerMillionUSD:  model.MoneyFromFloatPtr(&cache1h),
+			CreateCache12hPerMillionUSD: model.MoneyFromFloatPtr(&cache12h),
+			ImageOutputPerMillionUSD:    model.MoneyFromFloatPtr(&imageOut),
+			ImageCachePerMillionUSD:     model.MoneyFromFloatPtr(&imageCache),
+		},
+		Source: "uterclaude:/api/pricing",
+	})
+	require.NoError(t, err)
+
+	view := channelModelPricingToView(model.ChannelModelPricing{
+		ChannelId: 2002, ModelName: "claude-opus-4-6", Provider: "uterclaude",
+		NormalizedPricing: string(normalized),
+	})
+	require.NotNil(t, view.UpstreamQuote)
+	quote := view.UpstreamQuote
+	require.NotNil(t, quote.CreateCache1hPerMillionUSD)
+	require.InDelta(t, 1.3452914798206281, quote.CreateCache1hPerMillionUSD.Float64(), 1e-12)
+	require.NotNil(t, quote.CreateCache12hPerMillionUSD)
+	require.InDelta(t, 2.0, quote.CreateCache12hPerMillionUSD.Float64(), 1e-12)
+	require.NotNil(t, quote.ImageOutputPerMillionUSD)
+	require.InDelta(t, 30.0, quote.ImageOutputPerMillionUSD.Float64(), 1e-12)
+	require.NotNil(t, quote.ImageCachePerMillionUSD)
+	require.InDelta(t, 1.5, quote.ImageCachePerMillionUSD.Float64(), 1e-12)
+
+	require.Len(t, quote.Tiers, 1)
+	tier := quote.Tiers[0]
+	require.NotNil(t, tier.CreateCache1hPerMillionUSD)
+	require.InDelta(t, 1.3452914798206281, tier.CreateCache1hPerMillionUSD.Float64(), 1e-12)
+	require.NotNil(t, tier.ImageOutputPerMillionUSD)
+	require.InDelta(t, 30.0, tier.ImageOutputPerMillionUSD.Float64(), 1e-12)
+}
+
 func TestChannelModelPricingViewExposesEveryUpstreamQuoteTier(t *testing.T) {
 	lowInput, lowOutput := 1.0, 2.0
 	highInput, highOutput := 2.0, 4.0
@@ -423,4 +469,22 @@ func TestChannelModelPricingViewUsesOldestIndependentSourceTimestamp(t *testing.
 	require.True(t, view.Stale,
 		"a fresh row timestamp cannot make an independently stale official quote look current")
 	require.GreaterOrEqual(t, view.FetchedAgeHours, int64(1))
+}
+
+func TestChannelModelPricingViewExposesUpstreamGroupIdentity(t *testing.T) {
+	view := channelModelPricingToView(model.ChannelModelPricing{
+		ChannelId: 65, ModelName: "claude-fable-5", Provider: "uterroute",
+		ConditionKey: model.UpstreamGroupConditionKey("claude-aws"),
+	})
+	require.Equal(t, model.UpstreamGroupConditionKey("claude-aws"), view.ConditionKey)
+	require.Equal(t, "claude-aws", view.UpstreamGroup)
+
+	ungrouped := channelModelPricingToView(model.ChannelModelPricing{ModelName: "legacy"})
+	require.Empty(t, ungrouped.ConditionKey)
+	require.Empty(t, ungrouped.UpstreamGroup)
+
+	require.Equal(t, model.UpstreamGroupConditionKey("ccmax"),
+		channelPricingRequestConditionKey("", "ccmax"))
+	require.Equal(t, model.UpstreamGroupConditionKey("claude"),
+		channelPricingRequestConditionKey(model.UpstreamGroupConditionKey("claude"), ""))
 }

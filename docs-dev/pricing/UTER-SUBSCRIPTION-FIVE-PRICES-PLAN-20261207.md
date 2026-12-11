@@ -27,7 +27,7 @@
 | 1 | 新增卡片原价 + 价格重命名 | 六价：官网原价 / 卡片原价 / 渠道原价 / 渠道售价 / 采购价 / 优特价 | 见 §2 |
 | 2 | Q2 provider 身份 | **新增 `uterclaude` / `utergpt`** | 写侧落库、读侧 `ChannelPricingIdentityForRequest` 均按新 provider |
 | 3 | Q3 存量渠道 | **现有 7 个 Uter.api 渠道（1442~1448）保持不变** | 不动存量、不做数据迁移；新类型只用于新建 |
-| 4 | Q4 充值成本率 | **渠道管理里新增 Uter-Claude 和 Uter-GPT 两个槽位** | 两个独立成本率配置，不改现有订阅/精选值 |
+| 4 | Q4 充值成本率 | **渠道管理里新增 Uter-Claude 和 Uter-GPT 两个槽位** | 两个独立成本率配置，不改现有 Uter-API/Uter-Router 值 |
 | 5 | Q5 配置价格基准 | **渠道原价在基准下拉新增一个选项** | 前端「价格基准」与「基准价格类型」各新增对应项 |
 | 6 | D1 渠道形态 | 新建两个类型独立品牌 | 类型 `66=Uter-Claude`、`67=Uter-GPT` |
 | 7 | D3 优特价公式 | 支持多种定价方式 | 6 种模式全保留，由渠道配置决定 |
@@ -242,7 +242,7 @@ Claude-kiro 分组倍率 0.9，充值成本率 1.0304，USD 汇率 6.68。
 |---|---|---|
 | `TestNewChannelTypesRegistered` | 类型注册 | 66/67 在常量、APIType、前端配置、i18n 七语言齐全 |
 | `TestNewProvidersIsolated` | provider | 66/67 写读 provider 一致；存量 64 不受影响 |
-| `TestCreditCostRateSlotsIndependent` | 成本率 | 4 个槽位（订阅/精选/Claude/GPT）互不影响 |
+| `TestCreditCostRateSlotsIndependent` | 成本率 | 4 个槽位（Uter-API/Uter-Router/Uter-Claude/Uter-GPT）互不影响 |
 | `TestCardOriginalFromUpstreamExpression` | ② | ②=`billing_expr` 首档系数原值、不含 `group_ratio`；缺失时 needs_review，不用①回填 |
 | `TestChannelOriginalFromCardOriginal` | ③ | ③=②×成本率÷汇率；非法 fail-closed |
 | `TestPurchaseFollowsChannelSale` | ⑤ | 无手工覆盖时⑤逐维=④；operator 价不覆盖 |
@@ -332,13 +332,21 @@ Claude-kiro 分组倍率 0.9，充值成本率 1.0304，USD 汇率 6.68。
 | ⑥ | 优特售价 | 基于定价规则计算，中继扣款唯一价格 | `InternalPricing` | 由 `service/channel_batch_pricing.go` 规则生成 |
 
 换算链：`①仅展示；②=首档系数；③=②；④=②×group_ratio÷USD汇率；⑤=④×充值成本率；⑥=定价规则产物`。
+> 注：上表 ④ 的「÷USD汇率」仅适用于上游为 credit dollars 面值的渠道（Uter-API / Uter-Claude / Uter-GPT）。
+> **Uter-Router（上游 Dreamrouter 即真实美元，2026-12-11 用户裁决）例外**：④=②×group_ratio（不除汇率）、
+> ⑤=④×充值成本率÷USD汇率（⑤保留汇率换算），⑥由定价规则直接以真实美元产出。禁止把两套口径混用，
+> 回归锁见 `service/uterroute_no_fx_regression_test.go`。
 
-关键隔离：充值成本率只允许出现在⑤；④不得再乘 `1.0304`/`6.886` 等 provider 成本率；③恒等于②，禁止二次缩放。Uter-Router ④的 credit dollars 面值在 `UterRouteChannelPricingRecordsWithMapping` 中单独乘纯汇率因子转为真实美元，⑥仍保持 credit dollars 语义，不改 relay 扣款路径。
+关键隔离：充值成本率只允许出现在⑤；④不得再乘 `1.0304`/`6.886` 等 provider 成本率；③恒等于②，禁止二次缩放。
+Uter-Router 的上游本身即真实美元，`UterRouteChannelPricingRecordsForAllGroupsWithMapping` 对 ④⑥ 不做汇率换算；
+⑤由 `currentUterAPICreditChannelFactorForProvider("uterroute")` 生成，保留「充值成本率 ÷ USD汇率」，
+relay 按请求命中的真实上游组选择对应价格行，直接按真实美元表达式扣款。多分组身份契约见
+`docs-dev/pricing/UTER-ROUTER-PRICE-DEFINITION-20261209.md` §7.4。
 
 ### 12.3 已落地修改
 
 - 后端：`service/uterapi_credit_exchange_rate.go` 拆分 `factor=1/汇率` 与 `channelFactor=充值成本率/汇率`；品牌渠道③逐维复制②，④只用 `factor`；legacy 渠道保持旧口径。
-- 后端：`service/upstream_uterroute.go` ④单独乘纯汇率因子，⑤由 `uterRoutePurchasePricing` 基于④生成，⑥不变。
+- 后端：`service/upstream_uterroute.go` ④移除纯汇率因子，⑤由 `uterRoutePurchasePricing` 基于④乘「充值成本率÷USD汇率」生成，⑥以真实美元产物生成。
 - 契约：`model/channel_model_pricing.go`、`model/pricing.go`、`model/option.go`、`service/generic_upstream_pricing.go` 注释与字段口径同步。
 - 前端：`web/src/features/channel-settings/lib/router-price-labels.ts` 三品牌统一 key；`web/src/features/pricing/components/model-card.tsx` 卡片「官方」行改为 `Uter original price`、「优特」行改为 `Uter sale price`；其余价格展示组件同类替换。
 - 语言：`web/src/i18n/locales/{en,zh,zh-TW,fr,ru,ja,vi}.json` 统一六个基准名称与四段说明文案；新 key `Uter original price`、`Uter sale price (1x)` 七语言齐全。

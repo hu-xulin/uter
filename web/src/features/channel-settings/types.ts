@@ -482,6 +482,9 @@ export interface ChannelModelPricingRecord {
   model_provider?: string
   region: string
   deployment_id: string
+  /** Uter-Router 多分组价格行身份；空值仅表示历史行未标注分组。 */
+  condition_key?: string
+  upstream_group?: string
   currency: string
   pricing_source: string
   pricing_status: 'official_only' | 'configured' | 'needs_review' | string

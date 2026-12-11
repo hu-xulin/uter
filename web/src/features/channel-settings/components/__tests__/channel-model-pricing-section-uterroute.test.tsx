@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
@@ -189,4 +189,53 @@ test('其他品牌渠道统一使用新价格名，不保留 Router 专属旧标
   expect(screen.queryByText(/^Router official base price:/)).toBeNull()
   expect(screen.queryByText(/^Router channel sale price:/)).toBeNull()
   expect(screen.queryByText(/^Router purchase cost:/)).toBeNull()
+})
+
+test('同模型多分组分别展示，人工编辑回传所点分组的价格身份', async () => {
+  const groupedItem = (group: string) => ({
+    ...uterRoutePricingItem(),
+    condition_key: `upstream_group:${group}`,
+    upstream_group: group,
+    pricing_version: `v-${group}`,
+  })
+  vi.mocked(api.get).mockImplementation(async (url) => {
+    if (String(url).endsWith('/model_pricing')) {
+      return {
+        data: {
+          success: true,
+          data: {
+            channel_id: 7,
+            items: [groupedItem('claude'), groupedItem('claude-aws')],
+          },
+        },
+      }
+    }
+    return { data: { success: true, data: { items: [] } } }
+  })
+  const put = vi.spyOn(api, 'put').mockResolvedValue({
+    data: { success: true, data: groupedItem('claude-aws') },
+  })
+
+  renderSection(CHANNEL_TYPE_UTER_ROUTE)
+  expect(await screen.findAllByText('router-model')).toHaveLength(2)
+  expect(screen.getByText('claude')).toBeVisible()
+  expect(screen.getByText('claude-aws')).toBeVisible()
+
+  fireEvent.click(
+    screen.getByRole('button', { name: /router-model · claude-aws · configured/ })
+  )
+  const editButton = screen.getByRole('button', { name: 'Edit' })
+  fireEvent.click(editButton)
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+  expect(put).toHaveBeenCalledWith(
+    '/api/channel-setting/7/model_pricing',
+    expect.objectContaining({
+      model_name: 'router-model',
+      condition_key: 'upstream_group:claude-aws',
+      upstream_group: 'claude-aws',
+    }),
+    expect.anything()
+  )
 })

@@ -282,6 +282,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	}
 	pricingIdentity := service.ChannelPricingIdentityForRequest(channelType, channelBaseURL, deploymentID, modelName)
 	pricingIdentity.ChannelId = info.GetChannelID()
+	helper.ApplyUpstreamGroupPricingIdentity(c, info, &pricingIdentity, modelName)
 	channelPricing := model.ResolveEffectiveChannelPricingFor(pricingIdentity)
 	// §9.2：先查任务创建时冻结的契约，再验证当前渠道价格。只要 task/channel/
 	// billing model 身份仍一致，重试就必须沿用原快照；当前价格被下架、过期或
@@ -544,6 +545,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 			// 用户分组倍率属销售层，渠道折扣属上游层，同层相乘即重复应用，必须拒绝。
 			usageIdentity := service.ChannelPricingIdentityForRequest(channelType, channelBaseURL, deploymentID, modelName)
 			usageIdentity.ChannelId = info.ChannelId
+			helper.ApplyUpstreamGroupPricingIdentity(c, info, &usageIdentity, modelName)
 			userGroupRatio := groupRatioInfo.GroupRatio
 			accountDiscountRatio := model.ResolveChannelUsageDiscountFor(usageIdentity)
 			effectiveGroupRatio, ratioErr := model.ComposeLayeredSaleRatio(model.RatioLayers{

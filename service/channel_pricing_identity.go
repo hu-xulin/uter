@@ -240,7 +240,13 @@ func BuildPricingSyncIdentity(
 // that affect billing participate, so two byte-identical quotes produce the
 // same snapshot version and an idempotent retry is a no-op.
 func recordDigest(record model.ChannelOfficialPricingRecord) string {
-	return syncIdentityDigest(record.ModelName, record.Provider, record.NormalizedPricing, record.InternalPricing)
+	// ConditionKey carries the upstream settlement group for Uter-Router. Two
+	// groups of the same model are distinct billable identities even when the
+	// catalogue version is identical, so they must produce distinct digests.
+	return syncIdentityDigest(
+		record.ModelName, record.Provider, strings.TrimSpace(record.ConditionKey),
+		record.NormalizedPricing, record.InternalPricing,
+	)
 }
 
 // CommitPricingSyncWithIdentity is the compare-and-swap commit of a sync task.

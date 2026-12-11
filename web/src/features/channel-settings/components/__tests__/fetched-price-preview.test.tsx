@@ -649,6 +649,57 @@ test('六价表逐维展示优特原价与渠道销售价的 1h/12h 缓存写和
   expect(screen.getByText(/Image cache \$1\.2000/)).toBeVisible()
 })
 
+test('优特售价列消费内部表达式首档金额并保留 1h 维度，缺失时显示不可用', () => {
+  const withInternal = {
+    ...pricingItem(),
+    internal: {
+      mode: 'tiered_expr' as const,
+      billing_expr:
+        'tier("standard", p * 0.7249626308 + cr * 0.0724962631 + cc * 0.9062032885 + cc1h * 1.4499252616 + c * 3.624813154)',
+      source: 'batch',
+      updated_at: 1,
+    },
+  }
+  const first = render(<SixPricePreviewTable items={[withInternal]} />)
+  expect(screen.getByText('Uter sale price')).toBeVisible()
+  expect(screen.getByText(/^\$0\.7250 \/ \$3\.6248/)).toBeVisible()
+  expect(screen.getByText(/Cache Write \(1h\) \$1\.4499/)).toBeVisible()
+  first.unmount()
+
+  render(<SixPricePreviewTable items={[pricingItem()]} />)
+  expect(screen.getByText('Uter sale price')).toBeVisible()
+  expect(screen.getAllByText('Not available').length).toBeGreaterThan(0)
+})
+
+// 回归守卫：目录预览行（价格尚未落库，channel_id 恒为 0）不得出现「优特售价」
+// 列。此时 internal 只是上游报价的自动派生值，把它当销售价展示会让运营误判
+// 定价规则已生效，也会让渠道售价与优特售价看起来永远相同。
+test('目录预览行不渲染优特售价列，已落库行才渲染', () => {
+  const catalogRow = {
+    ...pricingItem(),
+    channel_id: 0,
+    internal: {
+      mode: 'tiered_expr' as const,
+      billing_expr: 'tier("standard", p * 0.5979073244 + c * 2.9895366218)',
+      source: 'uterclaude:/api/pricing#group=Claude-kiro',
+      updated_at: 1,
+    },
+  }
+  const catalog = render(<SixPricePreviewTable items={[catalogRow]} />)
+  expect(screen.queryByText('Uter sale price')).toBeNull()
+  expect(screen.queryByText(/0\.5979/)).toBeNull()
+  // 其余五价与折扣列必须照常展示，不能因为隐藏一列而退化成四列表。
+  expect(screen.getByText('Channel sale price')).toBeVisible()
+  expect(screen.getByText('Discount rate')).toBeVisible()
+  catalog.unmount()
+
+  const persisted = render(
+    <SixPricePreviewTable items={[{ ...catalogRow, channel_id: 2002 }]} />
+  )
+  expect(screen.getByText('Uter sale price')).toBeVisible()
+  persisted.unmount()
+})
+
 test('六价表在 per-unit 模型上按首档归一化金额计算单一折扣比例', () => {
   const row = {
     ...pricingItem(),
@@ -712,7 +763,7 @@ test('usesSixPricePreview covers Router 1002 / Claude 1003 / GPT 1004 / Bailian 
   expect(usesSixPricePreview(undefined)).toBe(false)
 })
 
-test('FetchedPricePreview renders Uter-Router five-price grid without discount or expression', async () => {
+test('FetchedPricePreview renders Uter-Router five-price grid with discount rate but no expression', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     data: { success: true, data: { channel_id: 7, items: [pricingItem()] } },
   })
@@ -723,7 +774,8 @@ test('FetchedPricePreview renders Uter-Router five-price grid without discount o
   expect(screen.getByText('Uter original price')).toBeVisible()
   expect(screen.getByText('Channel sale price')).toBeVisible()
   expect(screen.getByText('Uter purchase price')).toBeVisible()
-  expect(screen.queryByText('Discount rate')).toBeNull()
+  // 折扣比例是渠道售价 ÷ 渠道原价的派生列，Router 预览表也必须展示。
+  expect(screen.getByText('Discount rate')).toBeVisible()
   expect(screen.queryByText('Billing expression')).toBeNull()
   expect(screen.queryByText('Uter sale price')).toBeNull()
   // 三品牌统一命名后 Router 专属旧名字必须彻底消失，避免两套叫法。
@@ -735,6 +787,76 @@ test('FetchedPricePreview renders Uter-Router five-price grid without discount o
   expect(screen.queryByText('Dreamrouter catalogue price')).toBeNull()
   expect(screen.queryByText('Dreamrouter sale price')).toBeNull()
   expect(screen.queryByText('Router official price')).toBeNull()
+})
+
+test('Uter-Router 预览表折扣比例按渠道售价 ÷ 渠道原价逐维计算', () => {
+  const row = {
+    ...pricingItem(),
+    official: {
+      ...pricingItem().official,
+      channel_original_price: {
+        range_name: 'base',
+        unit: 'per_1m_token',
+        input_per_million_usd: 2,
+        output_per_million_usd: 4,
+      },
+    },
+    upstream_quote: {
+      ...pricingItem().upstream_quote,
+      input_per_million_usd: 1.5,
+      output_per_million_usd: 3,
+    },
+  }
+  render(<SixPricePreviewTable items={[row]} channelType={CHANNEL_TYPE_UTER_ROUTE} />)
+  // 1.5 / 2 = 0.75、3 / 4 = 0.75 → 英文按百分比显示 75.0% / 75.0%。
+  expect(screen.getByText('Discount rate')).toBeVisible()
+  expect(screen.getByText('75.0% / 75.0%')).toBeVisible()
+})
+
+test('Uter-Router 预览表折扣比例：中文按折展示且缺渠道原价时不渲染 Infinity', async () => {
+  const withOriginal = {
+    ...pricingItem(),
+    official: {
+      ...pricingItem().official,
+      channel_original_price: {
+        range_name: 'base',
+        unit: 'per_1m_token',
+        input_per_million_usd: 2,
+        output_per_million_usd: 4,
+      },
+    },
+    upstream_quote: {
+      ...pricingItem().upstream_quote,
+      input_per_million_usd: 0.278,
+      output_per_million_usd: 1.39,
+    },
+  }
+  const previousLanguage = i18next.language
+  await i18next.changeLanguage('zhCN')
+  const first = render(
+    <SixPricePreviewTable items={[withOriginal]} channelType={CHANNEL_TYPE_UTER_ROUTE} />
+  )
+  // 0.278 / 2 = 0.139 → 1.39 折；1.39 / 4 = 0.3475 → toFixed(2) 得 3.47 折。
+  expect(screen.getByText(/1\.39折 \/ 3\.47折/)).toBeVisible()
+  first.unmount()
+
+  // 渠道原价为 0 时折扣列必须显示破折号，不能出现 Infinity / NaN。
+  const zeroOriginal = {
+    ...withOriginal,
+    official: {
+      ...withOriginal.official,
+      channel_original_price: {
+        range_name: 'base',
+        unit: 'per_1m_token',
+        input_per_million_usd: 0,
+        output_per_million_usd: 0,
+      },
+    },
+  }
+  render(<SixPricePreviewTable items={[zeroOriginal]} channelType={CHANNEL_TYPE_UTER_ROUTE} />)
+  expect(screen.getByText('—')).toBeVisible()
+  expect(screen.queryByText(/Infinity|NaN/)).toBeNull()
+  await i18next.changeLanguage(previousLanguage)
 })
 
 test('FetchedPricePreview keeps Uter-Claude six-price grid unchanged', async () => {
@@ -775,8 +897,9 @@ test('SixPricePreviewTable uses unified price names and Router five-price order 
     'Uter original price',
     'Channel sale price',
     'Uter purchase price',
+    'Discount rate',
   ])
-  expect(screen.queryByText('Discount rate')).toBeNull()
+  expect(screen.getByText('Discount rate')).toBeVisible()
   expect(screen.queryByText('Billing expression')).toBeNull()
   expect(screen.queryByText('Uter sale price')).toBeNull()
   expect(screen.queryByText('Router vendor original price')).toBeNull()
@@ -800,6 +923,7 @@ test('SixPricePreviewTable uses unified price names and Router five-price order 
     'Uter original price',
     'Channel original price',
     'Channel sale price',
+    'Uter sale price',
     'Discount rate',
     'Billing expression',
   ])

@@ -98,7 +98,45 @@ func channelPricingIdentity(c *gin.Context, info *relaycommon.RelayInfo, modelNa
 		baseURL = info.ChannelBaseUrl
 		deploymentID = info.ChannelMeta.ChannelOtherSettings.DeploymentID
 	}
-	return service.ChannelPricingIdentityForRequest(channelType, baseURL, deploymentID, modelName)
+	identity := service.ChannelPricingIdentityForRequest(channelType, baseURL, deploymentID, modelName)
+	ApplyUpstreamGroupPricingIdentity(c, info, &identity, modelName)
+	return identity
+}
+
+// ApplyUpstreamGroupPricingIdentity attaches the upstream settlement group to
+// the price identity. Uter-Router publishes several groups per model; without
+// this step every request would resolve under the legacy ungrouped identity
+// and could borrow another group's billable price.
+//
+// A failed resolution writes an explicit unresolved condition. That value
+// cannot match any stored row, so billing fails closed instead of silently
+// using the default group.
+func ApplyUpstreamGroupPricingIdentity(
+	c *gin.Context,
+	info *relaycommon.RelayInfo,
+	identity *model.ChannelPricingIdentity,
+	modelName string,
+) {
+	if c == nil || info == nil || identity == nil || identity.Provider != "uterroute" {
+		return
+	}
+	billingGroup := strings.TrimSpace(info.UsingGroup)
+	if autoGroup := common.GetContextKeyString(c, constant.ContextKeyAutoGroup); autoGroup != "" {
+		billingGroup = strings.TrimSpace(autoGroup)
+	}
+	upstreamModelName := strings.TrimSpace(modelName)
+	modelMapping := common.GetContextKeyString(c, constant.ContextKeyChannelModelMapping)
+	if info.ChannelMeta != nil {
+		if info.ChannelMeta.IsModelMapped && strings.TrimSpace(info.ChannelMeta.UpstreamModelName) != "" {
+			upstreamModelName = strings.TrimSpace(info.ChannelMeta.UpstreamModelName)
+		}
+	}
+	group, ok := service.UterRouteSettlementUpstreamGroup(upstreamModelName, billingGroup, modelMapping)
+	if !ok {
+		identity.Dimensions.ConditionKey = model.UpstreamGroupConditionUnresolved
+		return
+	}
+	identity.Dimensions.ConditionKey = model.UpstreamGroupConditionKey(group)
 }
 
 // HandleGroupRatio checks for "auto_group" in the context and updates the group ratio and relayInfo.UsingGroup if present

@@ -16,18 +16,36 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import { pricingRowIdentityKey } from '../lib/model-mapping-validation'
 import type { ChannelModelPricingRecord } from '../types'
 
-/** 记录级身份：同名的不同 Provider / Region / Deployment 是不同价格记录。 */
+/** 记录级身份：同名的不同 Provider / Region / Deployment / 上游分组是不同价格记录。 */
 export function channelModelPricingIdentityKey(
   item: ChannelModelPricingRecord
 ): string {
+  return pricingRowIdentityKey(item)
+}
+
+/**
+ * 批量定价预览回传版本键，字段顺序必须与后端
+ * `service/channel_batch_pricing.go#batchPricingIdentityKey` 完全一致。
+ * Uter-Router 同模型每个上游分组都有独立价格行，漏掉 condition_key 会让
+ * 多组版本互相覆盖，Apply 时误校验到另一组的旧版本。
+ */
+export function channelBatchPricingVersionKey(item: {
+  model_name: string
+  provider?: string
+  region?: string
+  deployment_id?: string
+  condition_key?: string
+}): string {
   return [
+    item.model_name,
     item.provider ?? '',
     item.region ?? '',
     item.deployment_id ?? '',
-    item.model_name,
-  ].join('\u0000')
+    item.condition_key ?? '',
+  ].join('|')
 }
 
 /** 按完整价格身份统计，禁止把同名模型的多个身份合并成一个状态。 */

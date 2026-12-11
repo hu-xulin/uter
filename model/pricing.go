@@ -799,6 +799,54 @@ func channelPricingSixPriceView(raw string) (card, channelOriginal *ChannelPrici
 	return view.CardOriginalPrice, view.ChannelOriginalPrice
 }
 
+// channelSixPriceDisplayViews is the single producer of ②/③ display amounts.
+// It reads the stored six-price fields without mutating normalized_pricing.
+//
+// 2026-12-11 权威口径：Dreamrouter 的 billing_expr 系数本身就是真实美元，
+// Uter-Router 的 ②/③/④/⑤/⑥ 全部落在同一真实美元币种，显示层不得再做
+// ÷USDExchangeRate；此前对 ② 的二次换算会把 $4 显示成 $0.598，和 ④=$2.4、
+// ⑥=$2.8 再次跨币种错比。存储值即显示值适用于所有 provider；旧行缺少
+// 多档字段时由 channelPricingCardOriginalTiers 从保留的 billing_expr 只读展开，
+// 不产生第二套可落库价格。
+func channelSixPriceDisplayViews(row ChannelModelPricing) (card, channelOriginal *ChannelPricingTier, tiers []PricingOfficialTier) {
+	// Uter-Router 的权威来源是 L2 MirrorPriceView；只有镜像视图缺失或非法时
+	// 才回退旧字段，避免多档/多分组/多时段在展示层被重新拍平成标量。
+	if strings.EqualFold(strings.TrimSpace(row.Provider), "uterroute") {
+		if view := channelPricingMirrorView(row.NormalizedPricing); view != nil {
+			if mirrorCard := view.CardTier(); mirrorCard != nil {
+				mirrorTiers := view.CardOriginalTiers()
+				return mirrorCard, view.CardTier(), mirrorTiers
+			}
+		}
+	}
+	card, channelOriginal = channelPricingSixPriceView(row.NormalizedPricing)
+	tiers = channelPricingCardOriginalTiers(row.NormalizedPricing)
+	return card, channelOriginal, tiers
+}
+
+// channelPricingMirrorView 读取 L2 镜像视图。币种不一致或 fx_applied=true
+// 的视图禁止消费，防止把⑤采购成本的汇率换算误回流到②/③角标分母。
+func channelPricingMirrorView(raw string) *UterRouteMirrorPriceView {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var stored ChannelOfficialPricing
+	if err := common.UnmarshalJsonStr(raw, &stored); err != nil || len(stored.MirrorPriceView) == 0 {
+		return nil
+	}
+	var view UterRouteMirrorPriceView
+	if err := common.UnmarshalJsonStr(string(stored.MirrorPriceView), &view); err != nil {
+		return nil
+	}
+	if !strings.EqualFold(strings.TrimSpace(view.Currency), "USD") || view.FXApplied {
+		return nil
+	}
+	if !view.Completeness.OK() {
+		return nil
+	}
+	return &view
+}
+
 // CardOriginalTiersFromExpression is the single source of truth for expanding
 // an upstream multi-tier billing expression into original-price tiers. Both
 // the sync write path (service) and the pricing read path (model) call it, so
@@ -1132,8 +1180,7 @@ func buildChannelInternalPriceViews(channelNames map[int]string, rows []ChannelM
 					entry.tier = officialTierLabel(view.tier.RangeName)
 				}
 			}
-			entry.cardOriginalPrice, entry.channelOriginalPrice = channelPricingSixPriceView(row.NormalizedPricing)
-			entry.cardOriginalTiers = channelPricingCardOriginalTiers(row.NormalizedPricing)
+			entry.cardOriginalPrice, entry.channelOriginalPrice, entry.cardOriginalTiers = channelSixPriceDisplayViews(row)
 			// 状态元数据与档位可用性解耦：没有 tiers 的行同样要回报真实状态，
 			// 否则下游会把「未回报」当成「未验证」而永久隐藏角标。
 			applyChannelEvidenceState(&entry, row.NormalizedPricing)
@@ -1161,8 +1208,7 @@ func buildChannelInternalPriceViews(channelNames map[int]string, rows []ChannelM
 				candidate.tier = officialTierLabel(view.tier.RangeName)
 			}
 		}
-		candidate.cardOriginalPrice, candidate.channelOriginalPrice = channelPricingSixPriceView(row.NormalizedPricing)
-		candidate.cardOriginalTiers = channelPricingCardOriginalTiers(row.NormalizedPricing)
+		candidate.cardOriginalPrice, candidate.channelOriginalPrice, candidate.cardOriginalTiers = channelSixPriceDisplayViews(row)
 		// 状态元数据与档位可用性解耦：没有 tiers 的行同样要回报真实状态，
 		// 否则下游会把「未回报」当成「未验证」而永久隐藏角标。
 		applyChannelEvidenceState(&candidate, row.NormalizedPricing)

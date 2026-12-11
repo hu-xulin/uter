@@ -2,8 +2,9 @@
 
 > 范围：仅 `provider == "uterroute"`（渠道类型 65，界面名 Uter-Router / 优特-Router）。
 > 目标：完全、准确地镜像上游 Dreamrouter.ai 的价格与维度，不沿用旧六价链。
-> 真相源：上游 `/api/pricing` 原始响应；本设计的数据依据为
-> `service/testdata/uterroute-pricing-live.json`（85 条模型 + 4 张全局表，pricing_version=c8e1b5f9…）。
+> 真相源：上游 `/api/pricing` 原始响应。历史验证依据为
+> `service/testdata/uterroute-pricing-live.json`（85 条模型 + 4 张全局表，pricing_version=c8e1b5f9…）；
+> 现行复核基线见 §14（86 条模型，同一版本串但内容已变）。
 
 ---
 
@@ -78,6 +79,7 @@ L2 纯函数按需派生；不落库任何派生价，不引入上游不存在�
 | **R 倍率制** | 无有效 expr 且 `quota_type == 0` | 32 | `model_ratio` / `completion_ratio` / `cache_ratio` / `create_cache_ratio` / `image_ratio` / `audio_ratio` / `cache_storage_price` 逐值保留 |
 | **P 按次** | 无有效 expr 且 `quota_type == 1` | 8 | `model_price` 逐值 |
 
+> 本节数量为历史 85 条快照；现行 86 条快照的 E46/R32/P8 与新增价格类型见 §14。
 > 数量经全量校验修订：快照 85 条 = E45 + R32 + P8。早前按字段粗分的"R40/P9"未扣除
 > 无 expr 的按次模型（8 个）与 `gpt-image-2`（quota_type=1 但带 expr，归 E）。
 > 校验结果：无命中 0 条、双子命中 0 条，模式判定完备且互斥。
@@ -494,3 +496,215 @@ ValidateUterRouteMirror(snapshot) -> MirrorReport{OK bool, Failures []MirrorFail
 结论：代码侧镜像能力已交付并通过定向测试；未显式关闭的 Uter-Router 渠道默认进入纯镜像行为，运营可在「系统设置 → 模型 → Uter-Router 镜像模式」或渠道编辑页手工关闭。未取得线上端到端回放证据，不宣称 FULLY_VERIFIED。
 
 原状态记录（2026-12-09）：代码实施属独立后续阶段，本轮未修改任何代码、字段值或数据。
+
+---
+
+## 14. 2026-12-11 复核：价格类型全集、展示断点与完全镜像收敛方案
+
+> 本节覆盖前文基于 85 条历史快照的数量与字段描述，是现行设计与实施验收基线。
+> 证据：`/tmp/dreamrouter-pricing-20261211.json`（实拉 `https://api.dreamrouter.ai/api/pricing`）、
+> `/Users/lincolnhu/uter/uter.db` 中 `channel_id=2001 and provider='uterroute'` 的 86 行。
+
+### 14.1 现行快照基线
+
+| 项 | 现行值 | 说明 |
+|---|---|---|
+| `pricing_version` | `c8e1b5f93a2d7406ebf8a1c3d5e7f9b2` | 与历史夹具相同 |
+| 模型数 | 86 | 相对历史夹具新增 `muse-ember-1.0` |
+| 模式 | E=46 / R=32 / P=8 | 判别式仍是「有效表达式优先，其次按 `quota_type`」 |
+| `group_ratio` | 46 键 | 新增 `ccmax`、`claude-aws-bai` |
+| `group_group_ratio` | 6 等级 | `default/vip/svip/lvip/duser/claude-official` |
+| `auto_groups` | 31 | 新增 `minimax-h3`，移除 `gemini-uc` |
+| `usable_group` | 46 | 仅作诊断提示，不作硬过滤 |
+| `vendors` / `supported_endpoint` | 13 / 11 | 全文档纳入判同与差异审计 |
+
+`pricing_version` 未变而模型、分组、自动分组链均已变化，再次证明判同只能用规范化全文档哈希，
+不能用版本串快路径。
+
+### 14.2 价格类型全集
+
+#### 14.2.1 三种计费模式
+
+| 模式 | 判据 | 数量 | 原语 | 必须保留的镜像内容 |
+|---|---|---:|---|---|
+| E 分档表达式 | `billing_mode=tiered_expr` 且表达式非空 | 46 | `billing_expr` 原文 | 全部档位、每档逐维系数、条件原文、时间/请求/长度规则 |
+| R 倍率制 | 无有效表达式且 `quota_type=0` | 32 | `model_ratio`、`completion_ratio`、`cache_ratio`、`create_cache_ratio`、`image_ratio`、`audio_ratio`、`cache_storage_price` | 倍率原值与单位；`cache_storage_price` 是绝对单价，不得当倍率 |
+| P 按次 | 无有效表达式且 `quota_type=1` | 8 | `model_price` | 按次金额、端点与身份元数据 |
+
+#### 14.2.2 E 模式主类型（互斥归类，合计 46）
+
+| 主类型 | 数量 | 结构特征 | 代表模型 | 完全镜像的硬性要求 |
+|---|---:|---|---|---|
+| 纯 token 基准 | 24 | `tier("base", p*… + c*… + cr*… + cc*… + cc1h*…)` | `claude-opus-5-5` | 首档逐维系数全部进入视图，禁止只留 input 标量 |
+| 长度阈值档 | 14 | `len <= X ? tier(standard,…) : tier(long_context,…)` | `gpt-6-luna`、`muse-ember-1.0` | 阈值 `X`、两档标签、两档逐维系数都要可回溯 |
+| 请求规则档 | 4 | `has(lower(param(…)), …) ? tier(480p,…) : tier(768p,…)` | `MiniMax-H3-Max`、`wan3.0-video` | 参数路径、匹配词、档位逐维系数、按秒形态全部保留 |
+| 时间乘子单档 | 2 | 单个 `tier(base,…)` 外挂多个 `weekday/hour ? 0.5 : 1` | `deepseek-v4-1-flash-261017` | 静态首档与每个时间乘子分开存；角标只读静态首档 |
+| 时间选档多档 | 2 | `month/day ? tier(discount,…) : tier(peak,…)` | `gemini-4-argon/carbon` | 时间条件原文与两档逐维系数都进入视图 |
+
+正交特征计数（可与主类型重叠）：按秒 4（4 个请求规则档均是按秒）、按张 0、
+`cc1h` 18、`img` 5、`img_o` 7、`weekday` 12、`hour` 8。档位标签去重后 13 个：
+`base / long_context / standard / 480p / 768p / 720p / 1080p / 2k / short / long / discount / peak / tier_2`。
+
+#### 14.2.3 维度与分组
+
+维度全集：`input / output / cache_read / cache_write / cache_write_1h / cache_write_12h /
+image_input / image_output / image_cache / audio_input / audio_output / cache_storage /
+per_second / per_image / per_call`。单位必须逐维保留，禁止跨单位相加或比价。
+
+分组折扣仍是两级回退：`group_group_ratio[level][group]` 优先，`group_ratio[group]` 兜底，
+缺值即失败关闭。`usable_group` 只提示，不参与硬过滤；择组仍按 `auto_groups` 权威链优先、
+全候选等值回退、歧义失败关闭。
+
+### 14.3 当前链路断点与证据
+
+| 环节 | 现状 | 证据 | 判定 |
+|---|---|---|---|
+| L0 原始快照 | 86/86 行 `normalized_pricing.raw_upstream` 存在 | 数据库统计 | 通过 |
+| L1 规范层 | 86/86 行 `normalized_pricing.mirror_spec` 存在 | 数据库统计 | 通过，但只保留默认档维度 |
+| L2 派生层 | 有 `DeriveUterRouteMirrorPrice`，但没有 `MirrorPriceView`，未被定价页/比较 API 消费 | 全仓检索无 `MirrorPriceView` | 不通过 |
+| ②多档展示 | `card_original_tiers` 4/86 | 数据库统计 | 不通过 |
+| ④多档展示 | `channel_price_tiers` 0/86 | 数据库统计 | 不通过 |
+| 多档样本 | `MiniMax-H3-Max` 的②有 480p/768p 两档，④无档位，`mirror_spec.dimensions` 只有 768p 默认档 | 数据库样本 | 不通过 |
+| 辅助维度样本 | `gemini-3.5-flash-lite` 的 `mirror_spec` 有 `cache_storage`，②/④未展示该维度 | 数据库样本 | 不通过 |
+| 分组/等级视图 | 文档级 `UterRouteMirrorDocument` 有 policy/selection，但价格行只暴露单一 `discount_ratio/discount_group` | 代码与数据库 | 不通过 |
+| 前端消费 | 定价页只消费 `card_original_tiers`，未消费 `mirror_spec`/`MirrorPriceView` | 前端检索 | 不通过 |
+| 角标比较 | 已修静态首档与跨渠道档位隔离，但仍读旧②字段 | `model/pricing.go`、`controller/pricing_comparison.go` | 部分通过 |
+| 币种一致性 | 写入已是真实美元，显示层却仍对②做 `÷USDExchangeRate` | `claude-opus-5-5`：②=4、④=2.4、⑤=2.4703、⑥=2.8、汇率=6.69 | 本轮已修 |
+
+**结论**：「没有完全镜像」的根因不是 L0 没保存，而是 L1/L2 没有成为展示与比较的唯一契约；
+旧字段各自复算，导致多档、多分组、多时段、请求规则与辅助维度在消费层丢失。
+
+### 14.4 币种冲突裁决与本轮修正
+
+按 `UTER-ROUTER-PRICE-DEFINITION-20261209.md §7` 的 2026-12-11 权威口径：
+Dreamrouter 上游即真实美元，②=③=`billing_expr` 首档系数原值，④=②×`group_ratio`，
+⑥=定价规则产物；②/③/④/⑥ 不再除 USD 汇率，⑤=④×充值成本率÷USD汇率，
+由 `currentUterAPICreditChannelFactorForProvider("uterroute")` 生成，非法汇率失败关闭。
+
+本轮修正：`model/pricing.go#channelSixPriceDisplayViews` 删除对 Uter-Router ②/③ 的
+`÷USDExchangeRate` 分支，存储值即显示值；其它 provider 行为不变。
+回归改为 `TestUterRouteSixPriceDisplayUsesStoredRealUSDWithoutFX` 与
+`TestUterRouteSixPriceDisplayIgnoresFXRate`，锁定汇率变化不影响真实美元展示。
+保留 `normalized_pricing` 原始系数作为审计与定价源，不再在读取时派生第二套金额。
+
+### 14.5 MirrorPriceView：完全镜像的唯一消费契约
+
+新增 L2 只读视图，建议结构如下（实施时以网关实际 JSON 契约为准）：
+
+```go
+type UterRouteMirrorPriceView struct {
+    ModelName      string
+    Fingerprint    string
+    PricingVersion string
+    SourcePath     string
+    Mode           UterRouteMirrorMode
+    PriceTypes     []string // 纯token / 长度阈值 / 请求规则 / 时间乘子 / 时间选档 / 按秒 / 倍率 / 按次
+    Currency       string   // 固定 USD
+    FXApplied      bool     // Uter-Router 恒 false
+    RawExpression  string
+    ExpressionHash string
+    Rules          []UterRouteMirrorRule       // 条件原文、参数路径、阈值、时间范围、来源
+    Catalogue      []UterRouteMirrorDimension  // 首档逐维原值
+    Tiers          []UterRouteMirrorTier       // 全部档位，逐档逐维
+    GroupPrices    []UterRouteMirrorGroupPrice // 等级×分组倍率后的逐维价
+    Metadata       UterRouteMirrorMetadata     // vendor/端点/图标/身份
+    Completeness   UterRouteMirrorCompleteness // 期望字段、已解析字段、逐字回溯结果
+}
+```
+
+落库与消费链：
+
+```text
+L0 /api/pricing 原始 JSON + 全文档哈希
+  -> L1 MirrorSpec / GroupPolicy / SelectionRules（逐字保真）
+  -> L2 MirrorPriceView（纯函数派生，不覆盖原语）
+  -> normalized_pricing.mirror_price_view（与价格行同事务写入）
+  -> PricingChannelPrice.MirrorPriceView
+  -> 定价页卡片 / 模型详情 / /api/pricing/comparison
+```
+
+硬约束：
+
+1. `MirrorSpec` 仍是 L1 审计原语，`MirrorPriceView` 是 L2 展示/比较真源；两者同源于 L0，禁止互相生成。
+2. ②/③/④/⑤/⑥只能消费 `MirrorPriceView`；`CardOriginalTiersFromExpression` 降级为历史行只读兜底，
+   不再是 Uter-Router 的权威档位源。
+3. ①官网原价仍走全局权威参考链，不从镜像视图生成，也不被镜像视图覆盖。
+4. ⑥定价规则可以叠加加点，但输入只能是镜像视图的②和分组政策，不能另算首档系数。
+5. 任何维度、档位、规则条件在 L0 存在但视图缺失，整行失败关闭，不得用默认档或标量补位。
+
+### 14.6 门禁补齐
+
+| 门禁 | 判据 | 失败行为 |
+|---|---|---|
+| 视图完备 | 86/86 行有 `mirror_price_view`，指纹与文档级指纹一致 | 整批失败关闭，保留上一版本 |
+| 档位完备 | 表达式中每个 `tier(...)` 都在视图中出现，且每档维度数大于 0 | 该行失败关闭 |
+| 规则完备 | `len/has/lower/param/weekday/hour/month/day/duration` 条件原文可回溯 | 该行失败关闭 |
+| 维度对齐 | `MirrorSpec` 出现的每个维度在②/④视图中都有对应单位与值；`cache_storage` 等辅助维度不得丢失 | 该行失败关闭 |
+| 分组完备 | 46 分组 × 6 等级均可解析，视图含选中组与解析倍率 | 该行失败关闭 |
+| 币种一致 | 镜像视图②/③/④为 `currency=USD` 且 `fx_applied=false`；⑤单独使用 `充值成本率÷USD汇率`，不得把汇率除法回流到④；其它 provider 不变 | 整批失败关闭 |
+| 档位白名单动态化 | 档位标签按每次快照重识别；只校验非空、可回溯，不再硬编码 13 个标签 | 静态白名单失败即视为门禁缺陷 |
+| 变更检测 | 新增模型/分组/`auto_groups` 变化触发全量重建；版本串不得作判同快路径 | 漏检即视为缺陷 |
+
+### 14.7 回归矩阵
+
+| 层 | 测试位置 | 必覆盖 |
+|---|---|---|
+| L1/L2 | `service/uterroute_mirror_price_view_test.go`（新增） | 46 条 E 表达式全档位；5 类主类型；32 条 R 与 8 条 P；46×6 分组等级；指纹与逐字回溯 |
+| 显示契约 | `model/pricing_channel_view_test.go` | ②/③/④来自镜像视图；不除汇率；旧兜底不改变 Uter-Router 权威值；其它渠道逐字节不变 |
+| 比较 API | `controller/pricing_comparison_test.go` | 多档角标只读镜像视图首档；时间乘子不二次折价；切换渠道清空旧档位；加点 0.1 得 8 折 |
+| 前端 | `web/src/features/pricing/**` | 卡片与详情逐档逐维渲染；前端不自行算折扣；多语言维度名齐全 |
+| 门禁 | `service/uterroute_mirror_guard_test.go` | 缺档位/缺维度/缺规则/分组无值/币种不一致均失败关闭 |
+
+建议门禁命令：
+
+```bash
+go test ./pkg/billingexpr/ ./model/ ./service/ ./controller/ -count=1
+npx vitest run src/features/pricing src/features/channels
+git diff --check
+```
+
+### 14.8 全档位、全分组、全时段硬门禁（计费对齐底线）
+
+用户 2026-12-11 明确：上游有几个档位、几种分组、几种时段都必须支持，否则无法对齐上游计费。
+本节把「完全支持」量化为可验收门禁，不适用「只展示首档/单分组/首时段」的降级实现。
+
+| 维度 | 实时快照数量 | 支持门禁 |
+|---|---:|---|
+| 档位 | 46 条 E 表达式共 69 次 `tier(...)`、13 个去重标签 | 69/69 全部进入 `MirrorPriceView.Tiers`；每档逐维系数非空；禁止只保留首档或把多单位拍成标量 |
+| 分组 | 46 个 `group_ratio` + 6 等级 + 31 `auto_groups` + 46 `usable_group` | 46×6=276 个分组等级组合全解析；86×6=516 个模型等级全派生；择组歧义失败关闭 |
+| 时段 | 4 个时间模型：2 个时间乘子单档、2 个时间选档多档 | 时间条件原文全保留；不同时刻的计费表达式求值结果必须不同；角标只读静态首档，计费按请求时刻求值 |
+| 规则档 | 14 个长度阈值档、4 个请求规则档、4 个按秒档 | 阈值/参数路径/匹配词/逐维系数全保留；`per_second` 与 token 单位不得混用 |
+| 模式 | E46 / R32 / P8 | 三模式正交完备，任一行只命中一种 |
+
+回归锁：`service/uterroute_mirror_full_support_test.go#TestUterRouteFullSupportLiveSnapshot20261211`，
+夹具为 `service/testdata/uterroute-pricing-20261211.json`。该测试直接对 86 模型实时快照验证：
+门禁 `ValidateUterRouteMirror` 通过、L1/L2 可构建、276 个分组等级组合可解析、
+516 个模型等级组合可派生、4 个时段模型在不同时刻产生不同计费结果。
+任一数量或行为退化即失败，防止「看起来有镜像、实际少档位/少分组/少时段」。
+
+### 14.9 实施分期与边界
+
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| P0 | 裁决真实美元口径，修复显示层二次除汇率，补回归 | 完成 |
+| P1 | 新增 `MirrorPriceView` 生成与落库，保持 `MirrorSpec` 原语不变 | 完成：`model/uterroute_mirror_view.go`、`service/uterroute_mirror_price_view.go`，价格行写入 `mirror_price_view` 与④逐档 `channel_price_tiers` |
+| P2 | 定价卡片、详情、比较 API 切换到镜像视图，旧字段只读兜底 | 后端完成：`channelSixPriceDisplayViews` 优先消费镜像视图，比较 API 继续消费同一②档位；前端文件属并发 WIP，本轮未改 |
+| P3 | 门禁补齐、自动更新全量重建、回归 | 完成：`ValidateUterRouteMirror` 纳入视图完备性门禁；自动更新复用同一写入点；新增全档位/全分组/全时段精确回归；创建/激活门禁按每个已发布分组逐一确认可计费 |
+| P4 | 更新渠道创建 SOP，运行全量门禁并形成证据 | 完成：SOP 与本文已同步；`go build ./...`、`go test ./pkg/billingexpr/ ./model/ ./service/ ./controller/ -count=1`、`git diff --check` 通过；前端 `npx vitest run src/features/pricing src/features/channels --maxWorkers=1 --maxConcurrency=1` 通过（103 文件 / 1163 用例） |
+
+已知边界：浏览器端逐页视觉复核仍沿用上一轮证据，本轮未重启本地运行服务，也未触碰并发会话的前端展示文件；
+新镜像字段由后端统一生成并直接填充既有卡片/详情字段，不涉及前端自行算价。
+默认并行 `vitest run` 两次出现失败集合变化的跨文件时序污染；失败文件单独运行与单工作进程全量运行均通过，因此本轮以单工作进程结果作为稳定门禁证据，不把它归因于镜像改动。
+
+### 14.10 多分组全量镜像落库与消费（2026-12-11）
+
+P1 的 `MirrorPriceView` 解决了档位与维度保真，但尚未把「同一模型多上游分组」作为独立价格身份落库；原链路只写自动分组链命中的一组，导致同模型其它结算组无行可计费。本轮按用户授权补齐该缺口：
+
+1. **全量枚举**：`billableUterRouteGroups` 按 `enable_groups` × 当前等级表 / 基础表枚举全部有有效 ratio 的组并稳定排序。以 `claude-fable-5` 的 2026-12-11 快照为例，`default` 用户等级落库 `ccmax=0.55`、`claude=0.6`、`claude-aws=0.9`、`claude-aws-bai=1` 四组；`claude_or` 无有效 ratio，不生成可结算行。
+2. **全量生成**：`UterRouteChannelPricingRecordsForAllGroupsWithMapping` 为每组生成独立 `ChannelOfficialPricingRecord`，并把该组的逐档④渠道售价写入 `channel_price_tiers`；L1 `MirrorSpec`、L2 `MirrorPriceView`、原始整行仍是同一模型的一组镜像，不因分组派生第二套原语。
+3. **身份复用**：分组编码进既有 `ConditionKey`（`upstream_group:<组名>`），由 `PricingDimensionKey` 唯一索引、运行时缓存键、版本 digest、比较器自动继承；不加数据库列，不改三方言迁移。
+4. **运行时选行**：relay 在 token 与任务两条计费入口调用 `ApplyUpstreamGroupPricingIdentity`，依据 `UsingGroup` / `auto_group` 与冻结快照解析真实结算组；无法证明时写 `upstream_group:UNRESOLVED`，永不借用默认组价格。
+5. **写侧贯通**：后台 view / 人工编辑 / 导入 / 批量定价 / 历史回滚 / 复核校验全部携带 `condition_key`；前端汇总、别名重映射、编辑保存与批量版本键也纳入该身份，避免同模型多组互相覆盖或把不同组版本错配。
+6. **fail-closed**：某模型已有分组行后，请求未声明精确组、组未发布、或同组多行都拒绝计费；同步前仅存在历史无分组行时保留旧行为，避免 backfill 前全站失效。
+
+状态：代码与定向回归已完成；存量行需通过正规同步入口重建，未在本次改动中直接写生产数据库。

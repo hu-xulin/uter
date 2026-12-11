@@ -400,7 +400,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, al
 			// Batch redirects replace the channel's model list with request
 			// aliases. Price rows must be keyed by those aliases or the pricing
 			// panel reports every redirected model as unavailable.
-			records, recordErr := UterRouteChannelPricingRecordsWithMapping(
+			records, recordErr := UterRouteChannelPricingRecordsForAllGroupsWithMapping(
 				snapshot, channel.Id, manualModels, selectedGroup,
 				channel.GetModelMapping(),
 			)
@@ -435,7 +435,7 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, al
 					if err != nil {
 						return nil, err
 					}
-					return UterRouteChannelPricingRecordsWithMapping(
+					return UterRouteChannelPricingRecordsForAllGroupsWithMapping(
 						fresh, channel.Id, manualModels,
 						selectedGroup, channel.GetModelMapping(),
 					)

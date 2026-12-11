@@ -135,6 +135,8 @@ type BatchPricingItem struct {
 	Provider                    string   `json:"provider,omitempty"`
 	Region                      string   `json:"region,omitempty"`
 	DeploymentId                string   `json:"deployment_id,omitempty"`
+	ConditionKey                string   `json:"condition_key,omitempty"`
+	UpstreamGroup               string   `json:"upstream_group,omitempty"`
 	Mode                        string   `json:"mode"`
 	InputUSD                    *float64 `json:"input_per_million_usd,omitempty"`
 	OutputUSD                   *float64 `json:"output_per_million_usd,omitempty"`
@@ -970,6 +972,7 @@ func ApplyChannelBatchPricingWithOptions(
 				PurchaseUSD:  resolvePurchasePrimaryPrice(row),
 				PreviousUSD:  resolveCurrentPrimaryPrice(row),
 			}
+			exprItem.ConditionKey, exprItem.UpstreamGroup = batchPricingItemIdentityFields(row)
 			result.Items = append(result.Items, exprItem)
 			if !dryRun {
 				identityKey := batchPricingIdentityKey(row)
@@ -986,6 +989,9 @@ func ApplyChannelBatchPricingWithOptions(
 					identity: model.ChannelPricingIdentity{
 						ChannelId: channelID, Provider: row.Provider, Region: row.Region,
 						DeploymentId: row.DeploymentId, ModelName: row.ModelName,
+						Dimensions: model.ChannelPricingDimensions{
+							ConditionKey: strings.TrimSpace(row.ConditionKey),
+						},
 					},
 					internal: exprInternal, oldPricing: oldPricing,
 					expectedVersion: expectedVersion, item: exprItem,
@@ -1012,6 +1018,7 @@ func ApplyChannelBatchPricingWithOptions(
 			PurchaseUSD:  resolvePurchasePrimaryPrice(row),
 			PreviousUSD:  resolveCurrentPrimaryPrice(row),
 		}
+		item.ConditionKey, item.UpstreamGroup = batchPricingItemIdentityFields(row)
 		internal := model.ChannelInternalPricing{
 			Mode:      base.mode,
 			Note:      fmt.Sprintf("batch: %s %s %.4f", ruleBasis, mode, value),
@@ -1415,6 +1422,9 @@ func ApplyChannelBatchPricingWithOptions(
 				identity: model.ChannelPricingIdentity{
 					ChannelId: channelID, Provider: row.Provider, Region: row.Region,
 					DeploymentId: row.DeploymentId, ModelName: row.ModelName,
+					Dimensions: model.ChannelPricingDimensions{
+						ConditionKey: strings.TrimSpace(row.ConditionKey),
+					},
 				},
 				internal: internal, oldPricing: oldPricing,
 				expectedVersion: expectedVersion, item: item, approved: approved,
@@ -1474,8 +1484,20 @@ func ApplyChannelBatchPricingWithOptions(
 }
 
 // batchPricingIdentityKey is the stable version-key for one pricing identity.
+// ConditionKey is part of the identity: Uter-Router publishes one billable row
+// per upstream group, and two groups for the same model must never share a
+// preview version or overwrite each other.
 func batchPricingIdentityKey(row model.ChannelModelPricing) string {
-	return row.ModelName + "|" + row.Provider + "|" + row.Region + "|" + row.DeploymentId
+	return row.ModelName + "|" + row.Provider + "|" + row.Region + "|" + row.DeploymentId + "|" + strings.TrimSpace(row.ConditionKey)
+}
+
+func batchPricingUpstreamGroup(row model.ChannelModelPricing) string {
+	group, _ := model.UpstreamGroupFromConditionKey(row.ConditionKey)
+	return group
+}
+
+func batchPricingItemIdentityFields(row model.ChannelModelPricing) (string, string) {
+	return strings.TrimSpace(row.ConditionKey), batchPricingUpstreamGroup(row)
 }
 
 // batchBaseFromContractCost converts the operator's contract cost into the
@@ -3575,8 +3597,15 @@ func SetChannelPricingSchedule(channelID int, schedule ChannelPricingSchedule) e
 		}
 	}
 	setting := ChannelPricingScheduleSetting{Channels: map[string]ChannelPricingSchedule{}}
-	if raw := strings.TrimSpace(common.GetOption(ChannelPricingScheduleKey)); raw != "" {
-		_ = common.UnmarshalJsonStr(raw, &setting)
+	// Merge into the persisted value, not the in-memory OptionMap: another
+	// process may have written entries this process never loaded, and merging
+	// into a stale cache would drop them on save.
+	persistedRaw, persisted := model.GetOptionValueFromDB(ChannelPricingScheduleKey)
+	if !persisted || strings.TrimSpace(persistedRaw) == "" {
+		persistedRaw = common.GetOption(ChannelPricingScheduleKey)
+	}
+	if persistedRaw = strings.TrimSpace(persistedRaw); persistedRaw != "" {
+		_ = common.UnmarshalJsonStr(persistedRaw, &setting)
 		if setting.Channels == nil {
 			setting.Channels = map[string]ChannelPricingSchedule{}
 		}

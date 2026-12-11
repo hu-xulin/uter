@@ -1162,6 +1162,30 @@ func TestSetChannelInternalPricingWithAuditIsAtomic(t *testing.T) {
 	assert.InDelta(t, 1.0, stored.InputUSDPerMillion.Float64(), 1e-9, "price must roll back with the history failure")
 }
 
+func TestSetChannelInternalPricingWithAuditKeepsUpstreamGroupInHistory(t *testing.T) {
+	db := setupChannelModelPricingDB(t)
+	conditionKey := UpstreamGroupConditionKey("claude")
+	input, output := 1.0, 2.0
+	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{{
+		ChannelId: 9, Provider: "uterroute", ModelName: "group-model",
+		ConditionKey: conditionKey, Currency: "USD", Source: "test", FetchedAt: 100,
+	}})
+	require.NoError(t, err)
+	identity := ChannelPricingIdentity{
+		ChannelId: 9, Provider: "uterroute", ModelName: "group-model",
+		Dimensions: ChannelPricingDimensions{ConditionKey: conditionKey},
+	}
+	require.NoError(t, SetChannelInternalPricingWithAudit(identity, ChannelInternalPricing{
+		Mode:               ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion: MoneyFromFloatPtr(&input), OutputUSDPerMillion: MoneyFromFloatPtr(&output),
+	}, "", ChannelPricingHistory{Source: "manual"}))
+
+	var history []ChannelPricingHistory
+	require.NoError(t, db.Where("channel_id = ?", 9).Find(&history).Error)
+	require.Len(t, history, 1)
+	assert.Equal(t, conditionKey, history[0].ConditionKey)
+}
+
 func TestSetChannelInternalPricingWithAuditRejectsStaleVersion(t *testing.T) {
 	setupChannelModelPricingDB(t)
 	input, output := 1.0, 2.0

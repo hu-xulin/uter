@@ -493,7 +493,7 @@ func createUterChannelsCore(c *gin.Context, settingsMode bool) {
 		}
 		channel.SetOtherSettings(channelSettings)
 		// Uter-API 专用创建端点必须和通用 AddChannel 一样继承系统设置
-		// 「优特订阅」里的控制台登录信息。这里只补 console 块：BaseURL 已由
+		// 「优特-API」里的控制台登录信息。这里只补 console 块：BaseURL 已由
 		// 托管上游地址确定、Key 已由 slot 确定，凭据里的同名值不能覆盖它们。
 		// 密码只在服务端以加密信封写入 OtherSettings，绝不回传浏览器。
 		mergedSettings, credErr := mergeConsoleCredentialsIntoSettings(
@@ -1078,20 +1078,77 @@ func rollbackUterAPIChannel(channelID int) error {
 // resolvable, configured channel-scoped price. An official-only row, a review
 // row or a missing row all count as unbillable, so no request can fall back to
 // the global price while any of these models remains selected.
+//
+// Uter-Router publishes one price identity per upstream group. Those rows carry
+// a condition key and therefore cannot be resolved by the legacy identity-free
+// lookup. For such a model every published group identity must be billable;
+// one group's price must never vouch for another group's charge.
 func unbillableChannelModels(channelID int, models []string) []string {
+	rowsByModel := make(map[string][]model.ChannelModelPricing)
+	rows, err := model.ListChannelModelPricing(channelID)
+	if err == nil {
+		for _, row := range rows {
+			name := strings.TrimSpace(row.ModelName)
+			if name != "" {
+				rowsByModel[name] = append(rowsByModel[name], row)
+			}
+		}
+	}
 	missing := make([]string, 0)
 	for _, name := range models {
 		name = strings.TrimSpace(name)
 		if name == "" {
 			continue
 		}
-		effective := model.ResolveEffectiveChannelPricing(channelID, name)
-		if !effective.Billable {
+		if !channelModelBillableAcrossIdentities(channelID, name, rowsByModel[name], err == nil) {
 			missing = append(missing, name)
 		}
 	}
 	sort.Strings(missing)
 	return missing
+}
+
+func channelModelBillableAcrossIdentities(
+	channelID int,
+	modelName string,
+	rows []model.ChannelModelPricing,
+	listOK bool,
+) bool {
+	if model.ResolveEffectiveChannelPricing(channelID, modelName).Billable {
+		return true
+	}
+	// A failed row listing must fail closed. A successful listing with no
+	// group-aware rows also fails closed here: the legacy lookup above was the
+	// only authority for those rows and it already said "not billable".
+	if !listOK {
+		return false
+	}
+	grouped := 0
+	for _, row := range rows {
+		group, ok := model.UpstreamGroupFromConditionKey(row.ConditionKey)
+		if !ok || strings.TrimSpace(group) == "" {
+			continue
+		}
+		grouped++
+		identity := model.ChannelPricingIdentity{
+			ChannelId:    channelID,
+			ModelName:    modelName,
+			Provider:     row.Provider,
+			Region:       row.Region,
+			DeploymentId: row.DeploymentId,
+			Dimensions: model.ChannelPricingDimensions{
+				ServiceTier:    row.ServiceTier,
+				ConditionKey:   row.ConditionKey,
+				Unit:           row.PricingUnit,
+				Currency:       row.Currency,
+				PriceDimension: row.PriceDimension,
+			},
+		}
+		if !model.ResolveEffectiveChannelPricingFor(identity).Billable {
+			return false
+		}
+	}
+	return grouped > 0
 }
 
 func normalizeUterAPIKeys(list []string) []string {

@@ -338,6 +338,10 @@ type ChannelOfficialPricing struct {
 	// 仍由各自唯一链路生成，禁止从这里二次推导或覆盖计费字段。
 	// 设计依据：《优特-Router 保真镜像价格体系设计（2026-12-09）》§2 L1 规范层。
 	MirrorSpec common.RawMessage `json:"mirror_spec,omitempty"`
+	// MirrorPriceView 是 L2 展示契约：全档位、全分组、全等级、全时段的逐维镜像价。
+	// 它是定价卡片、详情页与比较 API 的唯一消费源；MirrorSpec 仍是审计原语，
+	// 二者同源于 L0，禁止互相生成或覆盖。
+	MirrorPriceView common.RawMessage `json:"mirror_price_view,omitempty"`
 }
 
 var (
@@ -889,6 +893,10 @@ type ChannelOfficialPricingRecord struct {
 	// ServiceTier 是官方发布的服务等级（standard/batch/priority/flex）。
 	// 上游没有明确声明时留空，禁止猜测。
 	ServiceTier string
+	// ConditionKey 是本行价格生效的上游条件。Uter-Router 用它承载真实结算
+	// 分组（UpstreamGroupConditionPrefix），同模型同等级的其他分组必须各写
+	// 一行；空值只表示历史行未标注分组，不允许被解释成通配组。
+	ConditionKey string
 	// OfficialReference 是采集链在本次写入时给出的一手出处断言，仅由参考链
 	// 填充。json:"-" 保证客户端与历史 JSON 无法自我申报官方来源身份。
 	OfficialReference *OfficialReferenceProvenance `json:"-"`
@@ -923,6 +931,43 @@ const channelPricingCacheTTL = PricingCacheTTL
 // 空值一律表示 UNKNOWN，绝不是通配符：UNKNOWN 不匹配任何明确条件，两个
 // UNKNOWN 也不得因为"都没有声明"就被认定相同。
 // ---------------------------------------------------------------------------
+
+// UpstreamGroupConditionPrefix 把上游真实结算组编码进既有的 ConditionKey
+// 维度。分组是价格身份的一部分：同一模型在不同组下的④渠道售价、⑤优特进价
+// 和⑥优特售价都可能不同，禁止用「只有一行」或「最便宜的一行」猜结算组。
+//
+// 复用 ConditionKey 而不是新增数据库列，可让 PricingDimensionKey 唯一索引、
+// 运行时缓存键和比较器自动获得分组身份，无需跨 SQLite/MySQL/PostgreSQL 的
+// 破坏性迁移。空 ConditionKey 仍表示历史行未标注分组。
+const UpstreamGroupConditionPrefix = "upstream_group:"
+
+// UpstreamGroupConditionUnresolved 是解析分组失败时写入请求身份的哨兵值。
+// 它永不会与任何落库价格行匹配，因此分组无法证明时选价 fail-closed。
+const UpstreamGroupConditionUnresolved = UpstreamGroupConditionPrefix + "UNRESOLVED"
+
+// UpstreamGroupConditionKey 返回规范化后的上游分组条件键。空组名不生成
+// 条件键，避免把「未知」伪装成名为空的真实分组。
+func UpstreamGroupConditionKey(group string) string {
+	group = strings.TrimSpace(group)
+	if group == "" {
+		return ""
+	}
+	return UpstreamGroupConditionPrefix + group
+}
+
+// UpstreamGroupFromConditionKey 从条件键中提取上游分组。只有带明确前缀且
+// 组名非空的键才是分组身份；哨兵值解析出的组名不会被选行器接受。
+func UpstreamGroupFromConditionKey(conditionKey string) (string, bool) {
+	group, ok := strings.CutPrefix(strings.TrimSpace(conditionKey), UpstreamGroupConditionPrefix)
+	if !ok {
+		return "", false
+	}
+	group = strings.TrimSpace(group)
+	if group == "" {
+		return "", false
+	}
+	return group, true
+}
 
 // ChannelPricingDimensions describes the exact conditions under which one
 // price is published, purchased, or sold. It is the single dimension contract
@@ -1116,6 +1161,7 @@ func CanonicalPricingIdentityKey(record ChannelOfficialPricingRecord) string {
 		record.ModelName,
 		record.Currency,
 		record.ServiceTier,
+		strings.TrimSpace(record.ConditionKey),
 		record.Source,
 		strings.TrimSpace(record.NormalizedPricing),
 	}, "\x1f")
@@ -2149,31 +2195,55 @@ func UpsertChannelOfficialPricingForDraftSeed(records []ChannelOfficialPricingRe
 // separate connection, which cannot complete while this transaction holds the
 // SQLite write lock.
 // resolveDeclaredPricingCandidate narrows rows sharing the 5-column upstream
-// identity by the tier the incoming record actually declares. A caller with no
-// declared tier may only adopt a row when exactly one candidate exists; two
-// candidates mean the identity is ambiguous and no price may be overwritten.
+// identity by the conditions the incoming record actually declares. Group is
+// part of the billing identity: a sync for one upstream group must never
+// overwrite another group's row, and an ungrouped sync must never overwrite a
+// grouped row. A caller with no declared condition may only adopt a row when
+// exactly one candidate exists.
 func resolveDeclaredPricingCandidate(
-	candidates []ChannelModelPricing, serviceTier string, channelId int, modelName string,
+	candidates []ChannelModelPricing,
+	serviceTier string,
+	conditionKey string,
+	channelId int,
+	modelName string,
 ) (ChannelModelPricing, error) {
-	declared := strings.TrimSpace(serviceTier)
-	if declared == "" {
-		switch len(candidates) {
-		case 0:
-			return ChannelModelPricing{}, gorm.ErrRecordNotFound
-		case 1:
-			return candidates[0], nil
-		default:
-			return ChannelModelPricing{}, fmt.Errorf(
-				"ambiguous channel pricing identity: identity_ambiguous for channel %d model %s: %d price conditions and the sync declares no service tier",
-				channelId, modelName, len(candidates))
+	declaredTier := strings.TrimSpace(serviceTier)
+	declaredCondition := strings.TrimSpace(conditionKey)
+	_, declaresGroup := UpstreamGroupFromConditionKey(declaredCondition)
+
+	grouped := make([]ChannelModelPricing, 0, len(candidates))
+	for _, candidate := range candidates {
+		if _, ok := UpstreamGroupFromConditionKey(candidate.ConditionKey); ok {
+			grouped = append(grouped, candidate)
 		}
 	}
+	// An ungrouped writer must not silently adopt or overwrite a grouped row.
+	// Returning record-not-found would create a second identity; return an
+	// explicit ambiguity instead so the caller stops.
+	if !declaresGroup && len(grouped) > 0 {
+		return ChannelModelPricing{}, fmt.Errorf(
+			"ambiguous channel pricing identity: identity_ambiguous for channel %d model %s: %d grouped price rows and no declared upstream group",
+			channelId, modelName, len(grouped))
+	}
+
 	matched := make([]ChannelModelPricing, 0, 1)
 	for _, candidate := range candidates {
-		if strings.EqualFold(strings.TrimSpace(candidate.ServiceTier), declared) {
-			matched = append(matched, candidate)
+		if declaresGroup {
+			candidateGroup, ok := UpstreamGroupFromConditionKey(candidate.ConditionKey)
+			if !ok || !strings.EqualFold(candidateGroup,
+				mustUpstreamGroupFromConditionKey(declaredCondition)) {
+				continue
+			}
+		} else if len(grouped) > 0 {
+			continue
 		}
+		if declaredTier != "" &&
+			!strings.EqualFold(strings.TrimSpace(candidate.ServiceTier), declaredTier) {
+			continue
+		}
+		matched = append(matched, candidate)
 	}
+
 	switch len(matched) {
 	case 0:
 		return ChannelModelPricing{}, gorm.ErrRecordNotFound
@@ -2181,9 +2251,17 @@ func resolveDeclaredPricingCandidate(
 		return matched[0], nil
 	default:
 		return ChannelModelPricing{}, fmt.Errorf(
-			"ambiguous channel pricing identity: identity_ambiguous for channel %d model %s: %d rows for service tier %s",
-			channelId, modelName, len(matched), declared)
+			"ambiguous channel pricing identity: identity_ambiguous for channel %d model %s: %d rows for tier %q condition %q",
+			channelId, modelName, len(matched), declaredTier, declaredCondition)
 	}
+}
+
+func mustUpstreamGroupFromConditionKey(conditionKey string) string {
+	group, ok := UpstreamGroupFromConditionKey(conditionKey)
+	if !ok {
+		return ""
+	}
+	return group
 }
 
 func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPricingRecord) (int, error) {
@@ -2219,7 +2297,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 			).Find(&candidates).Error
 			var existing ChannelModelPricing
 			if err == nil {
-				existing, err = resolveDeclaredPricingCandidate(candidates, record.ServiceTier, record.ChannelId, record.ModelName)
+				existing, err = resolveDeclaredPricingCandidate(candidates, record.ServiceTier, record.ConditionKey, record.ChannelId, record.ModelName)
 			}
 			// A legacy migration needs proof, not just a free slot: the incoming
 			// row must be channel 68's Bailian vendor identity and ModelProvider
@@ -2240,7 +2318,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 					return findErr
 				}
 				existing, err = resolveDeclaredPricingCandidate(
-					legacyCandidates, record.ServiceTier, record.ChannelId, record.ModelName)
+					legacyCandidates, record.ServiceTier, record.ConditionKey, record.ChannelId, record.ModelName)
 			}
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				// Rows written before identity scoping have an empty provider,
@@ -2254,7 +2332,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 					return findErr
 				}
 				existing, err = resolveDeclaredPricingCandidate(
-					legacyCandidates, record.ServiceTier, record.ChannelId, record.ModelName)
+					legacyCandidates, record.ServiceTier, record.ConditionKey, record.ChannelId, record.ModelName)
 			}
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				// Last-resort legacy match: ONLY a row whose Provider is empty
@@ -2273,7 +2351,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 				// adopting a standard row for a batch sync would overwrite a
 				// different price condition.
 				existing, err = resolveDeclaredPricingCandidate(
-					candidates, record.ServiceTier, record.ChannelId, record.ModelName)
+					candidates, record.ServiceTier, record.ConditionKey, record.ChannelId, record.ModelName)
 			}
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				applyOfficialPriceEvidence(&record, nil)
@@ -2287,6 +2365,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 					Region:             record.Region,
 					DeploymentId:       record.DeploymentId,
 					ServiceTier:        strings.TrimSpace(record.ServiceTier),
+					ConditionKey:       strings.TrimSpace(record.ConditionKey),
 					Currency:           record.Currency,
 					OfficialPricing:    record.OfficialPricing,
 					NormalizedPricing:  record.NormalizedPricing,
@@ -2325,6 +2404,7 @@ func UpsertChannelOfficialPricingInTx(tx *gorm.DB, records []ChannelOfficialPric
 			existing.Region = record.Region
 			existing.DeploymentId = record.DeploymentId
 			existing.ServiceTier = strings.TrimSpace(record.ServiceTier)
+			existing.ConditionKey = strings.TrimSpace(record.ConditionKey)
 			existing.Currency = record.Currency
 			existing.OfficialPricing = record.OfficialPricing
 			existing.NormalizedPricing = record.NormalizedPricing
@@ -2725,6 +2805,7 @@ func SetChannelInternalPricingWithAudit(
 		history.Provider = row.Provider
 		history.Region = row.Region
 		history.DeploymentId = row.DeploymentId
+		history.ConditionKey = row.ConditionKey
 		if history.ChangedAt == 0 {
 			history.ChangedAt = pricing.UpdatedAt
 		}
@@ -3034,13 +3115,30 @@ func DeleteChannelModelPricingForModels(channelId int, modelNames []string) erro
 // Region and Deployment must all match; an incomplete request identity is
 // identity_missing and is never repaired by "the only row we have". The sole
 // Provider exception is the proven Bailian inference-vendor mapping.
-// Ambiguity is never resolved by "configured first" or "newest": the caller
-// must fail the charge instead of borrowing another identity's price.
+//
+// Once a model carries upstream-group price rows, the group is part of the
+// identity: the request must declare the exact group, and no ungrouped legacy
+// row may act as a fallback. Before the first group-aware sync, all rows are
+// ungrouped and the historical resolution stays intact so a deployment is not
+// disabled before its backfill runs. Ambiguity is never resolved by
+// "configured first" or "newest": the caller must fail the charge instead of
+// borrowing another identity's price.
 func selectChannelPricingRow(rows []ChannelModelPricing, identity ChannelPricingIdentity) (*ChannelModelPricing, string) {
 	if len(rows) == 0 {
 		return nil, ""
 	}
 	identity = normalizePricingIdentity(identity)
+	requestedGroup, declaresGroup := UpstreamGroupFromConditionKey(identity.Dimensions.ConditionKey)
+	groupAwareRows := false
+	for i := range rows {
+		if _, ok := UpstreamGroupFromConditionKey(rows[i].ConditionKey); ok {
+			groupAwareRows = true
+			break
+		}
+	}
+	// The unresolved sentinel is an explicit proof failure, never a wildcard.
+	effectiveGroupDeclared := declaresGroup && requestedGroup != "UNRESOLVED"
+
 	var exact []ChannelModelPricing
 	for i := range rows {
 		row := normalizeChannelPricingRowForMatch(rows[i])
@@ -3049,6 +3147,13 @@ func selectChannelPricingRow(rows []ChannelModelPricing, identity ChannelPricing
 		}
 		if row.Region != identity.Region || row.DeploymentId != identity.DeploymentId {
 			continue
+		}
+		if groupAwareRows {
+			candidateGroup, ok := UpstreamGroupFromConditionKey(row.ConditionKey)
+			if !ok || !effectiveGroupDeclared ||
+				!strings.EqualFold(candidateGroup, requestedGroup) {
+				continue
+			}
 		}
 		exact = append(exact, rows[i])
 	}
@@ -3071,6 +3176,7 @@ func normalizeChannelPricingRowForMatch(row ChannelModelPricing) ChannelModelPri
 	row.Region = strings.TrimSpace(row.Region)
 	row.DeploymentId = strings.TrimSpace(row.DeploymentId)
 	row.ModelName = strings.TrimSpace(row.ModelName)
+	row.ConditionKey = strings.TrimSpace(row.ConditionKey)
 	return row
 }
 

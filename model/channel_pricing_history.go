@@ -17,6 +17,7 @@ type ChannelPricingHistory struct {
 	Provider     string `gorm:"size:64;index:idx_channel_pricing_history_provider"`
 	Region       string `gorm:"size:64"`
 	DeploymentId string `gorm:"size:128"`
+	ConditionKey string `gorm:"size:255"`
 	Source       string `gorm:"size:32"`
 	OldPricing   string `gorm:"type:text"`
 	NewPricing   string `gorm:"type:text"`

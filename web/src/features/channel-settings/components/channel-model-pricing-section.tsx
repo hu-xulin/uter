@@ -70,7 +70,10 @@ import type {
   ChannelModelPricingRecord,
   ChannelOfficialPricingTier,
 } from '../types'
-import { summarizePricingByIdentity } from './channel-model-pricing-utils'
+import {
+  channelModelPricingIdentityKey,
+  summarizePricingByIdentity,
+} from './channel-model-pricing-utils'
 
 type EditDraft = {
   mode:
@@ -256,6 +259,15 @@ export function ChannelModelPricingSection(
   const save = useMutation({
     mutationFn: async () => {
       if (!editing || !draft) throw new Error('No pricing record selected')
+      // 分组是价格行身份的一部分：多分组价格行必须把自己那组的
+      // condition_key / upstream_group 原样回传，否则人工编辑会落到默认行。
+      const pricingIdentity = {
+        provider: editing.provider,
+        region: editing.region,
+        deploymentId: editing.deployment_id,
+        conditionKey: editing.condition_key,
+        upstreamGroup: editing.upstream_group,
+      }
       const pricing: ChannelInternalPricingView = {
         mode: draft.mode,
         note: draft.note.trim() || undefined,
@@ -272,11 +284,7 @@ export function ChannelModelPricingSection(
           props.channelId,
           editing.model_name,
           pricing,
-          {
-            provider: editing.provider,
-            region: editing.region,
-            deploymentId: editing.deployment_id,
-          }
+          pricingIdentity
         )
       }
       if (draft.mode === 'tiered_table') {
@@ -297,11 +305,7 @@ export function ChannelModelPricingSection(
           props.channelId,
           editing.model_name,
           pricing,
-          {
-            provider: editing.provider,
-            region: editing.region,
-            deploymentId: editing.deployment_id,
-          }
+          pricingIdentity
         )
       }
       if (draft.mode === 'per_call') {
@@ -344,11 +348,7 @@ export function ChannelModelPricingSection(
         props.channelId,
         editing.model_name,
         pricing,
-        {
-          provider: editing.provider,
-          region: editing.region,
-          deploymentId: editing.deployment_id,
-        },
+        pricingIdentity,
         hasPurchase
           ? {
               pricing: purchasePricing,
@@ -606,7 +606,7 @@ export function ChannelModelPricingSection(
       <div className='max-h-80 overflow-y-auto rounded-md border'>
         {visibleItems.map((item, index) => {
           const raw = rawPriceComponent(item)
-          const itemKey = `${item.model_name}|${item.provider}|${item.region}|${item.deployment_id}`
+          const itemKey = channelModelPricingIdentityKey(item)
           // 默认只展开第一个模型的价格明细；其余收起为可点击标题行，
           // 外层容器仍可下拉滚动查看全部模型。
           const isExpanded =
@@ -620,7 +620,7 @@ export function ChannelModelPricingSection(
                 type='button'
                 className='flex w-full flex-wrap items-center gap-2 text-left'
                 aria-expanded={isExpanded}
-                aria-label={`${item.model_name} · ${t(item.pricing_status)}`}
+                aria-label={`${item.model_name}${item.upstream_group ? ` · ${item.upstream_group}` : ''} · ${t(item.pricing_status)}`}
                 onClick={() => setExpandedModel(isExpanded ? null : itemKey)}
               >
                 {isExpanded ? (
@@ -637,6 +637,9 @@ export function ChannelModelPricingSection(
                 <span className='font-mono font-medium break-words'>
                   {item.model_name}
                 </span>
+                {item.upstream_group ? (
+                  <Badge variant='outline'>{item.upstream_group}</Badge>
+                ) : null}
                 <Badge variant={statusVariant(item.pricing_status)}>
                   {t(item.pricing_status)}
                 </Badge>

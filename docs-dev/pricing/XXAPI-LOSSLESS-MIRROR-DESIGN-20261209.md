@@ -302,9 +302,13 @@ xxapi 路径会按每个启用密钥抓取 `/api/pricing`，分组倍率要求�
 | ⑤优特进价 | 原 L3 落地成本 | `L2 × 充值成本率 ÷ USD汇率`，等价于 `④ × 充值成本率` | `PurchasePricing` |
 | ⑥优特售价 | L4 对外售价 | 定价规则产物，中继扣款唯一价格 | `InternalPricing` |
 
+> **2026-12-11 Uter-Router 修正**：上表 ④/⑤ 的相对关系仅适用于 Uter-API / Uter-Claude / Uter-GPT
+> （L2 为 credit dollars 面值，④=L2÷USD汇率）。Uter-Router 的 Dreamrouter 上游本身就是真实美元：
+> ④=L2×group_ratio（不除汇率），⑤=④×充值成本率÷USD汇率；禁止把两套相对公式混用。
+
 裁决红线：
 
 - 充值成本率只允许出现在⑤；②、③、④不得再乘 `1.0304` / `6.886` 等 provider 成本率。
 - L1/L2 结构化镜像层与文档指纹、规范化快照、原文保真链路不变；改名只调整派生层对外命名与换算落点，不削弱无损镜像。
-- legacy `uterapi` 保持旧计算口径；`uterclaude` / `utergpt` / `uterroute` 三品牌统一新口径。
+- legacy `uterapi` 保持旧计算口径；`uterclaude` / `utergpt` 统一新口径；`uterroute` 按 2026-12-11 裁决使用真实美元例外口径（见上方修正说明）。
 - 七语言文案统一为：官网原价 / 渠道原价 / 优特原价 / 渠道售价 / 优特进价 / 优特售价。

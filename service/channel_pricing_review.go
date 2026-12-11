@@ -18,12 +18,14 @@ const channelPricingReviewLimit = 500
 // ChannelPricingReviewEntry is one upstream price change that needs approval
 // before the scheduled rule may touch the channel's effective price.
 type ChannelPricingReviewEntry struct {
-	ID           int64  `json:"id,omitempty"`
-	ChannelID    int    `json:"channel_id"`
-	ModelName    string `json:"model_name"`
-	Provider     string `json:"provider,omitempty"`
-	Region       string `json:"region,omitempty"`
-	DeploymentId string `json:"deployment_id,omitempty"`
+	ID            int64  `json:"id,omitempty"`
+	ChannelID     int    `json:"channel_id"`
+	ModelName     string `json:"model_name"`
+	Provider      string `json:"provider,omitempty"`
+	Region        string `json:"region,omitempty"`
+	DeploymentId  string `json:"deployment_id,omitempty"`
+	ConditionKey  string `json:"condition_key,omitempty"`
+	UpstreamGroup string `json:"upstream_group,omitempty"`
 	// PricingVersion is the price state the change was detected against.
 	PricingVersion string `json:"pricing_version,omitempty"`
 	// SyncStartedAt is the sync attempt that raised this review.
@@ -83,9 +85,12 @@ func BuildChannelPricingReviews(
 		if !change.DetectedAt.IsZero() {
 			syncStartedAt = change.DetectedAt.Unix()
 		}
+		conditionKey := strings.TrimSpace(change.ConditionKey)
+		upstreamGroup, _ := model.UpstreamGroupFromConditionKey(conditionKey)
 		out = append(out, ChannelPricingReviewEntry{
 			ChannelID: channelID, ModelName: change.ModelID, Field: change.Field,
 			Provider: change.ProviderID, Region: change.Region, DeploymentId: change.DeploymentId,
+			ConditionKey: conditionKey, UpstreamGroup: upstreamGroup,
 			PricingVersion: change.PricingVersion, SyncStartedAt: syncStartedAt,
 			Old: oldValue, New: newValue, Percent: percent,
 			CreatedAt: time.Now().UTC(),
@@ -106,6 +111,7 @@ func AppendChannelPricingReviews(entries []ChannelPricingReviewEntry) error {
 		rows = append(rows, model.ChannelPricingReview{
 			ChannelID: entry.ChannelID, ModelName: entry.ModelName, Field: entry.Field,
 			Provider: entry.Provider, Region: entry.Region, DeploymentId: entry.DeploymentId,
+			ConditionKey:   entry.ConditionKey,
 			PricingVersion: entry.PricingVersion, SyncStartedAt: entry.SyncStartedAt,
 			Old: entry.Old, New: entry.New, Percent: entry.Percent,
 			CreatedAt: entry.CreatedAt.Unix(),
@@ -159,10 +165,12 @@ func ListChannelPricingReviews(channelID int) []ChannelPricingReviewEntry {
 			out = append(out, ChannelPricingReviewEntry{
 				ID: row.ID, ChannelID: row.ChannelID, ModelName: row.ModelName,
 				Provider: row.Provider, Region: row.Region, DeploymentId: row.DeploymentId,
+				ConditionKey:   row.ConditionKey,
 				PricingVersion: row.PricingVersion, SyncStartedAt: row.SyncStartedAt,
 				Field: row.Field, Old: row.Old, New: row.New, Percent: row.Percent,
 				CreatedAt: time.Unix(row.CreatedAt, 0).UTC(),
 			})
+			out[len(out)-1].UpstreamGroup, _ = model.UpstreamGroupFromConditionKey(row.ConditionKey)
 		}
 		return out
 	}
@@ -176,6 +184,7 @@ func appendChannelPricingReviewsOption(entries []ChannelPricingReviewEntry) erro
 		for _, existing := range setting.Entries {
 			if existing.ChannelID == entry.ChannelID &&
 				existing.ModelName == entry.ModelName &&
+				strings.TrimSpace(existing.ConditionKey) == strings.TrimSpace(entry.ConditionKey) &&
 				existing.Field == entry.Field {
 				continue
 			}
@@ -215,11 +224,13 @@ func ListChannelPricingReviewsByStatus(channelID int, status string) []ChannelPr
 		out = append(out, ChannelPricingReviewEntry{
 			ID: row.ID, ChannelID: row.ChannelID, ModelName: row.ModelName,
 			Provider: row.Provider, Region: row.Region, DeploymentId: row.DeploymentId,
+			ConditionKey:   row.ConditionKey,
 			PricingVersion: row.PricingVersion, SyncStartedAt: row.SyncStartedAt,
 			Field: row.Field, Old: row.Old, New: row.New, Percent: row.Percent,
 			Status: row.Status, Reviewer: row.ReviewerName, Note: row.Note,
 			DecidedAt: row.DecidedAt, CreatedAt: time.Unix(row.CreatedAt, 0).UTC(),
 		})
+		out[len(out)-1].UpstreamGroup, _ = model.UpstreamGroupFromConditionKey(row.ConditionKey)
 	}
 	return out
 }
@@ -246,13 +257,42 @@ var ErrPricingReviewStale = errors.New("upstream price changed after the review 
 // matches the pricing row version it was created against. Reviews without a
 // recorded version, or rows that cannot be located, are left to the reviewer.
 func ValidateChannelPricingReviewsCurrent(channelID int) error {
+	allRows, err := model.ListChannelModelPricing(channelID)
+	if err != nil {
+		return fmt.Errorf("%w: cannot verify channel %d pricing rows: %v", ErrPricingReviewStale, channelID, err)
+	}
 	for _, entry := range ListChannelPricingReviews(channelID) {
 		if entry.PricingVersion == "" {
 			continue
 		}
+		modelRows := make([]model.ChannelModelPricing, 0, 1)
+		for _, row := range allRows {
+			if strings.TrimSpace(row.ModelName) != strings.TrimSpace(entry.ModelName) ||
+				strings.TrimSpace(row.Provider) != strings.TrimSpace(entry.Provider) ||
+				strings.TrimSpace(row.Region) != strings.TrimSpace(entry.Region) ||
+				strings.TrimSpace(row.DeploymentId) != strings.TrimSpace(entry.DeploymentId) {
+				continue
+			}
+			modelRows = append(modelRows, row)
+		}
+		groupedRows := 0
+		for _, row := range modelRows {
+			if _, ok := model.UpstreamGroupFromConditionKey(row.ConditionKey); ok {
+				groupedRows++
+			}
+		}
+		conditionKey := strings.TrimSpace(entry.ConditionKey)
+		if groupedRows > 0 {
+			group, ok := model.UpstreamGroupFromConditionKey(conditionKey)
+			if !ok || group == "UNRESOLVED" {
+				return fmt.Errorf("%w: channel %d model %s has grouped price rows but the review has no exact upstream group",
+					ErrPricingReviewStale, channelID, entry.ModelName)
+			}
+		}
 		row, err := model.GetChannelModelPricingFor(model.ChannelPricingIdentity{
 			ChannelId: channelID, ModelName: entry.ModelName,
 			Provider: entry.Provider, Region: entry.Region, DeploymentId: entry.DeploymentId,
+			Dimensions: model.ChannelPricingDimensions{ConditionKey: conditionKey},
 		})
 		if err != nil || row == nil {
 			continue

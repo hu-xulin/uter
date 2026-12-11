@@ -78,6 +78,7 @@ import {
   isUterRouteBaseUrl,
   isUterRouteConfiguredBaseUrl,
 } from '../lib/uterroute'
+import { channelBatchPricingVersionKey } from './channel-model-pricing-utils'
 import { ChannelModelPricingSection } from './channel-model-pricing-section'
 import { ChannelPricingScheduleSection } from './channel-pricing-schedule-section'
 import { PriceUpdateOverviewPanel } from './price-update-overview'
@@ -860,7 +861,7 @@ export function ChannelPricingPanel(props: ChannelPricingPanelProps) {
               preview.items
                 .filter((item) => item.version)
                 .map((item) => [
-                  `${item.model_name}|${item.provider ?? ''}|${item.region ?? ''}|${item.deployment_id ?? ''}`,
+                  channelBatchPricingVersionKey(item),
                   item.version as string,
                 ])
             )

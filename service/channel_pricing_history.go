@@ -14,16 +14,18 @@ const channelPricingHistoryLimit = 1000
 
 // ChannelPricingHistoryEntry records one internal sale-price change.
 type ChannelPricingHistoryEntry struct {
-	ID           int64                         `json:"id,omitempty"`
-	ChannelID    int                           `json:"channel_id"`
-	ModelName    string                        `json:"model_name"`
-	Provider     string                        `json:"provider,omitempty"`
-	Region       string                        `json:"region,omitempty"`
-	DeploymentId string                        `json:"deployment_id,omitempty"`
-	Source       string                        `json:"source"`
-	OldPricing   *model.ChannelInternalPricing `json:"old_pricing,omitempty"`
-	NewPricing   *model.ChannelInternalPricing `json:"new_pricing,omitempty"`
-	ChangedAt    time.Time                     `json:"changed_at"`
+	ID            int64                         `json:"id,omitempty"`
+	ChannelID     int                           `json:"channel_id"`
+	ModelName     string                        `json:"model_name"`
+	Provider      string                        `json:"provider,omitempty"`
+	Region        string                        `json:"region,omitempty"`
+	DeploymentId  string                        `json:"deployment_id,omitempty"`
+	ConditionKey  string                        `json:"condition_key,omitempty"`
+	UpstreamGroup string                        `json:"upstream_group,omitempty"`
+	Source        string                        `json:"source"`
+	OldPricing    *model.ChannelInternalPricing `json:"old_pricing,omitempty"`
+	NewPricing    *model.ChannelInternalPricing `json:"new_pricing,omitempty"`
+	ChangedAt     time.Time                     `json:"changed_at"`
 }
 
 // SetChannelPricingWithHistory writes the price and its audit row atomically.
@@ -53,13 +55,18 @@ func AppendChannelPricingHistory(entry ChannelPricingHistoryEntry) error {
 		return nil
 	}
 	entry.ChangedAt = time.Now().UTC()
+	conditionKey := strings.TrimSpace(entry.ConditionKey)
+	if group := strings.TrimSpace(entry.UpstreamGroup); group != "" {
+		conditionKey = model.UpstreamGroupConditionKey(group)
+	}
 	oldJSON, _ := common.Marshal(entry.OldPricing)
 	newJSON, _ := common.Marshal(entry.NewPricing)
 	if err := model.AppendChannelPricingHistory(model.ChannelPricingHistory{
 		ChannelID: entry.ChannelID, ModelName: entry.ModelName,
 		Provider: entry.Provider, Region: entry.Region, DeploymentId: entry.DeploymentId,
-		Source:     entry.Source,
-		OldPricing: string(oldJSON), NewPricing: string(newJSON),
+		ConditionKey: conditionKey,
+		Source:       entry.Source,
+		OldPricing:   string(oldJSON), NewPricing: string(newJSON),
 		ChangedAt: entry.ChangedAt.Unix(),
 	}); err == nil {
 		return nil
@@ -99,7 +106,11 @@ func channelPricingHistoryEntryFromModel(row model.ChannelPricingHistory) Channe
 	entry := ChannelPricingHistoryEntry{
 		ID: row.ID, ChannelID: row.ChannelID, ModelName: row.ModelName,
 		Provider: row.Provider, Region: row.Region, DeploymentId: row.DeploymentId,
-		Source: row.Source, ChangedAt: time.Unix(row.ChangedAt, 0).UTC(),
+		ConditionKey: strings.TrimSpace(row.ConditionKey),
+		Source:       row.Source, ChangedAt: time.Unix(row.ChangedAt, 0).UTC(),
+	}
+	if group, ok := model.UpstreamGroupFromConditionKey(row.ConditionKey); ok {
+		entry.UpstreamGroup = group
 	}
 	if strings.TrimSpace(row.OldPricing) != "" {
 		var oldPricing model.ChannelInternalPricing

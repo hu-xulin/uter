@@ -99,6 +99,39 @@ func TestSetChannelPricingScheduleAcceptsDiscountPlus(t *testing.T) {
 	}))
 }
 
+// A cross-process writer's channel entry must survive a schedule save made by
+// a process whose in-memory OptionMap predates that write. Merging into the
+// stale cache used to drop every channel this process had not loaded, which is
+// how channel 2002 lost its automatic update entry.
+func TestSetChannelPricingScheduleMergesPersistedChannelsNotStaleCache(t *testing.T) {
+	previous := common.OptionMap
+	t.Cleanup(func() { common.OptionMap = previous })
+	previousDB := model.DB
+	t.Cleanup(func() { model.DB = previousDB })
+
+	setupBatchPricingDB(t)
+	require.NoError(t, model.UpdateOption(ChannelPricingScheduleKey,
+		`{"channels":{"2002":{"enabled":true,"model_list_mode":"upstream","official_sync_interval_minutes":10}}}`))
+	// Simulate a process that never loaded the persisted entry.
+	common.OptionMap = map[string]string{}
+
+	require.NoError(t, SetChannelPricingSchedule(1, ChannelPricingSchedule{
+		Enabled: true, ApplyOnSync: true,
+		Basis: BatchPricingBasisOfficial, Mode: BatchPricingModeMultiply, Value: 0.6,
+		ModelListMode: ChannelModelListModeUpstream,
+	}))
+
+	persisted, ok := GetChannelPricingSchedule(2002)
+	require.True(t, ok, "the other process's channel entry must not be dropped")
+	require.True(t, persisted.Enabled)
+	require.Equal(t, ChannelModelListModeUpstream, persisted.ModelListMode)
+	require.Equal(t, 10, persisted.OfficialSyncIntervalMinutes)
+
+	saved, ok := GetChannelPricingSchedule(1)
+	require.True(t, ok)
+	require.Equal(t, 0.6, saved.Value)
+}
+
 func TestChannelModelListModeFailsClosedToManual(t *testing.T) {
 	previous := common.OptionMap
 	t.Cleanup(func() { common.OptionMap = previous })

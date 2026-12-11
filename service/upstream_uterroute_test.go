@@ -20,14 +20,12 @@ import (
 	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
-// channelSaleUSD 按当前 USD 汇率把上游 credit dollars 面值换成真实美元，
-// 用于断言 2026-12-10 新口径的④渠道售价（②×分组折扣÷USD汇率，不含充值成本率）。
-func channelSaleUSD(credit float64) float64 {
-	rate := operation_setting.USDExchangeRate
-	if rate <= 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
-		rate = operation_setting.DefaultUSDExchangeRate
-	}
-	return credit / rate
+// upstreamSaleUSD 返回 Dreamrouter 上游的真实美元面值（即 ②首档系数 × group_ratio）。
+// 2026-12-11 用户裁决：Dreamrouter 本身就是真实美元标价，不是 credit dollars 面值，
+// 因此 ④渠道售价绝不能再除 USD 汇率。此函数保留为恒等映射，用于明确断言
+// 「④ = 上游面值，不做任何汇率缩放」；保留函数名以最小化既有断言改动面。
+func channelSaleUSD(upstreamUSD float64) float64 {
+	return upstreamUSD
 }
 
 const uterRoutePricingFixture = `{
@@ -215,9 +213,8 @@ func TestUterRouteChannelPricingRecordsDeriveChannelPriceFromDiscount(t *testing
 	require.Contains(t, record.NormalizedPricing, `"unit":"per_1m_token"`)
 	require.NotContains(t, record.NormalizedPricing, `"OFFICIAL_API"`)
 
-	// ④渠道售价 = ②渠道原价 × 上游分组折扣 ÷ USD汇率，不含充值成本率。
-	// 原断言把上游 credit dollars 面值 3/15 当作真实美元，2026-12-10 新口径
-	// 必须按汇率归一后再比较。
+	// ④渠道售价 = ②渠道原价 × 上游分组折扣（Dreamrouter 上游即真实美元），
+	// 不含充值成本率，也不再除 USD汇率。channelSaleUSD 保留恒等映射用于锁定口径。
 	var official model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(record.NormalizedPricing, &official))
 	require.NotNil(t, official.ChannelPrice)
@@ -1611,14 +1608,16 @@ func TestFetchUterRouteUpstreamMirrorsAllLiveFixtureRows(t *testing.T) {
 }
 
 // ⑤优特进价必须在同一记录生成点写入，且与 ④渠道售价逐维同构：④ 已含上游
-// 分组折扣，⑤ 只是再乘「充值成本率 ÷ USD 汇率」。缺 ④（needs_review / 无价）
-// 时不写采购价，前端按「未配置」展示，绝不用 ③渠道原价冒充进价。
+// 分组折扣且为真实美元（不再除汇率），⑤ 再乘「充值成本率 ÷ USD汇率」。
+// 缺 ④（needs_review / 无价）时不写采购价，前端按「未配置」展示，绝不用 ③渠道原价冒充进价。
 func TestUterRouteChannelPricingRecordsWritePurchaseCost(t *testing.T) {
 	ratio := func(v float64) *float64 { return &v }
 	previousRate := operation_setting.USDExchangeRate
 	previousCost := operation_setting.GetUterRouteCreditPurchaseCostRate()
-	operation_setting.USDExchangeRate = 7.3
-	operation_setting.SetUterRouteCreditPurchaseCostRate(6.886)
+	const exchangeRate = 7.3
+	const costRate = 6.886
+	operation_setting.USDExchangeRate = exchangeRate
+	operation_setting.SetUterRouteCreditPurchaseCostRate(costRate)
 	t.Cleanup(func() {
 		operation_setting.USDExchangeRate = previousRate
 		operation_setting.SetUterRouteCreditPurchaseCostRate(previousCost)
@@ -1649,7 +1648,8 @@ func TestUterRouteChannelPricingRecordsWritePurchaseCost(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, records, 2)
 
-	factor := 6.886 / 7.3
+	// ⑤ = ④ × 充值成本率 ÷ USD汇率（Dreamrouter 上游即真实美元，只有④不除汇率）。
+	factor := costRate / exchangeRate
 	record := records[0]
 	require.NotEmpty(t, record.PurchasePricing, "优特-Router 必须写入 ⑤优特进价")
 
@@ -1667,7 +1667,7 @@ func TestUterRouteChannelPricingRecordsWritePurchaseCost(t *testing.T) {
 	require.NotNil(t, sale.OutputUSDPerMillion)
 	require.NotNil(t, cost.Pricing.InputUSDPerMillion)
 	require.NotNil(t, cost.Pricing.OutputUSDPerMillion)
-	// ⑤ = ④ × 成本率汇率：逐维精确断言，禁止只比「非空」。
+	// ⑤ = ④ × 充值成本率 ÷ USD汇率：逐维精确断言，禁止只比「非空」。
 	assert.InDelta(t, sale.InputUSDPerMillion.Float64()*factor, cost.Pricing.InputUSDPerMillion.Float64(), 1e-9)
 	assert.InDelta(t, sale.OutputUSDPerMillion.Float64()*factor, cost.Pricing.OutputUSDPerMillion.Float64(), 1e-9)
 	assert.InDelta(t, 3*factor, cost.Pricing.InputUSDPerMillion.Float64(), 1e-9)
@@ -1677,10 +1677,11 @@ func TestUterRouteChannelPricingRecordsWritePurchaseCost(t *testing.T) {
 	require.Empty(t, records[1].PurchasePricing)
 }
 
-// 用户重申的六价唯一口径：官网原价来自官网；②渠道原价是 billing_expr 首档
-// 系数原值（factor=1、不含分组倍率）；③=②；④=②×group_ratio÷USD汇率；
-// ⑤=④×充值成本率；⑥由定价规则计算。RATIO_ONLY / DERIVED_FROM_RATIOS
-// 模型待核时⑥不能自动启用计费，但⑤仍必须从④同源生成，不能缺字段。
+// 用户重申的六价唯一口径（2026-12-11 修正）：官网原价来自官网；②渠道原价是
+// billing_expr 首档系数原值（factor=1、不含分组倍率）；③=②；④=②×group_ratio
+// （Dreamrouter 上游即真实美元，不再除汇率）；⑤=④×充值成本率÷USD汇率；⑥由定价规则计算。
+// RATIO_ONLY / DERIVED_FROM_RATIOS 模型待核时⑥不能自动启用计费，但⑤仍必须从
+// ④同源生成，不能缺字段。
 func TestUterRouteRatioOnlyReviewRowStillMirrorsPurchaseCost(t *testing.T) {
 	withReferenceBillingAuthorization(t, "false")
 	ratio := func(v float64) *float64 { return &v }
@@ -1730,10 +1731,12 @@ func TestUterRouteRatioOnlyReviewRowStillMirrorsPurchaseCost(t *testing.T) {
 	require.NotNil(t, cost.Pricing.InputUSDPerMillion)
 	require.NotNil(t, cost.Pricing.OutputUSDPerMillion)
 	const costRate = 6.886
-	assert.InDelta(t, official.ChannelPrice.InputPerMillionUSD.Float64()*costRate,
-		cost.Pricing.InputUSDPerMillion.Float64(), 1e-9, "⑤ = ④ × 充值成本率")
-	assert.InDelta(t, official.ChannelPrice.OutputPerMillionUSD.Float64()*costRate,
-		cost.Pricing.OutputUSDPerMillion.Float64(), 1e-9, "⑤ = ④ × 充值成本率")
+	const exchangeRate = 7.3
+	factor := costRate / exchangeRate
+	assert.InDelta(t, official.ChannelPrice.InputPerMillionUSD.Float64()*factor,
+		cost.Pricing.InputUSDPerMillion.Float64(), 1e-9, "⑤ = ④ × 充值成本率 ÷ USD汇率")
+	assert.InDelta(t, official.ChannelPrice.OutputPerMillionUSD.Float64()*factor,
+		cost.Pricing.OutputUSDPerMillion.Float64(), 1e-9, "⑤ = ④ × 充值成本率 ÷ USD汇率")
 }
 
 // tiered_expr 采购价契约只带规则不带金额，运营在「优特进价」列需要看到钱，

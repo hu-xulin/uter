@@ -317,13 +317,38 @@ export function canonicalRedirectPairs(
   return pairs
 }
 
+type PricingRowIdentityFields = {
+  model_name: string
+  provider?: string
+  region?: string
+  deployment_id?: string
+  condition_key?: string
+  upstream_group?: string
+}
+
+/**
+ * 展示层价格行身份：同一模型不同 Provider / Region / Deployment / 上游分组
+ * 是不同价格行。别名重映射、汇总与手工编辑都必须使用同一把键，避免
+ * Uter-Router 的多分组价格行互相覆盖或被误当重复行删掉。
+ */
+export function pricingRowIdentityKey(row: PricingRowIdentityFields): string {
+  return [
+    row.provider ?? '',
+    row.region ?? '',
+    row.deployment_id ?? '',
+    row.model_name,
+    row.condition_key ?? '',
+    row.upstream_group ?? '',
+  ].join('\u0000')
+}
+
 /**
  * Preview saved pricing rows under the request aliases created by an unsaved
  * batch redirect. Saved rows are keyed by upstream names; a redirect publishes
  * aliases in the channel model list. Without this remap the wizard shows every
  * redirected model as having no price even though the upstream row exists.
  */
-export function remapPricingRowsForPreview<T extends { model_name: string }>(
+export function remapPricingRowsForPreview<T extends PricingRowIdentityFields>(
   rows: T[],
   modelMapping: string,
   selectedModels: string[]
@@ -361,16 +386,19 @@ export function remapPricingRowsForPreview<T extends { model_name: string }>(
   for (const row of rows) {
     const aliases = aliasesByUpstream.get(row.model_name)
     if (!aliases?.length) {
-      if (!seen.has(row.model_name)) {
-        seen.add(row.model_name)
+      const key = pricingRowIdentityKey(row)
+      if (!seen.has(key)) {
+        seen.add(key)
         remapped.push(row)
       }
       continue
     }
     for (const alias of aliases) {
-      if (seen.has(alias)) continue
-      seen.add(alias)
-      remapped.push({ ...row, model_name: alias })
+      const aliased = { ...row, model_name: alias }
+      const key = pricingRowIdentityKey(aliased)
+      if (seen.has(key)) continue
+      seen.add(key)
+      remapped.push(aliased)
     }
   }
   return remapped
@@ -387,12 +415,7 @@ export function remapPricingRowsForPreview<T extends { model_name: string }>(
  * channels without redirects do not lose their pricing view.
  */
 export function filterPricingRowsToPublishedAliases<
-  T extends {
-    model_name: string
-    provider?: string
-    region?: string
-    deployment_id?: string
-  },
+  T extends PricingRowIdentityFields,
 >(rows: T[], modelMapping: string | undefined, publishedModels: string[]): T[] {
   if (!modelMapping?.trim()) return rows
 
@@ -444,12 +467,7 @@ export function filterPricingRowsToPublishedAliases<
   const seen = new Set<string>()
   const visible: T[] = []
   const add = (row: T, modelName: string) => {
-    const identity = [
-      modelName,
-      row.provider ?? '',
-      row.region ?? '',
-      row.deployment_id ?? '',
-    ].join('\u0000')
+    const identity = pricingRowIdentityKey({ ...row, model_name: modelName })
     if (seen.has(identity)) return
     seen.add(identity)
     visible.push({ ...row, model_name: modelName })

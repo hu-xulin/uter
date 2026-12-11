@@ -85,7 +85,7 @@ func PreviewChannelPriceRows(
 		if fetchErr != nil {
 			return nil, fetchErr
 		}
-		rows, recordErr := UterRouteChannelPricingRecordsWithMapping(
+		rows, recordErr := UterRouteChannelPricingRecordsForAllGroupsWithMapping(
 			snapshot, 0, models, group, input.ModelMapping,
 		)
 		if recordErr != nil {
@@ -119,7 +119,7 @@ func PreviewChannelPriceRows(
 		if len(keys) == 0 {
 			// Keys live in System Settings, never in the browser. The two Uter
 			// channels use DIFFERENT credential groups: Uter-API (64) reads the
-			// 优特订阅 (subscription) slots, UterRoute (65) reads the 优特精选
+			// Uter-API (subscription option group) slots, UterRoute (65) reads the 优特精选
 			// (featured) slots. Using the wrong group here made UterRoute preview
 			// fetch dreamrouter.ai with xxapi.ai keys and report "no model is
 			// authorized", leaving the create wizard with an empty price table.

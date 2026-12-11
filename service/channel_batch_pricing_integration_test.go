@@ -267,7 +267,7 @@ func TestApplyChannelBatchPricingRejectsStalePreviewVersion(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Zero(t, applied.Updated)
-	require.Equal(t, []string{"gpt-versioned|test||"}, applied.Conflicts)
+	require.Equal(t, []string{"gpt-versioned|test|||"}, applied.Conflicts)
 	require.Contains(t, applied.Skipped[0].Reason, "re-run the preview")
 
 	// Re-previewing against the new version applies cleanly.
@@ -844,12 +844,12 @@ func TestBatchPricingRejectsModelNameVersionForMultiIdentityModel(t *testing.T) 
 	require.NoError(t, err)
 	assert.Zero(t, blocked.Updated)
 	require.NotEmpty(t, blocked.Skipped)
-	assert.Equal(t, "gpt-multi|test|us|", blocked.Skipped[0].Identity)
+	assert.Equal(t, "gpt-multi|test|us||", blocked.Skipped[0].Identity)
 	assert.Contains(t, blocked.Skipped[0].Reason, "full identity version key")
 
 	versions := make(map[string]string, len(preview.Items))
 	for _, item := range preview.Items {
-		key := item.ModelName + "|" + item.Provider + "|" + item.Region + "|" + item.DeploymentId
+		key := item.ModelName + "|" + item.Provider + "|" + item.Region + "|" + item.DeploymentId + "|" + item.ConditionKey
 		versions[key] = item.Version
 	}
 	applied, err := ApplyChannelBatchPricingWithOptions(21, BatchPricingOptions{

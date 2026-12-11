@@ -113,8 +113,8 @@ func assertChannelSettingCreateContract(
 	require.Equal(t, "0.6", persisted.BatchPricingConfig.Value)
 	require.Equal(t, "all", persisted.BatchPricingConfig.Scope)
 
-	effective := model.ResolveEffectiveChannelPricing(created.ChannelID, modelName)
-	require.True(t, effective.Billable, "created settings channel must have a billable channel price")
+	require.Empty(t, unbillableChannelModels(created.ChannelID, []string{modelName}),
+		"created settings channel must have a billable channel price for every published identity")
 
 	var schedules service.ChannelPricingScheduleSetting
 	require.NoError(t, common.UnmarshalJsonStr(common.GetOption(service.ChannelPricingScheduleKey), &schedules))

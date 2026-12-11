@@ -68,3 +68,29 @@ func TestValidateChannelPricingReviewsCurrentRejectsStaleReview(t *testing.T) {
 		Update("pricing_version", "v2").Error)
 	require.ErrorIs(t, ValidateChannelPricingReviewsCurrent(31), ErrPricingReviewStale)
 }
+
+// 多分组价格行存在时，没有精确上游组的复核必须 fail-closed，禁止审批在
+// 多个分组价格行之间猜身份。
+func TestValidateChannelPricingReviewsCurrentRejectsUngroupedReviewForGroupedRows(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.ChannelModelPricing{}, &model.ChannelPricingReview{}))
+	previous := model.DB
+	model.DB = db
+	t.Cleanup(func() { model.DB = previous })
+
+	require.NoError(t, db.Create(&model.ChannelModelPricing{
+		ChannelId: 32, Provider: "uterroute", ModelName: "claude-fable-5",
+		ConditionKey:  model.UpstreamGroupConditionKey("claude"),
+		PricingStatus: model.ChannelPricingStatusConfigured, PricingVersion: "v1",
+		LifecycleStatus: model.ChannelModelLifecycleActive,
+	}).Error)
+	require.NoError(t, model.AppendChannelPricingReviews([]model.ChannelPricingReview{{
+		ChannelID: 32, ModelName: "claude-fable-5", Provider: "uterroute", PricingVersion: "v1",
+		Field: "input", Old: 1, New: 2,
+	}}))
+
+	err = ValidateChannelPricingReviewsCurrent(32)
+	require.ErrorIs(t, err, ErrPricingReviewStale)
+	assert.Contains(t, err.Error(), "no exact upstream group")
+}

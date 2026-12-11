@@ -651,7 +651,13 @@ export async function setChannelModelPricing(
   id: number,
   modelName: string,
   pricing: ChannelInternalPricingView,
-  identity?: { provider?: string; region?: string; deploymentId?: string },
+  identity?: {
+    provider?: string
+    region?: string
+    deploymentId?: string
+    conditionKey?: string
+    upstreamGroup?: string
+  },
   purchase?: {
     pricing: ChannelInternalPricingView
     verified: boolean
@@ -666,6 +672,8 @@ export async function setChannelModelPricing(
       provider: identity?.provider ?? '',
       region: identity?.region ?? '',
       deployment_id: identity?.deploymentId ?? '',
+      condition_key: identity?.conditionKey,
+      upstream_group: identity?.upstreamGroup,
       pricing,
       purchase,
       purchase_clear: clearPurchase || undefined,
@@ -1318,6 +1326,8 @@ export type ChannelBatchPricingItem = {
   provider?: string
   region?: string
   deployment_id?: string
+  condition_key?: string
+  upstream_group?: string
   mode: 'per_1m_token' | 'per_call' | 'per_second' | 'per_minute' | string
   input_per_million_usd?: number
   output_per_million_usd?: number

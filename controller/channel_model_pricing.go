@@ -45,7 +45,11 @@ type channelUpstreamQuoteTier struct {
 	OutputPerMillionUSD                   *model.Money `json:"output_per_million_usd,omitempty"`
 	CachePerMillionUSD                    *model.Money `json:"cache_per_million_usd,omitempty"`
 	CreateCachePerMillionUSD              *model.Money `json:"create_cache_per_million_usd,omitempty"`
+	CreateCache1hPerMillionUSD            *model.Money `json:"create_cache_1h_per_million_usd,omitempty"`
+	CreateCache12hPerMillionUSD           *model.Money `json:"create_cache_12h_per_million_usd,omitempty"`
 	ImageInputPerMillionUSD               *model.Money `json:"image_input_per_million_usd,omitempty"`
+	ImageOutputPerMillionUSD              *model.Money `json:"image_output_per_million_usd,omitempty"`
+	ImageCachePerMillionUSD               *model.Money `json:"image_cache_per_million_usd,omitempty"`
 	ThinkingInputPerMillionUSD            *model.Money `json:"thinking_input_per_million_usd,omitempty"`
 	ThinkingOutputPerMillionUSD           *model.Money `json:"thinking_output_per_million_usd,omitempty"`
 	ThinkingCachePerMillionUSD            *model.Money `json:"thinking_cache_per_million_usd,omitempty"`
@@ -71,7 +75,11 @@ type channelUpstreamQuoteView struct {
 	OutputPerMillionUSD                   *model.Money               `json:"output_per_million_usd,omitempty"`
 	CachePerMillionUSD                    *model.Money               `json:"cache_per_million_usd,omitempty"`
 	CreateCachePerMillionUSD              *model.Money               `json:"create_cache_per_million_usd,omitempty"`
+	CreateCache1hPerMillionUSD            *model.Money               `json:"create_cache_1h_per_million_usd,omitempty"`
+	CreateCache12hPerMillionUSD           *model.Money               `json:"create_cache_12h_per_million_usd,omitempty"`
 	ImageInputPerMillionUSD               *model.Money               `json:"image_input_per_million_usd,omitempty"`
+	ImageOutputPerMillionUSD              *model.Money               `json:"image_output_per_million_usd,omitempty"`
+	ImageCachePerMillionUSD               *model.Money               `json:"image_cache_per_million_usd,omitempty"`
 	ThinkingInputPerMillionUSD            *model.Money               `json:"thinking_input_per_million_usd,omitempty"`
 	ThinkingOutputPerMillionUSD           *model.Money               `json:"thinking_output_per_million_usd,omitempty"`
 	ThinkingCachePerMillionUSD            *model.Money               `json:"thinking_cache_per_million_usd,omitempty"`
@@ -96,6 +104,8 @@ type channelModelPricingView struct {
 	ModelProvider  string `json:"model_provider,omitempty"`
 	Region         string `json:"region"`
 	DeploymentID   string `json:"deployment_id"`
+	ConditionKey   string `json:"condition_key,omitempty"`
+	UpstreamGroup  string `json:"upstream_group,omitempty"`
 	Currency       string `json:"currency"`
 	PricingSource  string `json:"pricing_source"`
 	PricingStatus  string `json:"pricing_status"`
@@ -302,6 +312,7 @@ func channelModelPricingToViewWithStaleAfter(row model.ChannelModelPricing, stal
 		ModelProvider:    row.ModelProvider,
 		Region:           row.Region,
 		DeploymentID:     row.DeploymentId,
+		ConditionKey:     strings.TrimSpace(row.ConditionKey),
 		Currency:         row.Currency,
 		PricingSource:    row.PricingSource,
 		PricingStatus:    row.PricingStatus,
@@ -312,6 +323,9 @@ func channelModelPricingToViewWithStaleAfter(row model.ChannelModelPricing, stal
 		LifecycleReason:  row.LifecycleReason,
 		LastSeenAt:       row.LastSeenAt,
 		MissingSyncCount: row.MissingSyncCount,
+	}
+	if group, ok := model.UpstreamGroupFromConditionKey(row.ConditionKey); ok {
+		view.UpstreamGroup = group
 	}
 	freshnessAt := row.FetchedAt
 	if strings.TrimSpace(row.NormalizedPricing) != "" {
@@ -393,7 +407,11 @@ func channelUpstreamQuote(row model.ChannelModelPricing, official *model.Channel
 				quote.OutputPerMillionUSD = tier.OutputPerMillionUSD
 				quote.CachePerMillionUSD = tier.CachePerMillionUSD
 				quote.CreateCachePerMillionUSD = tier.CreateCachePerMillionUSD
+				quote.CreateCache1hPerMillionUSD = tier.CreateCache1hPerMillionUSD
+				quote.CreateCache12hPerMillionUSD = tier.CreateCache12hPerMillionUSD
 				quote.ImageInputPerMillionUSD = tier.ImageInputPerMillionUSD
+				quote.ImageOutputPerMillionUSD = tier.ImageOutputPerMillionUSD
+				quote.ImageCachePerMillionUSD = tier.ImageCachePerMillionUSD
 				quote.ThinkingInputPerMillionUSD = tier.ThinkingInputPerMillionUSD
 				quote.ThinkingOutputPerMillionUSD = tier.ThinkingOutputPerMillionUSD
 				quote.ThinkingCachePerMillionUSD = tier.ThinkingCachePerMillionUSD
@@ -470,7 +488,11 @@ func quoteTierFromTier(tier model.ChannelPricingTier) channelUpstreamQuoteTier {
 		item.OutputPerMillionUSD = tier.OutputPerMillionUSD
 		item.CachePerMillionUSD = tier.CachePerMillionUSD
 		item.CreateCachePerMillionUSD = tier.CreateCachePerMillionUSD
+		item.CreateCache1hPerMillionUSD = tier.CreateCache1hPerMillionUSD
+		item.CreateCache12hPerMillionUSD = tier.CreateCache12hPerMillionUSD
 		item.ImageInputPerMillionUSD = tier.ImageInputPerMillionUSD
+		item.ImageOutputPerMillionUSD = tier.ImageOutputPerMillionUSD
+		item.ImageCachePerMillionUSD = tier.ImageCachePerMillionUSD
 		item.ThinkingInputPerMillionUSD = tier.ThinkingInputPerMillionUSD
 		item.ThinkingOutputPerMillionUSD = tier.ThinkingOutputPerMillionUSD
 		item.ThinkingCachePerMillionUSD = tier.ThinkingCachePerMillionUSD
@@ -499,7 +521,11 @@ func quoteFromTier(tier model.ChannelPricingTier, basis, source string, discount
 		quote.OutputPerMillionUSD = tier.OutputPerMillionUSD
 		quote.CachePerMillionUSD = tier.CachePerMillionUSD
 		quote.CreateCachePerMillionUSD = tier.CreateCachePerMillionUSD
+		quote.CreateCache1hPerMillionUSD = tier.CreateCache1hPerMillionUSD
+		quote.CreateCache12hPerMillionUSD = tier.CreateCache12hPerMillionUSD
 		quote.ImageInputPerMillionUSD = tier.ImageInputPerMillionUSD
+		quote.ImageOutputPerMillionUSD = tier.ImageOutputPerMillionUSD
+		quote.ImageCachePerMillionUSD = tier.ImageCachePerMillionUSD
 		quote.ThinkingInputPerMillionUSD = tier.ThinkingInputPerMillionUSD
 		quote.ThinkingOutputPerMillionUSD = tier.ThinkingOutputPerMillionUSD
 		quote.ThinkingCachePerMillionUSD = tier.ThinkingCachePerMillionUSD
@@ -515,11 +541,23 @@ func quoteFromTier(tier model.ChannelPricingTier, basis, source string, discount
 
 // GetChannelModelPricing lists one channel's isolated price records.
 type channelPricingImportRow struct {
-	ModelName    string                       `json:"model_name"`
-	Provider     string                       `json:"provider"`
-	Region       string                       `json:"region"`
-	DeploymentID string                       `json:"deployment_id"`
-	Pricing      model.ChannelInternalPricing `json:"pricing"`
+	ModelName     string                       `json:"model_name"`
+	Provider      string                       `json:"provider"`
+	Region        string                       `json:"region"`
+	DeploymentID  string                       `json:"deployment_id"`
+	ConditionKey  string                       `json:"condition_key,omitempty"`
+	UpstreamGroup string                       `json:"upstream_group,omitempty"`
+	Pricing       model.ChannelInternalPricing `json:"pricing"`
+}
+
+// channelPricingRequestConditionKey keeps one identity contract for manual
+// edit/import requests. An explicit upstream group wins so the UI can send the
+// human-readable group; a raw condition key remains accepted for round-trips.
+func channelPricingRequestConditionKey(conditionKey, upstreamGroup string) string {
+	if group := strings.TrimSpace(upstreamGroup); group != "" {
+		return model.UpstreamGroupConditionKey(group)
+	}
+	return strings.TrimSpace(conditionKey)
 }
 
 type channelPricingImportSkipped struct {
@@ -565,6 +603,9 @@ func ImportChannelModelPricing(c *gin.Context) {
 		identity := model.ChannelPricingIdentity{
 			ChannelId: channelID, Provider: row.Provider, Region: row.Region,
 			DeploymentId: row.DeploymentID, ModelName: name,
+			Dimensions: model.ChannelPricingDimensions{
+				ConditionKey: channelPricingRequestConditionKey(row.ConditionKey, row.UpstreamGroup),
+			},
 		}
 		var oldPricing *model.ChannelInternalPricing
 		if previous, err := model.GetChannelModelPricingFor(identity); err == nil && strings.TrimSpace(previous.InternalPricing) != "" {
@@ -627,11 +668,13 @@ func SetChannelModelPricing(c *gin.Context) {
 		return
 	}
 	var req struct {
-		ModelName    string                       `json:"model_name"`
-		Provider     string                       `json:"provider"`
-		Region       string                       `json:"region"`
-		DeploymentID string                       `json:"deployment_id"`
-		Pricing      model.ChannelInternalPricing `json:"pricing"`
+		ModelName     string                       `json:"model_name"`
+		Provider      string                       `json:"provider"`
+		Region        string                       `json:"region"`
+		DeploymentID  string                       `json:"deployment_id"`
+		ConditionKey  string                       `json:"condition_key,omitempty"`
+		UpstreamGroup string                       `json:"upstream_group,omitempty"`
+		Pricing       model.ChannelInternalPricing `json:"pricing"`
 		// Purchase replaces the stored contract cost when present. It is kept
 		// apart from the sale price and never derived from the public quote.
 		Purchase *model.ChannelPurchaseCost `json:"purchase,omitempty"`
@@ -646,6 +689,9 @@ func SetChannelModelPricing(c *gin.Context) {
 	identity := model.ChannelPricingIdentity{
 		ChannelId: channelID, Provider: req.Provider, Region: req.Region,
 		DeploymentId: req.DeploymentID, ModelName: req.ModelName,
+		Dimensions: model.ChannelPricingDimensions{
+			ConditionKey: channelPricingRequestConditionKey(req.ConditionKey, req.UpstreamGroup),
+		},
 	}
 	var oldPricing *model.ChannelInternalPricing
 	if previous, err := model.GetChannelModelPricingFor(identity); err == nil && strings.TrimSpace(previous.InternalPricing) != "" {
@@ -1242,6 +1288,7 @@ func RollbackChannelPricingHistory(c *gin.Context) {
 	identity := model.ChannelPricingIdentity{
 		ChannelId: channelID, Provider: entry.Provider, Region: entry.Region,
 		DeploymentId: entry.DeploymentId, ModelName: entry.ModelName,
+		Dimensions: model.ChannelPricingDimensions{ConditionKey: entry.ConditionKey},
 	}
 	var currentPricing *model.ChannelInternalPricing
 	expectedVersion := ""

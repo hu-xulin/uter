@@ -435,6 +435,20 @@ func applyMinTopUpOption(key, value string) error {
 	return nil
 }
 
+// GetOptionValueFromDB returns the persisted option value, bypassing the
+// in-process OptionMap cache. Callers that read-modify-write a map-valued
+// option (for example ChannelPricingSchedule) must merge into the persisted
+// value: a concurrent process may have written other entries that this
+// process's cached copy does not contain, and merging into the cache would
+// silently drop them.
+func GetOptionValueFromDB(key string) (string, bool) {
+	var option Option
+	if err := DB.Where("key = ?", key).First(&option).Error; err != nil {
+		return "", false
+	}
+	return option.Value, true
+}
+
 func UpdateOption(key string, value string) error {
 	defer BumpSyncTopic(SyncTopicOptions)
 	// SMTPAccounts 保存前先合并凭据：Token 留空或回传掩码串时沿用库中原值，

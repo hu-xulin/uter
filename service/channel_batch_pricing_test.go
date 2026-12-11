@@ -850,3 +850,25 @@ func TestValidateMinMarginPercentRejectsOnlyMalformedValues(t *testing.T) {
 		})
 	}
 }
+
+func TestBatchPricingIdentityKeyIncludesUpstreamGroup(t *testing.T) {
+	claude := model.ChannelModelPricing{
+		ModelName: "claude-fable-5", Provider: "uterroute",
+		ConditionKey: model.UpstreamGroupConditionKey("claude"),
+	}
+	claudeAWS := model.ChannelModelPricing{
+		ModelName: "claude-fable-5", Provider: "uterroute",
+		ConditionKey: model.UpstreamGroupConditionKey("claude-aws"),
+	}
+	require.NotEqual(t, batchPricingIdentityKey(claude), batchPricingIdentityKey(claudeAWS),
+		"同一模型的两个上游组必须拥有独立版本身份")
+
+	conditionKey, group := batchPricingItemIdentityFields(claude)
+	require.Equal(t, model.UpstreamGroupConditionKey("claude"), conditionKey)
+	require.Equal(t, "claude", group)
+
+	legacy := model.ChannelModelPricing{ModelName: "legacy"}
+	conditionKey, group = batchPricingItemIdentityFields(legacy)
+	require.Empty(t, conditionKey)
+	require.Empty(t, group)
+}

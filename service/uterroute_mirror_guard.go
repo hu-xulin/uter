@@ -142,6 +142,15 @@ func validateUterRouteMirrorLayers(snapshot *UpstreamSnapshot, report *UterRoute
 		report.fail(failure.Code, failure.Model, failure.Field, failure.Reason)
 	}
 	for _, spec := range l1.Models {
+		view := BuildUterRouteMirrorPriceView(snapshot, l1, spec)
+		if !view.Completeness.OK() {
+			report.OK = false
+			report.fail("L2_VIEW_INCOMPLETE", spec.ModelName, "mirror_price_view",
+				"expected_tier="+strconv.Itoa(view.Completeness.ExpectedTierCalls)+
+					" resolved_tier="+strconv.Itoa(view.Completeness.ResolvedTierCalls)+
+					" expected_group="+strconv.Itoa(view.Completeness.ExpectedGroups)+
+					" resolved_group="+strconv.Itoa(view.Completeness.ResolvedGroups))
+		}
 		for _, level := range uterRouteMirrorLevels {
 			price := DeriveUterRouteMirrorPrice(snapshot, spec, level)
 			if price.Status == UterRouteMirrorPriceOK {

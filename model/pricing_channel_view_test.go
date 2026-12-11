@@ -9,6 +9,7 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/setting/billing_setting"
+	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
 // Regression: the channel-filtered plaza view used to be built from a separate
@@ -658,4 +659,196 @@ func TestChannelPricingOfficialDisplayAvailableAcceptsCurrentVerified(t *testing
 		ChannelPricingOfficialDisplayAvailable(raw),
 		"当前有效且来源身份合格的官方价必须可用",
 	)
+}
+
+func TestUterRouteSixPriceDisplayUsesStoredRealUSDWithoutFX(t *testing.T) {
+	previousRate := operation_setting.USDExchangeRate
+	operation_setting.USDExchangeRate = 6.69
+	t.Cleanup(func() { operation_setting.USDExchangeRate = previousRate })
+
+	cardInput := 4.0
+	cardOutput := 20.0
+	normalized, err := common.Marshal(ChannelOfficialPricing{
+		Currency: "USD",
+		Unit:     "expression",
+		CardOriginalPrice: &ChannelPricingTier{
+			RangeName:           "card_original",
+			Unit:                "per_1m_token",
+			InputPerMillionUSD:  MoneyFromFloatPtr(&cardInput),
+			OutputPerMillionUSD: MoneyFromFloatPtr(&cardOutput),
+		},
+		ChannelOriginalPrice: &ChannelPricingTier{
+			RangeName:           "channel_original",
+			Unit:                "per_1m_token",
+			InputPerMillionUSD:  MoneyFromFloatPtr(&cardInput),
+			OutputPerMillionUSD: MoneyFromFloatPtr(&cardOutput),
+		},
+		CardOriginalTiers: []PricingOfficialTier{{
+			Label:    "base",
+			USD:      cardInput,
+			Currency: "USD",
+			Source:   "billing_expr",
+		}},
+	})
+	require.NoError(t, err)
+	saleInput := 0.418535127
+	saleOutput := 2.092675635
+	internal, err := common.Marshal(ChannelInternalPricing{
+		Mode:                ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion:  MoneyFromFloatPtr(&saleInput),
+		OutputUSDPerMillion: MoneyFromFloatPtr(&saleOutput),
+	})
+	require.NoError(t, err)
+
+	rows := []ChannelModelPricing{
+		{
+			ChannelId:         1,
+			Provider:          "uterroute",
+			ModelName:         "router-real-usd-basis",
+			NormalizedPricing: string(normalized),
+			InternalPricing:   string(internal),
+			PricingStatus:     ChannelPricingStatusConfigured,
+		},
+		{
+			ChannelId:         2,
+			Provider:          "uterclaude",
+			ModelName:         "claude-stored-basis",
+			NormalizedPricing: string(normalized),
+			InternalPricing:   string(internal),
+			PricingStatus:     ChannelPricingStatusConfigured,
+		},
+	}
+	best, _, _, _ := buildChannelInternalPriceViews(
+		map[int]string{1: "Uter-Router", 2: "Uter-Claude"}, rows,
+	)
+	router := channelPriceDisplayView("Uter-Router", best["router-real-usd-basis"])
+	require.NotNil(t, router.CardOriginalPrice)
+	require.NotNil(t, router.CardOriginalPrice.InputPerMillionUSD)
+	assert.InDelta(t, 4, router.CardOriginalPrice.InputPerMillionUSD.Float64(), 1e-9,
+		"②已是真实美元，显示层不得二次除以汇率")
+	require.NotNil(t, router.ChannelOriginalPrice)
+	require.NotNil(t, router.ChannelOriginalPrice.InputPerMillionUSD)
+	assert.InDelta(t, 4, router.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
+	require.Len(t, router.CardOriginalTiers, 1)
+	assert.InDelta(t, 4, router.CardOriginalTiers[0].USD, 1e-9)
+
+	claude := channelPriceDisplayView("Uter-Claude", best["claude-stored-basis"])
+	require.NotNil(t, claude.CardOriginalPrice)
+	require.NotNil(t, claude.CardOriginalPrice.InputPerMillionUSD)
+	assert.InDelta(t, 4, claude.CardOriginalPrice.InputPerMillionUSD.Float64(), 1e-9,
+		"非 Uter-Router 渠道不得被 FX 转换影响")
+	assert.InDelta(t, 4, claude.CardOriginalTiers[0].USD, 1e-9)
+
+	var stored ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(rows[0].NormalizedPricing, &stored))
+	require.NotNil(t, stored.CardOriginalPrice)
+	require.NotNil(t, stored.CardOriginalPrice.InputPerMillionUSD)
+	assert.InDelta(t, 4, stored.CardOriginalPrice.InputPerMillionUSD.Float64(), 1e-9,
+		"normalized_pricing 必须继续保留 ② 原始系数供审计/定价消费")
+}
+
+func TestUterRouteSixPriceDisplayIgnoresFXRate(t *testing.T) {
+	previousRate := operation_setting.USDExchangeRate
+	operation_setting.USDExchangeRate = 0
+	t.Cleanup(func() { operation_setting.USDExchangeRate = previousRate })
+
+	cardInput := 4.0
+	normalized, err := common.Marshal(ChannelOfficialPricing{
+		CardOriginalPrice: &ChannelPricingTier{
+			RangeName:          "card_original",
+			Unit:               "per_1m_token",
+			InputPerMillionUSD: MoneyFromFloatPtr(&cardInput),
+		},
+		ChannelOriginalPrice: &ChannelPricingTier{
+			RangeName:          "channel_original",
+			Unit:               "per_1m_token",
+			InputPerMillionUSD: MoneyFromFloatPtr(&cardInput),
+		},
+		CardOriginalTiers: []PricingOfficialTier{{
+			Label: "base", USD: cardInput, Currency: "USD", Source: "billing_expr",
+		}},
+	})
+	require.NoError(t, err)
+	internal, err := common.Marshal(ChannelInternalPricing{
+		Mode:                ChannelPricingModePerMillionTokens,
+		InputUSDPerMillion:  MoneyFromFloatPtr(&cardInput),
+		OutputUSDPerMillion: MoneyFromFloatPtr(float64Ptr(20)),
+	})
+	require.NoError(t, err)
+
+	best, _, _, _ := buildChannelInternalPriceViews(
+		map[int]string{1: "Uter-Router"},
+		[]ChannelModelPricing{{
+			ChannelId:         1,
+			Provider:          "uterroute",
+			ModelName:         "router-invalid-fx",
+			NormalizedPricing: string(normalized),
+			InternalPricing:   string(internal),
+			PricingStatus:     ChannelPricingStatusConfigured,
+		}},
+	)
+	view := channelPriceDisplayView("Uter-Router", best["router-invalid-fx"])
+	require.NotNil(t, view.CardOriginalPrice, "②已是真实美元，显示不再依赖汇率")
+	require.NotNil(t, view.ChannelOriginalPrice)
+	require.Len(t, view.CardOriginalTiers, 1)
+	assert.InDelta(t, 4, view.CardOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, 4, view.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, 4, view.CardOriginalTiers[0].USD, 1e-9)
+}
+
+func TestUterRouteDisplayConsumesMirrorPriceView(t *testing.T) {
+	view := UterRouteMirrorPriceView{
+		Currency: "USD",
+		Catalogue: []UterRouteMirrorViewDimension{
+			{Key: "input", Present: true, Value: 4, Unit: "usd_per_1m_token"},
+			{Key: "output", Present: true, Value: 20, Unit: "usd_per_1m_token"},
+		},
+		Tiers: []UterRouteMirrorViewTier{
+			{Label: "480p", Dimensions: []UterRouteMirrorViewDimension{{Key: "per_second", Present: true, Value: 0.049, Unit: "usd_per_second"}}},
+			{Label: "768p", Dimensions: []UterRouteMirrorViewDimension{{Key: "per_second", Present: true, Value: 0.074, Unit: "usd_per_second"}}},
+		},
+		Completeness: UterRouteMirrorViewCompleteness{
+			ExpectedTierCalls: 2, ResolvedTierCalls: 2, VerbatimOK: true,
+		},
+	}
+	encoded, err := common.Marshal(view)
+	require.NoError(t, err)
+	legacyInput := 999.0
+	normalized, err := common.Marshal(ChannelOfficialPricing{
+		MirrorPriceView: encoded,
+		CardOriginalPrice: &ChannelPricingTier{
+			InputPerMillionUSD: MoneyFromFloatPtr(&legacyInput),
+		},
+	})
+	require.NoError(t, err)
+
+	card, original, tiers := channelSixPriceDisplayViews(ChannelModelPricing{
+		Provider: "uterroute", NormalizedPricing: string(normalized),
+	})
+	require.NotNil(t, card)
+	require.NotNil(t, card.InputPerMillionUSD)
+	assert.InDelta(t, 4, card.InputPerMillionUSD.Float64(), 1e-9, "②必须消费镜像视图而不是旧标量")
+	assert.InDelta(t, 20, card.OutputPerMillionUSD.Float64(), 1e-9)
+	require.NotNil(t, original)
+	assert.InDelta(t, 4, original.InputPerMillionUSD.Float64(), 1e-9)
+	require.Len(t, tiers, 2)
+	assert.Equal(t, "480p", tiers[0].Label)
+	assert.Equal(t, "768p", tiers[1].Label)
+
+	// 非法币种口径的视图禁止消费，防止汇率换算回流到角标分母。
+	view.FXApplied = true
+	encoded, err = common.Marshal(view)
+	require.NoError(t, err)
+	normalized, err = common.Marshal(ChannelOfficialPricing{
+		MirrorPriceView: encoded,
+		CardOriginalPrice: &ChannelPricingTier{
+			InputPerMillionUSD: MoneyFromFloatPtr(&legacyInput),
+		},
+	})
+	require.NoError(t, err)
+	card, _, _ = channelSixPriceDisplayViews(ChannelModelPricing{
+		Provider: "uterroute", NormalizedPricing: string(normalized),
+	})
+	require.NotNil(t, card)
+	assert.InDelta(t, 999, card.InputPerMillionUSD.Float64(), 1e-9, "非法视图必须回退旧字段")
 }

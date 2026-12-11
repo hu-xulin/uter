@@ -2,7 +2,7 @@
 
 > 适用范围：「系统管理 → 渠道管理 → 渠道设置」新建 Uter-API、Uter-Router、Uter-Claude、Uter-GPT；阿里百炼仍走通用草稿/发布链路，但自动更新与价格读取已与设置页 id 空间对齐。
 > 真相源：当前源码、接口响应体、数据库落库结果。旧版「先建草稿、再分别保存规则、最后 publish」只描述通用渠道创建，不能用于 Uter 专属直创渠道。
-> 状态：Uter-Router 浏览器端到端创建、六价核验、定价页卡片/模型详情页视觉复核、人工触发自动更新均已完成；自动更新 id 空间缺陷与待核模型⑤缺字段缺陷已修复并通过 Go 回归。修复后的二进制重启与浏览器二次复核待授权，按 `PARTIALLY_VERIFIED` 管理。
+> 状态：Uter-Router 浏览器端到端创建、六价核验、定价页卡片/模型详情页视觉复核、人工触发自动更新均已完成，并在包含修复的运行二进制上复验；自动更新 id 空间缺陷与待核模型⑤缺字段缺陷已修复并通过 Go 回归。2026-12-11 用户再次修正⑤为「④×充值成本率÷USD汇率」后，实现与回归锁已同步，存量价格行仍需重新同步回填后复核。UAP 总体状态仍按 `PARTIALLY_VERIFIED` 管理。
 
 ---
 
@@ -76,11 +76,11 @@
    - ①官网原价：从大模型官网直接获取的官方价，不由渠道报价反推。
    - ②渠道原价：`billing_expr` 首档表达式系数原值，`factor=1`，不含分组倍率。
    - ③优特原价：等于②。
-   - ④渠道售价：② × `group_ratio` ÷ USD 汇率。
-   - ⑤优特进价：④ × 充值成本率。
+   - ④渠道售价：Uter-API / Uter-Claude / Uter-GPT 为 ② × `group_ratio` ÷ USD 汇率；Uter-Router 为 ② × `group_ratio`（不除汇率）。
+   - ⑤优特进价：Uter-API / Uter-Claude / Uter-GPT 为 ④ × 充值成本率；Uter-Router 为 ④ × 充值成本率 ÷ USD 汇率。
    - ⑥优特售价：基于 `batch_pricing_config` 定价规则计算。
 2. 六价必须字段齐全：同一模型的六列不能出现某一列缺维度或缺金额；待核模型也不能因为 `needs_review` 丢失⑤。
-3. Uter-Router 使用 `UterRoutePricePreviewTable`；其他 Uter 家族使用 `SixPricePreviewTable`。
+3. Uter-Router 使用 `UterRoutePricePreviewTable`，并按上游 `enable_groups` 展开全部有有效分组倍率的结算组（无有效 ratio 的组不落库、不可选）；其他 Uter 家族使用 `SixPricePreviewTable`。同模型多组不能只展示默认组或取最低组。
 4. 优特售价下拉项文案为「优特售价」，i18n key 为 `Router sale price`；七种语言都必须存在。
 5. 批量定价表单也在本步骤：价格基准、基准价格类型、定价规则、值、维度必须按运营表填写。
 6. 价格规则只由 `batch_pricing_config` 唯一承载；后端创建核心从该配置计算售价，展示层不得二次生成价格。
@@ -129,13 +129,23 @@
 - 自动更新 schedule 中该 channel id 的条目存在，`enabled`、间隔、`model_list_mode` 与表单一致。
 - 每个已选模型都有唯一、configured、billable 的渠道级价格行；不能只依赖全局价格。
 - 六价字段齐全：①官网原价、②渠道原价、③优特原价、④渠道售价、⑤`purchase_pricing`、⑥优特售价逐项核对，维度不缺列；`RATIO_ONLY` / `DERIVED_FROM_RATIOS` 待核模型也必须有⑤。
-- 数值关系逐项核对：③=②；④=②×`group_ratio`÷USD汇率；⑤=④×充值成本率；⑥由定价规则计算。
+- 数值关系逐项核对（**按渠道区分，禁止共用一套公式**）：
+  - Uter-API / Uter-Claude / Uter-GPT（上游为 credit dollars 面值）：③=②；④=②×`group_ratio`÷USD汇率；⑤=④×充值成本率；⑥由定价规则计算。
+  - **Uter-Router / 优特-Router（上游 Dreamrouter 即真实美元，2026-12-11 修正）**：③=②；④=②×`group_ratio`（**不除汇率**）；⑤=④×充值成本率÷USD汇率（**⑤保留汇率换算**）；⑥由定价规则计算。此前 ④ 误除汇率导致 ⑥ 缩水约 6.69 倍，参见 `service/uterroute_no_fx_regression_test.go`。
+  - Uter-Router 的 `normalized_pricing.mirror_price_view` 必须存在，`completeness` 中期望档位数/分组数/等级数与实际解析数一致且 `verbatim_ok=true`；④逐档写入 `channel_price_tiers`，档位标签与上游一致（480p/768p/long_context 等）。
+  - Uter-Router 还须逐组核对价格行身份：同一模型每个可结算组都有独立行，`condition_key=upstream_group:<组名>` 且 `upstream_group` 与上游 `enable_groups` 一致；同组不能重复，无有效 ratio 的组不能落库。编辑页按组分别展示与保存，批量定价按完整身份回传版本，禁止多组共用默认行版本。
+  - 创建/激活门禁必须逐组确认可计费：带 `condition_key` 的模型不能再用无条件键查询替代，任一组仍是待核或无可计费⑥售价都不得发布；门禁实现在 `controller/channel_uterapi.go#unbillableChannelModels`。
 
 ### 3.2 页面复核
 
 - 重新打开编辑页，「价格与定价」步骤回显刚才的规则，不是默认值。
 - 「检测与更新」步骤回显启用状态、模型同步策略和两个间隔。
 - 定价页卡片：官方价、优特价、折扣角标、模型维度、logo、多语言均正确。
+- Uter-Router 折扣角标必须与优特售价同为真实美元口径：`normalized_pricing.card_original_price` 保留 ② 原始 `billing_expr` 系数供审计/定价。
+  - **2026-12-11 裁决**：Dreamrouter 上游即真实美元，②/④/⑥ 均为真实美元口径、不再除汇率；⑤仍按用户定义用 `充值成本率÷USD汇率` 生成采购成本。此前"②按 `÷USDExchangeRate` 换算成真实美元副本"的展示层口径已被推翻。
+  - 落库/计费层与展示/角标层均已按新口径修复：`service/upstream_uterroute.go` 生成⑤，`model/pricing.go#channelSixPriceDisplayViews` 已删除 ②/③ 展示副本的汇率换算；回归锁为 `service/uterroute_no_fx_regression_test.go` 与 `model/pricing_channel_view_test.go#TestUterRouteSixPriceDisplayUsesStoredRealUSDWithoutFX`。
+  - ⑤采购成本换算在汇率非法时 fail-closed；②/③ 角标分母不再依赖汇率。
+- 首档角标不得被表达式外层的时段乘子二次折价。若上游表达式形如 `(tier("base", p * S + c * C)) * (weekday("Asia/Shanghai") == 0 ? 0.5 : 1)`，卡片首档展示、逐维结果与角标都必须取首档静态系数 `S/C`；低谷时段的 `0.5` 只影响实时结算，不能把“上游降价 30% + 折扣加点 0.1”的 `x0.8` 再算成 `x0.4`。多档时间条件 `hour(...) ? tier(A) : tier(B)` 仍按 `at` 选档，保持既有授权语义。
 - 模型详情页信息与上游快照一致；价格缺失要显示原因，不能把表达式误写成官方价。
 
 ### 3.3 自动更新复核
@@ -149,6 +159,7 @@
    - 设置页渠道 2001 的人工触发返回 `record not found`：共用检测函数在网络 I/O 后重读渠道、写回 staging、自动应用三处都走了 relay `channels` 表；已统一改为 id-space-aware 重读，并分派到设置页写回/应用孪生函数。
    - 32 个 `RATIO_ONLY` / `DERIVED_FROM_RATIOS` 模型缺⑤：价格函数内部 `needs_review` 门控把④契约与⑥计费契约一起清空；已让唯一构造点同时返回门控后的⑥和未门控的④，⑤继续只从④镜像生成，⑥仍保持待核不计费。
 7. 已知边界：把间隔填成 `99999` 时暂存按钮仍可用；该非法值不得保存，测试后必须确认数据库仍为原值。后端更早拒绝该边界尚未实现，不能把“按钮可点”理解为配置已生效。
+8. 最终复核证据：修复后真实触发 `POST /api/channel-setting/2001/model_pricing/schedule/run`，响应 `success=true`、`written=86`、`repriced=0`、`changes=20`，不再出现 `record not found`；数据库 86/86 行 `normalized_pricing`、`internal_pricing`、`purchase_pricing` 均非空，历史按当时口径 `⑤=④×充值成本率（6.886）` 逐行核对差异 0，该口径已于 2026-12-11 修正为 `⑤=④×充值成本率÷USD汇率`，存量行须重新同步后复核；定价卡片角标 `x0.16`、优特售价/优特原价与维度展示正确。测试后 schedule 中渠道 2001 为 `enabled=true`、`model_list_mode=upstream`、官方价/渠道价间隔均 `10`。
 
 ---
 
@@ -164,8 +175,10 @@
 | Uter-Router 只有 ratio 行不可计费 | bootstrap 未应用创建规则 | 创建时先 bootstrap 快照，再应用 `pricing_rule`，最后 billability 门禁 |
 | 两个页面同名渠道互相覆盖 | id 空间未隔离 | relay/settings 插入、读取、激活全部走 id-space-aware helper |
 | 设置页「立即更新」返回 `record not found` | 共用模型更新函数重读渠道和写回时仍走 relay `channels` | 重读走 `GetChannelByIDForPricing`；写回/自动应用按 id 空间分派到设置页孪生函数 |
-| `RATIO_ONLY` / `DERIVED_FROM_RATIOS` 模型缺⑤优特进价 | `needs_review` 门控把④售价契约与⑥计费契约一起清空 | 唯一构造点分别返回门控后的⑥和未门控的④；⑤=④×充值成本率，⑥仍禁止自动计费 |
+| `RATIO_ONLY` / `DERIVED_FROM_RATIOS` 模型缺⑤优特进价 | `needs_review` 门控把④售价契约与⑥计费契约一起清空 | 唯一构造点分别返回门控后的⑥和未门控的④；⑤由④生成（Uter-Router 为④×充值成本率÷USD汇率），⑥仍禁止自动计费 |
 | 官网原价被渠道倍率污染 | 把 `/api/pricing` 金额当厂商官网价 | ①只消费全局官方参考链；渠道金额只写②③④⑤⑥ |
+| Uter-Router 角标出现 `x0.06/x0.1/-94%` 之类的假折扣 | 旧口径下②/③展示副本与⑥币种不一致（②除汇率、⑥不除或反之），比较 API 分母错位 | 2026-12-11 起 Dreamrouter 上游即真实美元，②、④、⑥一律不除汇率，⑤另按充值成本率÷USD汇率生成；`service/upstream_uterroute.go` 统一落库口径，`model/pricing.go#channelSixPriceDisplayViews` 同步删除②/③展示副本的汇率换算；回归锁 `service/uterroute_no_fx_regression_test.go` 与 `model/pricing_channel_view_test.go#TestUterRouteSixPriceDisplayUsesStoredRealUSDWithoutFX`，`normalized_pricing` 原值不动 |
+| 上游 7 折 + 折扣加点 0.1 应为 8 折，角标却显示 4 折 | 比较引擎把 `displayFirstTierTokenInputUSD` 当成静态首档，实际却用 `RunExprWithRequestAt(..., at, ...)` 应用了表达式外层 `weekday/hour ? 0.5 : 1`；同时比较 API 未透传渠道行的 `CardOriginalTiers` | `billingexpr.FirstTierDimensionPrices` 是首档静态系数唯一来源；单一首档 + 外层时间乘子的所有渠道都只读静态首档，②卡片原价渠道 fail-closed 不回退动态价；多档时间条件仍按 `at` 选档；`applyComparisonChannelPrice` 跟随当前行透传/清空 `CardOriginalTiers` |
 
 ---
 
@@ -177,8 +190,10 @@ go build ./...
 go test ./model/ ./service/ ./controller/ -count=1
 
 # 本次缺陷定向回归
-go test ./controller/ -run 'TestCheckAndPersistChannelUpstreamModelUpdatesUsesSettingsIDSpace' -count=1
-go test ./service/ -run 'TestUterRouteRatioOnlyReviewRowStillMirrorsPurchaseCost|TestUterRouteChannelPricingRecordsWritePurchaseCost|TestUterRoutePurchasePricing' -count=1
+go test ./controller/ -run 'TestCheckAndPersistChannelUpstreamModelUpdatesUsesSettingsIDSpace|TestComputePricingComparisonUsesRealUSDCardOriginalBasis|TestComputePricingComparisonCardOriginalIgnoresExternalTimeMultiplier|TestApplyComparisonChannelPriceSwitchesCardOriginalTiers' -count=1
+go test ./model/ -run 'TestUterRouteSixPriceDisplayUsesStoredRealUSDWithoutFX' -count=1
+go test ./service/ -run 'TestUterRouteDreamrouterIsRealUSD_NoFXDivision|TestUterRouteRatioOnlyReviewRowStillMirrorsPurchaseCost|TestUterRouteChannelPricingRecordsWritePurchaseCost|TestUterRoutePurchasePricing|TestCardOriginalBadgeUsesStaticFirstTierNotCurrentTimeMultiplier|TestExternalTimeMultiplierUsesStaticFirstTierForAllProviders|TestTokenExpressionBadgeUsesUSDPerMillionScale' -count=1
+go test ./pkg/billingexpr/ -run 'TestFirstTier|TestParseFirstTier' -count=1
 
 # 前端
 cd web
@@ -197,9 +212,25 @@ npx vitest run src/features/channel-settings src/features/pricing src/features/c
   - Uter-Router 创建/编辑流程测试夹具覆盖 `channel_settings` 表。
 - `controller/channel_setting_regression_test.go`
   - `TestCheckAndPersistChannelUpstreamModelUpdatesUsesSettingsIDSpace`：设置页 id 的检测结果必须写回 `channel_settings`，不得再从 relay `channels` 重读。
+- `model/pricing_channel_view_test.go`
+  - `TestUterRouteSixPriceDisplayUsesStoredRealUSDWithoutFX`：Uter-Router 的 ②/③ 展示副本直接消费存储中的真实美元值，不再按 `÷USDExchangeRate` 换算；`normalized_pricing` 原始系数不变，其他 provider 行为不变。
+- `controller/pricing_comparison_test.go`
+  - `TestComputePricingComparisonUsesRealUSDCardOriginalBasis`：比较 API 只消费显示契约中的真实美元原价，6 折 + 1 折须得到 `x0.7`。
+  - `TestComputePricingComparisonCardOriginalIgnoresExternalTimeMultiplier`：周日低谷外部 `0.5` 乘子不得把 8 折压成 4 折，逐维折扣也必须保持 `x0.8`。
+  - `TestApplyComparisonChannelPriceSwitchesCardOriginalTiers`：②档位随当前渠道行切换，下一渠道无档位时清空残留。
+- `service/pricing_comparison_engine_test.go`
+  - `TestCardOriginalBadgeUsesStaticFirstTierNotCurrentTimeMultiplier`：②卡片原价比价只读首档静态系数。
+  - `TestExternalTimeMultiplierUsesStaticFirstTierForAllProviders`：所有 provider 的单一首档 + 外层时段乘子表达式都不得二次折价；`TestTokenExpressionBadgeUsesUSDPerMillionScale` 继续锁定多档时间条件按 `at` 选档。
+- `pkg/billingexpr/first_tier_test.go`
+  - `TestFirstTierDimensionPrices`：首档静态单价提取、多维度、冲突系数/无 tier/无计价项 fail-closed。
 - `service/upstream_uterroute_test.go`
-  - `TestUterRouteRatioOnlyReviewRowStillMirrorsPurchaseCost`：待核比值价模型⑥仍受门控，但⑤必须从④生成且满足⑤=④×充值成本率。
+  - `TestUterRouteRatioOnlyReviewRowStillMirrorsPurchaseCost`：待核比值价模型⑥仍受门控，但⑤必须从④生成且满足⑤=④×充值成本率÷USD汇率。
   - `TestUterRouteChannelPricingRecordsWritePurchaseCost`、`TestUterRoutePurchasePricing*`：覆盖正常价、无折扣 fail-closed、表达式逐维缩放与非法因子拒绝。
+- `service/uterroute_mirror_full_support_test.go`
+  - `TestUterRouteFullSupportLiveSnapshot20261211`：86 模型实时快照全量通过镜像门禁；69 次档位调用/13 个标签、46×6 分组等级、86×6 模型等级派生、2 时间乘子 + 2 时间选档的真实求值差异全部锁定，防止少档位/少分组/少时段。
+  - `TestUterRouteMirrorPriceViewCompletenessOnLiveSnapshot`、`TestUterRoutePricingRecordsWriteMirrorPriceView`：锁定 L2 镜像视图完整性、`mirror_price_view` 落库与④多档写入。
+- `model/pricing_channel_view_test.go`
+  - `TestUterRouteDisplayConsumesMirrorPriceView`：定价展示优先消费镜像视图；`fx_applied=true` 的非法视图禁止消费并回退旧字段。
 - `web/.../channel-pricing-panel.test.tsx`
   - 自动更新面板文案和折叠区快照与当前 UI 一致。
 
@@ -217,3 +248,78 @@ npx vitest run src/features/channel-settings src/features/pricing src/features/c
 | 落库 | 复核表、status、pricing_mode、规则、schedule、价格行 | 全部 billable；无重复渠道 |
 | 展示 | 定价页卡片、详情页、多语言 | 六价与角标正确 |
 | 更新 | 缩短间隔反复触发；完成后恢复 | 六价持续准确；模型边界不被破坏 |
+
+---
+
+## 7. 六维价格真值映射与实测验收（2026-12-11，优特-Claude/Claude-Basic）
+
+> 本节是 §3.1/§3.2「六价字段齐全」的可执行口径。六价各有**唯一真源**，任何展示层只能消费，不得自行生成第二份价格。
+
+### 7.1 六价字段与唯一来源（真相源 = `channel_model_pricing` 单行）
+
+以 `claude-opus-4-6` input（USD/1M）为例，模型行字段映射固定如下：
+
+| 业务价格 | 系统字段 | 真源 / 计算 | 验收值 |
+|---|---|---|---|
+| 官网原价 | `normalized_pricing.evidence[*]`（`source_type=vendor-official`） | 大模型官网单独获取，5 维（input/output/cache_read/cache_write/cache_write_1h）须 `VERIFIED` | $5 / $25 / $0.5 / $6.25 / $10 |
+| 渠道原价 | `normalized_pricing.channel_original_price` | 上游 `billing_expr` 首档系数原值（factor=1，不含分组倍率） | $5 |
+| 优特原价 | `normalized_pricing.card_original_price` | = 渠道原价（Uter-Claude/GPT 口径） | $5 |
+| 渠道售价 | `normalized_pricing.channel_price` | 渠道原价 × group_ratio ÷ USDExchangeRate | 5×0.9÷6.69 = $0.672646 |
+| 优特进价 | `purchase_pricing.pricing.billing_expr` | 渠道售价 × 充值成本率（1.0304），逐维缩放的表达式镜像 | 首档 0.7701046338×0.9 = $0.693094 |
+| 优特售价 | `internal_pricing.billing_expr` | 由 `settings.batch_pricing_config` 规则算得（本次固定倍率 0.3） | 首档 p×1.5 = $1.5 |
+
+**唯一性铁律**：价格规则唯一来源 = `settings.batch_pricing_config`（`basis`/`base_price_kind`/`mode`/`value`）。
+`ChannelPricingSchedule` 里的 `basis`/`mode`/`value` 是**死字段**（无任何代码消费），即使回显成默认值也不得据此判定价格错误；
+自动更新只消费 schedule 的 `enabled`、`*sync_interval_minutes`、`model_list_mode`、`review_mode`、`threshold_percent`。
+
+### 7.2 定价页卡片与详情页验收
+
+- 卡片：每行卡展示 5 维「优特售价」+ 5 维「优特原价」（卡片标签即任务口径的"优特/官方"），折扣角标 = `1 - value`（固定倍率 0.3 → -70%）。
+  逐模型自检：`优特售价[i] ÷ 优特原价[i] == value`，10/10 模型须精确一致。
+- 详情页：基础定价 5 维 + 分档定价表 + 按分组定价 + 上下文/最大输出/模态/知识截止/发布于/能力/供应商/类型/分组/端点/标签，缺一不可。
+- **多语言守卫**：卡片与详情页描述必须同口径——两者都用 `resolveLocalizedText(model.descriptions, i18n.language)` 解析全语种副本，
+  回退链必须包含后端已解析的单值 `description`。禁止详情页直接用 `model.description || vendor_description`（上游 raw 常为英文，会在中文界面露馅）。
+  回归锁：`web/src/features/pricing/__tests__/model-details-description-i18n.test.ts`。
+- 官网原价 `verification_status=NEEDS_REVIEW` / `freshness_state=STALE` 只表示证据刷新时效，若 `evidence[*].status` 全为 `VERIFIED` 则数值仍可用，不阻断创建。
+- **展示精度**：定价页「优特售价」与「官方/优特原价」一律走 `features/pricing/lib/price.ts` 与 `dynamic-price.ts` 的前端格式化器，
+  四舍五入到 **2 位小数**（`PRICING_DISPLAY_FRACTION_DIGITS = 2`），便于展示；这是纯展示层变化，后端存储、六价真值与计费金额保持原始精度不变。
+  **所有价格固定两位小数、不足补零**：`1 → $1.00`、`2.5 → $2.50`、`0 → $0.00`；`formatDisplayPriceNumber` 用 `toFixed(2)` 不再去尾零，
+  所有定价格式化器（含动态价、任务价、缓存价）统一传 `fixedFractionDigits: 2` + `abbreviate: false`；`cached-price-cell.tsx` 已删 `stripTrailingZeros`，
+  避免 `$0.00` 被二次压回 `$0`。极小非零价被抬到最小可见两位小数 `0.01`，避免把真实价格显示成免费；折扣/倍率仍只消费后端 comparison，不用展示价反算。
+  回归锁：`web/src/features/pricing/__tests__/price-display-precision.test.ts`。
+- **定价卡片价格网格布局**：`model-card.tsx` 动态价格网格（`data-testid=card-price-grid`）用
+  `gridTemplateColumns: max-content repeat(N, minmax(0, 1fr))`——等宽列 + 价格固定两位小数 + `tabular-nums` 使各列文本宽度一致，
+  列间可见空白才真正相等；表头 `max-w-[64px] break-words text-left` 保证长标题换行且与下方价格/折扣左对齐（**不是列宽相等、也不是 `space-between`**，
+  那两种会让可见空隙随标题/价格宽度变化而不等）。`minmax(0, 1fr)` 同时避免窄卡片下最小列宽总和溢出导致最后一列贴右边框；卡片左右各留 24px 对称内边距。
+  回归锁：`web/src/features/pricing/__tests__/model-cards.test.tsx` 的 `keeps equal-width columns and left-aligned headers for even visible gaps`。
+- **定价页价格行短标签**：定价卡片/详情页价格行的两行标签在中文界面显示 **「优特」**（来自原「优特售价」）与 **「原价」**（来自原「优特原价」），
+  用定价页专用 i18n key `Pricing short sale` / `Pricing short original`（7 份语言包齐备：zh 优特/原价、zh-TW 優特/原價、en Uter/Original 等），
+  只替换定价展示组件 `model-card.tsx` / `model-price-cell.tsx` / `cached-price-cell.tsx` / `price-with-official.tsx`。
+  渠道设置六价体系仍用原 key `Uter sale price` / `Uter original price`（「优特售价/优特原价」与「官网原价/渠道原价」并列的专有术语），不受此简化影响；`Uter sale price (1x)` 亦为独立 key 不动。
+
+### 7.3 自动更新实测边界（任务 #9）
+
+- 手动「立即更新」= `POST /api/channel-setting/<id>/model_pricing/schedule/run`；连续多次触发应全部 `COMPLETED` 且六价不变。
+  实测 4 次连跑：一次约 20–30s（受上游 `fetch_models` 耗时影响），价格零漂移。
+- `config drift: run invalidated: channel_price_policy,exchange_rate` 属**预期 fail-closed**，不是 bug：
+  当汇率 option（`USDExchangeRate`/`Price`）或上游计费分组在 run 冻结→发布窗口内真实变化时，run 记为 `BLOCKED/FETCH_SOURCE/POLICY`，
+  `recovery_action=RECREATE_RUN`，由下一个 tick 重建 run 恢复。禁止为"看起来成功"而关闭 drift 门禁。
+- 汇率版本只由持久化的 A/B 值摘要生成（`stableDigest("A=…|B=…")`），不得依赖 `USDExchangeRateUpdatedAt` 或全局 pricing epoch，
+  否则每次写价都会让 run 自我失效（已由 `TestPriceUpdateSnapshotIgnoresUnrelatedPricingEpochBumps` 锁定）。
+- 模型同步边界：`upstream` 允许随上游增删，`manual` 不自动加入范围外模型；「上游更新」先弹模型变更预览，
+  "暂无可处理的上游模型更新"是正常结果，不得据此认为同步失败。
+- 间隔边界：`0`=沿用全局；超过 `maxChannelPricingIntervalMinutes`（一年）拒绝（已由 batch-pricing 测试覆盖）。
+  运营参数填 10 分钟时，`official_sync_interval_minutes`/`channel_sync_interval_minutes` 均须落库 10，编辑页回显一致。
+
+### 7.4 并发会话风险（共享工作区）
+
+- `ChannelPricingSchedule` 是单个 option 内的 `channels{}` map。多会话并发写时，若一方持有过期快照整体覆盖，
+  会把另一方的 channel 条目冲掉（实测：创建写入的 2001/2002 曾被并发会话写 22/23 覆盖，导致编辑页回显默认值）。
+  排查方法：直接读 option 原始 JSON 的 `channels` 键集合，与 `channel_settings` 表实际渠道 id 对照。
+  恢复方法：在目标渠道编辑页重设同步策略与间隔 → 暂存 → 保存，使该 id 重新写入 map。
+- 有并发 `go build` / `vitest` 在跑时不要同时 `rebuild-all.sh`；观察 `ps` 与 `VERSION`，改前端源码后必须重建（否则 3000 仍加载旧 chunk）。
+
+### 7.5 本次实测记录
+
+参数文件 `Claude-Basic.xlsx` → 渠道 `Claude-Basic`（settings id 2002，type 1003，10 个 Anthropic 模型，status=1）。
+创建、六价、卡片角标、详情页维度、多语言、4 次自动更新均通过；修复详情页描述多语言 bug 并重建至 v1.11.77。
