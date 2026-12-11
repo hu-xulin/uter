@@ -127,7 +127,7 @@ WorkBuddy 的实现覆盖了方案的大部分骨架，且**质量方向正确**
 
 ### §8 统一价格比较引擎 — 后端达成，前端在阶段一
 
-- **8.1**：**符合**。路由已注册且鉴权（`router/api-router.go:52`，本次审计实测确认）；参数 channel_id/model/group/dimension/at 齐备、at 强制 RFC3339；返回结构与文档一致（dimensions 逐维 official/utter/ratio/status 全 string、badge visible/ratio/basis、verification/freshness/pricing_version）；金额为 `decimal.StringFixed(6)` 十进制字符串，JSON 无 float。
+- **8.1**：**符合**。路由已注册且鉴权（`router/api-router.go:52`，本次审计实测确认）；参数 channel_id/model/group/dimension/at 齐备、at 强制 RFC3339；返回结构与文档一致（dimensions 逐维 official/uter/ratio/status 全 string、badge visible/ratio/basis、verification/freshness/pricing_version）；金额为 `decimal.StringFixed(6)` 十进制字符串，JSON 无 float。
 - **8.2**：后端统一计算完成、H3 语义保持、逐维折扣详情进 API；**前端未消费**（discount-tag 仍本地算法）、逐维差异展示 UI 未落地。
 - **8.3**：明确处于**阶段一（影子比对）**且实现真实（两侧 ratio 比对、mismatch console.warn、NOT_COMPARABLE 记 skipped 不算通过）。**缺口**：影子仅 DEV+localStorage 开关、限 30 模型、差异只进控制台**无持久化/上报**——"修复全部差异后再切换"缺证据链；阶段二未开始（接口失败仍显示旧角标，符合阶段一要求）。
 

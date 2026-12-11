@@ -137,7 +137,7 @@ function backendTierComparison(
     if (!key) continue
     dimensions[`tier:${key}`] = {
       official: String(tier.usd),
-      utter: String(tier.usd * factorFor(direction)),
+      uter: String(tier.usd * factorFor(direction)),
       ratio,
       status: 'VERIFIED',
     }

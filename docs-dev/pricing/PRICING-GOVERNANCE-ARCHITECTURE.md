@@ -275,8 +275,8 @@ raw_value, normalized_value, raw_hash
 新增服务端接口 `GET /api/pricing/comparison?channel=&model=&group=&at=` 返回：
 
 ```
-{ model, channel, group, official_price, utter_price, ratio,
-  dimensions: { input: {official, utter, ratio}, output: {...}, cache_read: {...} },
+{ model, channel, group, official_price, uter_price, ratio,
+  dimensions: { input: {official, uter, ratio}, output: {...}, cache_read: {...} },
   basis: { tier_label, timezone, effective_at, source_versions },
   verification_status, freshness_status }
 ```

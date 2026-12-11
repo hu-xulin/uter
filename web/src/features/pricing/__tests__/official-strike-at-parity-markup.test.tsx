@@ -61,7 +61,7 @@ function comparisonFor(
     dimensions: {
       input: {
         official: '2.000000',
-        utter: (ratio * 2).toFixed(6),
+        uter: (ratio * 2).toFixed(6),
         ratio: ratioText,
         status: 'VERIFIED',
       },

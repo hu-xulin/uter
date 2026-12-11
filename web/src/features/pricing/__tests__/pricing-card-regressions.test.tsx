@@ -140,7 +140,7 @@ function backendComparisonForRatios(
   for (const key of keys) {
     dimensions[key] = {
       official: '1.000000',
-      utter: ratio,
+      uter: ratio,
       ratio,
       status: 'VERIFIED',
     }
@@ -167,7 +167,7 @@ function backendComparisonForTiers(
     if (!key) continue
     dimensions[`tier:${key}`] = {
       official: String(tier.usd),
-      utter: String(tier.usd * Number(ratio)),
+      uter: String(tier.usd * Number(ratio)),
       ratio,
       status: 'VERIFIED',
     }

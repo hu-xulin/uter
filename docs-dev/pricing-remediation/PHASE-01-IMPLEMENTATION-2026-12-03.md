@@ -16,7 +16,7 @@
 | 1.2 | 价格分类矩阵测试（五维：来源×形态×层级×方向×fail-closed） | 已实现 | `model/pricing_kind_contract_test.go`（新增 8954B） |
 | 1.3 | 写入主权守卫 `PriceWriteGuard` + 跨类检测 | 已实现 | `model/pricing_kind_contract.go` |
 | 1.4 | 静态守卫：监测模块不得写价格表、PriceKind 保持 string 兼容 | 已实现 | `service/pricing_write_sovereignty_guard_test.go`（新增 5396B） |
-| 1.5 | 倍率语义拆分（D2：upstream_group / user_group / account_discount / utter_sale 四 scope） | 已实现 | `model/pricing_ratio_scope.go`（新增 4430B） |
+| 1.5 | 倍率语义拆分（D2：upstream_group / user_group / account_discount / uter_sale 四 scope） | 已实现 | `model/pricing_ratio_scope.go`（新增 4430B） |
 | 1.6 | 倍率语义矩阵测试 + 跨层混用禁止 | 已实现 | `model/pricing_ratio_scope_test.go`（新增 3987B） |
 | 1.7 | 别名派生价标记（DERIVED_FROM_OFFICIAL + UNVERIFIED） | 已实现 | `model/channel_model_pricing.go`（+16 行）、`service/uterapi_catalog.go`（+6 行） |
 | 1.8 | 别名派生对照测试（派生带标记 / 原生不带标记） | 已实现 | `service/gpt_luna_official_price_governance_test.go`（+9 行） |

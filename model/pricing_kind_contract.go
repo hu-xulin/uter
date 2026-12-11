@@ -171,7 +171,7 @@ func (g PriceWriteGuard) StrictAllows(intent PriceWriteIntent) bool {
 
 // officialListingSourceTokens 是"厂商官方标价"来源的语义词表。判定必须同时
 // 满足：出现 official 词元，且每个词元都属于这个封闭词表。这样既能覆盖
-// official_api / official-list / vendor-official / utteroute-official-api 等
+// official_api / official-list / vendor-official / uteroute-official-api 等
 // 语义等价写法，又不会把 officialish-source、my-official_api-copy、
 // generic-official-upstream 之类伪装来源误判成官方标价。
 //
@@ -257,7 +257,7 @@ func GuardPriceWriteBySource(field, source, owner string) error {
 		return nil
 	}
 	// 官方标价源写成本/销售价是绝对禁止：即使来源同时命中 AUTO 自动派生前缀
-	// （如 utteroute-official-api），也不能借 PriceWriteGuard 的 AUTO 例外放行。
+	// （如 uteroute-official-api），也不能借 PriceWriteGuard 的 AUTO 例外放行。
 	// 该否决只依赖 field+source，与 owner 自报值无关。
 	return fmt.Errorf(
 		"cross-class price write rejected: official listing source %s cannot write field class %s",

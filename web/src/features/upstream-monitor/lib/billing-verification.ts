@@ -24,7 +24,7 @@ import type {
 
 export const BILLING_VERIFICATION_STATUS = {
   upstreamUsageVerified: 'UPSTREAM_USAGE_VERIFIED',
-  utterSettlementVerified: 'UTER_SETTLEMENT_VERIFIED',
+  uterSettlementVerified: 'UTER_SETTLEMENT_VERIFIED',
   purchaseCostVerified: 'PURCHASE_COST_VERIFIED',
   supplierInvoiceReconciled: 'SUPPLIER_INVOICE_RECONCILED',
 } as const
@@ -50,7 +50,7 @@ const LEVELS: ReadonlyArray<{
   {
     key: 'uter_settlement',
     labelKey: 'Uter settlement',
-    expected: BILLING_VERIFICATION_STATUS.utterSettlementVerified,
+    expected: BILLING_VERIFICATION_STATUS.uterSettlementVerified,
     blockedReason: 'Settled deduction voucher is missing',
   },
   {

@@ -150,7 +150,7 @@ describe('model cards', () => {
       dimensions: {
         cache_read: {
           official: '1.000000',
-          utter: '0.500000',
+          uter: '0.500000',
           ratio: '0.5',
           status: 'VERIFIED',
         },

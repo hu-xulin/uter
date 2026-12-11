@@ -334,7 +334,7 @@ export type PricingChannel = {
 
 export type PricingComparisonDimension = {
   official: string
-  utter: string
+  uter: string
   ratio?: string
   status: string
   source_type?: string

@@ -52,7 +52,7 @@ describe('per-image and tier ratios come only from backend dimensions', () => {
     const result = resultWith({
       per_image: {
         official: '0.003003',
-        utter: '0.002402',
+        uter: '0.002402',
         ratio,
         status: 'VERIFIED',
       },
@@ -64,7 +64,7 @@ describe('per-image and tier ratios come only from backend dimensions', () => {
 
   it('does not reuse an input dimension as a per-tier dimension', () => {
     const result = resultWith({
-      input: { official: '1', utter: '0.8', ratio: '0.8', status: 'VERIFIED' },
+      input: { official: '1', uter: '0.8', ratio: '0.8', status: 'VERIFIED' },
     })
     expect(backendVerifiedTierRatio(result, '1k')).toBeUndefined()
   })

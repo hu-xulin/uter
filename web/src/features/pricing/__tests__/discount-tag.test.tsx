@@ -234,7 +234,7 @@ describe('backend-only markup text', () => {
     dimensions: {
       input: {
         official: '1.000000',
-        utter: ratio ?? '',
+        uter: ratio ?? '',
         ratio,
         status: ratio ? 'VERIFIED' : 'UNVERIFIED',
       },

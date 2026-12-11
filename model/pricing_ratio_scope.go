@@ -76,7 +76,7 @@ var ratioScopeTable = map[RatioScope]RatioScopeInfo{
 }
 
 // ResolveRatioScope 把倍率使用场景名解析为明确 scope。
-// 已知场景：upstream_group / user_group / account_discount / utter_sale。
+// 已知场景：upstream_group / user_group / account_discount / uter_sale。
 // 未知场景 fail-closed 返回 RatioScopeUnknown，调用方不得继续计算。
 func ResolveRatioScope(useCase string) RatioScopeInfo {
 	switch strings.ToLower(strings.TrimSpace(useCase)) {
@@ -86,7 +86,7 @@ func ResolveRatioScope(useCase string) RatioScopeInfo {
 		return ratioScopeTable[RatioScopeUserGroup]
 	case "account_discount", "recharge_discount":
 		return ratioScopeTable[RatioScopeAccountDiscount]
-	case "utter_sale", "sale", "markup":
+	case "uter_sale", "sale", "markup":
 		return ratioScopeTable[RatioScopeUterSale]
 	default:
 		return RatioScopeInfo{Scope: RatioScopeUnknown, Layer: "unknown", Direction: "unknown", Repeatable: false}

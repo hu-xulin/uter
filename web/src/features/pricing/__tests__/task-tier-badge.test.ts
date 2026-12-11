@@ -50,7 +50,7 @@ describe('task tier and dynamic dimensions use backend comparison only', () => {
       const result = resultWith({
         [dimension]: {
           official: '1',
-          utter: '0.8',
+          uter: '0.8',
           ratio: '0.8',
           status: 'VERIFIED',
         },
@@ -61,7 +61,7 @@ describe('task tier and dynamic dimensions use backend comparison only', () => {
 
   it('never derives a tier ratio from a normal dimension', () => {
     const result = resultWith({
-      input: { official: '1', utter: '0.8', ratio: '0.8', status: 'VERIFIED' },
+      input: { official: '1', uter: '0.8', ratio: '0.8', status: 'VERIFIED' },
     })
     expect(backendVerifiedTierRatio(result, '720p')).toBeUndefined()
   })
@@ -70,7 +70,7 @@ describe('task tier and dynamic dimensions use backend comparison only', () => {
     const result = resultWith({
       'tier:720p': {
         official: '0.135135',
-        utter: '0.081081',
+        uter: '0.081081',
         ratio: '0.6',
         status: 'VERIFIED',
       },
@@ -84,7 +84,7 @@ describe('long cache write badge mapping', () => {
     const result = resultWith({
       cache_write_1h: {
         official: '8',
-        utter: '3.2',
+        uter: '3.2',
         ratio: '0.4',
         status: 'VERIFIED',
       },
@@ -96,7 +96,7 @@ describe('long cache write badge mapping', () => {
     const result = resultWith({
       cache_write_12h: {
         official: '8',
-        utter: '2.4',
+        uter: '2.4',
         ratio: '0.3',
         status: 'VERIFIED',
       },
@@ -108,7 +108,7 @@ describe('long cache write badge mapping', () => {
     const result = resultWith({
       cache_write: {
         official: '1',
-        utter: '0.8',
+        uter: '0.8',
         ratio: '0.8',
         status: 'VERIFIED',
       },

@@ -192,7 +192,7 @@ func TestCardOriginalPriceIsTheOnlyBadgeDenominator(t *testing.T) {
 	)
 	require.True(t, result.Badge.Visible)
 	assert.Equal(t, "2.000000", result.Dimensions["input"].Official)
-	assert.Equal(t, "1.800000", result.Dimensions["input"].Utter)
+	assert.Equal(t, "1.800000", result.Dimensions["input"].Uter)
 	assert.Equal(t, "card_original", result.Dimensions["input"].SourceType)
 	assert.Equal(t, "card_original", result.Basis.SourceVersions["comparison_basis"])
 }

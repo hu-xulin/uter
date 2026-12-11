@@ -43,7 +43,7 @@ func TestResolveRatioScopeMatrix(t *testing.T) {
 		{"用户别名", "token_group", RatioScopeUserGroup, "sale"},
 		{"账户折扣", "account_discount", RatioScopeAccountDiscount, "upstream"},
 		{"充值折扣", "recharge_discount", RatioScopeAccountDiscount, "upstream"},
-		{"销售倍率", "utter_sale", RatioScopeUterSale, "sale"},
+		{"销售倍率", "uter_sale", RatioScopeUterSale, "sale"},
 		{"大小写变体", "  USER_GROUP  ", RatioScopeUserGroup, "sale"},
 		{"未知场景", "mystery_ratio", RatioScopeUnknown, "unknown"},
 		{"空场景", "", RatioScopeUnknown, "unknown"},

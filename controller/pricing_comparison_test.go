@@ -210,7 +210,7 @@ func TestComputePricingComparisonCardOriginalIgnoresExternalTimeMultiplier(t *te
 	require.True(t, got.Badge.Visible)
 	assert.Equal(t, "0.8000", got.Badge.Ratio)
 	assert.Equal(t, "TOKEN_TIER", got.Badge.Basis)
-	require.NotEmpty(t, got.Dimensions["input"].Utter)
+	require.NotEmpty(t, got.Dimensions["input"].Uter)
 	assert.Equal(t, "0.8000", got.Dimensions["input"].Ratio)
 	assert.Equal(t, "0.8000", got.Dimensions["output"].Ratio)
 }

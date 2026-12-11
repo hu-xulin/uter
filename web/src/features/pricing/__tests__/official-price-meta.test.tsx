@@ -151,7 +151,7 @@ describe('官方价卡片来源状态与生效时间', () => {
     const staleComparison: PricingComparisonResult = {
       model: 'official-meta-model',
       dimensions: {
-        input: { official: '2', utter: '1', ratio: '0.5', status: 'STALE' },
+        input: { official: '2', uter: '1', ratio: '0.5', status: 'STALE' },
       },
       badge: { visible: false, basis: 'NOT_COMPARABLE' },
       verification_status: 'STALE',
@@ -178,7 +178,7 @@ describe('官方价卡片来源状态与生效时间', () => {
     const verifiedComparison: PricingComparisonResult = {
       model: 'official-meta-model',
       dimensions: {
-        input: { official: '2', utter: '1', ratio: '0.5', status: 'VERIFIED' },
+        input: { official: '2', uter: '1', ratio: '0.5', status: 'VERIFIED' },
       },
       badge: { visible: true, ratio: '0.5' },
       verification_status: 'VERIFIED',

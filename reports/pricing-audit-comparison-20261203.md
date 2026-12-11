@@ -55,8 +55,8 @@
 - **我方评级**：负面，认为"同义反复"——进入调用的前置条件已锁定 `bySource==true`，而守卫规则 3（`pricing_kind_contract.go:159-164`）恰好放行"AUTO + 自动来源 + 官方价写销售价"这一唯一组合，因此守卫**恒返回 allow**，不拦截任何原本可写路径。
 
 **本次对比独立核实**（读码）：
-- 生产真源 `IsAutoDerivedPricingSource`（`channel_model_pricing.go:1116-1128`）前缀集合 = `{uterroute-, bailian-, newapi-, newapi:, generic-, generic:, utterapi-, utterapi:, apiko-}`（全带分隔符）；
-- 守卫白名单 `autoDerivedPriceSource`（`pricing_kind_contract.go:127-134`）前缀集合 = 生产集合 ∪ `{newapi, bailian, utterroute, utterapi, batch, auto}`（含裸前缀）；
+- 生产真源 `IsAutoDerivedPricingSource`（`channel_model_pricing.go:1116-1128`）前缀集合 = `{uterroute-, bailian-, newapi-, newapi:, generic-, generic:, uterapi-, uterapi:, apiko-}`（全带分隔符）；
+- 守卫白名单 `autoDerivedPriceSource`（`pricing_kind_contract.go:127-134`）前缀集合 = 生产集合 ∪ `{newapi, bailian, uterroute, uterapi, batch, auto}`（含裸前缀）；
 - 守卫集合是生产真源的**超集**。
 
 **裁定**：**我方"同义反复"判定在事实层面成立，且更严格**。理由：既然 `bySource==true` 意味着 source 命中生产真源集合，而生产真源 ⊂ 守卫白名单，则守卫必然放行——在当前白名单配置下，该接线点**不可能**产生一次拒绝。对方 F18 其实也承认"守卫不会误拒合法同步（无行为回归）"，只是把它评级为正面进展。
