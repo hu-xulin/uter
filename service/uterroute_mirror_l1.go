@@ -25,6 +25,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/uter-ai/uter/model"
 	"github.com/uter-ai/uter/pkg/billingexpr"
 )
 
@@ -92,20 +93,32 @@ type UterRouteMirrorDimension struct {
 
 // UterRouteMirrorModelSpec 是一个模型的身份 + 模式 + 原语。
 type UterRouteMirrorModelSpec struct {
-	ModelName          string                      `json:"model_name"`
-	VendorID           int                         `json:"vendor_id,omitempty"`
-	OwnerBy            string                      `json:"owner_by,omitempty"`
-	Mode               UterRouteMirrorMode         `json:"mode"`
-	QuotaType          int                         `json:"quota_type"`
-	EnableGroups       []string                    `json:"enable_groups,omitempty"`
-	SupportedEndpoints []string                    `json:"supported_endpoints,omitempty"`
-	Dimensions         []UterRouteMirrorDimension  `json:"dimensions,omitempty"`
-	Expression         string                      `json:"expression,omitempty"`
-	ExpressionHash     string                      `json:"expression_hash,omitempty"`
-	ExpressionStatus   string                      `json:"expression_status,omitempty"`
-	TierLabels         []string                    `json:"tier_labels,omitempty"`
-	RecordVersion      string                      `json:"record_pricing_version,omitempty"`
-	RowPath            string                      `json:"row_path"`
+	ModelName          string                     `json:"model_name"`
+	VendorID           int                        `json:"vendor_id,omitempty"`
+	OwnerBy            string                     `json:"owner_by,omitempty"`
+	Mode               UterRouteMirrorMode        `json:"mode"`
+	QuotaType          int                        `json:"quota_type"`
+	EnableGroups       []string                   `json:"enable_groups,omitempty"`
+	SupportedEndpoints []string                   `json:"supported_endpoints,omitempty"`
+	Dimensions         []UterRouteMirrorDimension `json:"dimensions,omitempty"`
+	Expression         string                     `json:"expression,omitempty"`
+	ExpressionHash     string                     `json:"expression_hash,omitempty"`
+	ExpressionStatus   string                     `json:"expression_status,omitempty"`
+	TierLabels         []string                   `json:"tier_labels,omitempty"`
+	RecordVersion      string                     `json:"record_pricing_version,omitempty"`
+	RowPath            string                     `json:"row_path"`
+	// CardDisplayGroup 是上游定价页卡片实际展示的分组（规格 §3.1/§4.1）。
+	// 它是显式证据字段，不是从 group_ratio 本地推导的结果；只有命中已核验
+	// 上游卡片证据（当前仅 claude-fable-5=ccmax）且快照版本匹配时才写入。
+	// 缺失时留空，核验报告标 needs_review，绝不猜最小值。该字段只服务展示与
+	// 审计，不参与结算分组选择、金额生成或计费门禁。
+	CardDisplayGroup       string `json:"card_display_group,omitempty"`
+	CardDisplayGroupStatus string `json:"card_display_group_status,omitempty"`
+	// CardBillingKind 是该模型的卡片计费种类（计费形态 + 计量单位）。
+	// 它由真实上游字段与 AST 结构事实判定，用于在卡片上区分「按 token 计费的
+	// 图像模型」与「按 token 计费的文本模型」等形态差异。该字段只服务展示与
+	// 审计，不参与结算分组选择、金额生成或计费门禁。
+	CardBillingKind string `json:"card_billing_kind,omitempty"`
 }
 
 // Dimension 按维度键取原语；不存在时返回 Present=false。
@@ -121,8 +134,8 @@ func (spec UterRouteMirrorModelSpec) Dimension(key string) UterRouteMirrorDimens
 // UterRouteMirrorGroupPolicy 是设计 §5 的折扣模型：等级表覆盖、基础表兜底，
 // 两级回退，缺值 fail-closed。两张表键集合不同，缺一不可。
 type UterRouteMirrorGroupPolicy struct {
-	Levels     []string                    `json:"levels"`
-	BaseTable  map[string]float64          `json:"base_table"`
+	Levels     []string                      `json:"levels"`
+	BaseTable  map[string]float64            `json:"base_table"`
 	LevelTable map[string]map[string]float64 `json:"level_table"`
 }
 
@@ -166,11 +179,11 @@ func (rules UterRouteMirrorSelectionRules) IsUsable(group string) bool {
 // UterRouteMirrorL1 是 L1 规范层的完整产物：由 L0 快照一次解析得到，
 // 后续所有派生都只读本结构，不再回头解析原始 JSON。
 type UterRouteMirrorL1 struct {
-	Fingerprint string                        `json:"fingerprint"`
-	PricingVersion string                     `json:"pricing_version,omitempty"`
-	Models      []UterRouteMirrorModelSpec    `json:"models"`
-	Policy      UterRouteMirrorGroupPolicy    `json:"policy"`
-	Selection   UterRouteMirrorSelectionRules `json:"selection"`
+	Fingerprint    string                        `json:"fingerprint"`
+	PricingVersion string                        `json:"pricing_version,omitempty"`
+	Models         []UterRouteMirrorModelSpec    `json:"models"`
+	Policy         UterRouteMirrorGroupPolicy    `json:"policy"`
+	Selection      UterRouteMirrorSelectionRules `json:"selection"`
 }
 
 // Spec 按模型名取规范。
@@ -226,9 +239,49 @@ func BuildUterRouteMirrorL1(snapshot *UpstreamSnapshot) (UterRouteMirrorL1, erro
 		if err != nil {
 			return UterRouteMirrorL1{}, err
 		}
+		// 卡片展示分组是显式证据字段：只用已核验的上游卡片证据填充，
+		// 缺证据/版本漂移时留空并标 needs_review，禁止本地取最小倍率推导。
+		// 该字段只服务展示与审计，不改变 spec 的模式、原语或结算分组。
+		if group, status := UterRouteCardDisplayGroupFromSnapshot(snapshot, item.ModelName); status == DreamrouterCardGroupVerified {
+			spec.CardDisplayGroup = group
+			spec.CardDisplayGroupStatus = status
+		} else {
+			spec.CardDisplayGroupStatus = status
+		}
+		// 卡片计费种类：由真实上游字段与 AST 结构事实判定，用于在卡片上
+		// 区分计费形态（如「按 token 计费的图像模型」与「按 token 计费的
+		// 文本模型」）。纯展示元数据，不改变金额与结算分组。
+		spec.CardBillingKind = string(model.ClassifyCardBillingKind(model.CardBillingInput{
+			ModelName:   item.ModelName,
+			QuotaType:   item.QuotaType,
+			ModelPrice:  modelPriceOf(item),
+			BillingExpr: item.BillingExpr,
+		}))
 		l1.Models = append(l1.Models, spec)
 	}
 	return l1, nil
+}
+
+// canonicalUterRouteStringSet 把 L0 中按集合语义处理的数组归一为稳定顺序。
+// enable_groups / supported_endpoints 的顺序变化不代表业务变化：文档指纹在
+// L0 已按集合排序，L1/L2 必须同步，否则 MirrorSpec 与 MirrorPriceView 会把
+// 同一份上游快照的换序写成元数据抖动。
+func canonicalUterRouteStringSet(values []string) []string {
+	if len(values) == 0 {
+		return nil
+	}
+	out := append([]string(nil), values...)
+	sort.Strings(out)
+	unique := out[:0]
+	for _, value := range out {
+		if len(unique) == 0 || unique[len(unique)-1] != value {
+			unique = append(unique, value)
+		}
+	}
+	if len(unique) == 0 {
+		return nil
+	}
+	return unique
 }
 
 // buildUterRouteMirrorModelSpec 判别模式并抽取原语。模式判别顺序是 E → P → R：
@@ -243,8 +296,8 @@ func buildUterRouteMirrorModelSpec(item UpstreamModelRecord) (UterRouteMirrorMod
 		VendorID:           item.VendorID,
 		OwnerBy:            item.OwnerBy,
 		QuotaType:          item.QuotaType,
-		EnableGroups:       append([]string(nil), item.EnableGroups...),
-		SupportedEndpoints: append([]string(nil), item.SupportedEndpoints...),
+		EnableGroups:       canonicalUterRouteStringSet(item.EnableGroups),
+		SupportedEndpoints: canonicalUterRouteStringSet(item.SupportedEndpoints),
 		Expression:         strings.TrimSpace(item.BillingExpr),
 		RecordVersion:      strings.TrimSpace(item.PricingVersion),
 		RowPath:            "data[" + name + "]",
@@ -505,4 +558,15 @@ func BuildUterRouteMirrorDocument(snapshot *UpstreamSnapshot, l1 UterRouteMirror
 		document.ModeCounts[string(spec.Mode)]++
 	}
 	return document
+}
+
+// modelPriceOf 读取上游模型记录的固定价；指针为空时按 0 处理。
+//
+// 固定价只在 quota_type=1（按次绝对价）时参与计费种类判定，其余形态
+// 不受影响。
+func modelPriceOf(item UpstreamModelRecord) float64 {
+	if item.ModelPrice == nil {
+		return 0
+	}
+	return *item.ModelPrice
 }

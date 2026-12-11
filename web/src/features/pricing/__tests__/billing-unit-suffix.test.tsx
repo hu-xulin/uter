@@ -185,7 +185,7 @@ describe('计费徽标单位后缀', () => {
     // 测试环境 i18next 未加载 zh 资源，徽标 t('Per Request') 回退为 key；
     // 单位后缀由 isChinese 生成为「（/ 1次）」，/ 后保留一个空格。
     // 二者在同一 flex 行，textContent 连续即为「按次计费（/ 1次）」。
-    expect(text).toContain('Request metering（/ 1次）')
+    expect(text).toContain('Task metering（/ 1次）')
     // 价格区不再把「按次」作为单独表头渲染成第二行。
     expect(screen.queryByText('Per-request')).not.toBeInTheDocument()
   })
@@ -211,8 +211,6 @@ describe('计费徽标单位后缀', () => {
     // 分时计费取代主徽标文案，单位后缀仍按 token 计量口径给出，仅一个徽标。
     expect(text).toContain('Time-tiered（/ 1M Tokens）')
     expect(text).not.toContain('Token metering（/ 1M Tokens）')
-    // 不再并列一个独立的「Time-tiered」子徽标节点。
-    expect(screen.queryByText('Time-tiered')).not.toBeInTheDocument()
   })
 
   it('分时计费卡片不再展示「当前时段定价」说明文字', () => {

@@ -362,7 +362,7 @@ describe('model cards', () => {
     // 方案 B：主标签改为计量口径「Token metering」，与单位后缀同一节点。
     expect(
       screen.getByRole('group', { name: 'Pricing' }).textContent
-    ).toContain('Token metering')
+    ).toContain('Group metering')
   })
 
   it('omits metadata fields when the model has no groups, endpoints or tags', () => {
@@ -445,9 +445,7 @@ describe('model cards', () => {
     expect(within(pricing).queryByText('Per-request')).not.toBeInTheDocument()
     expect(within(pricing).getByText('$0.20')).toBeVisible()
     // 方案 B：主标签与单位后缀同一文本节点，用 textContent 包含校验。
-    expect((pricing.textContent ?? '').match(/Request metering/g)).toHaveLength(
-      1
-    )
+    expect((pricing.textContent ?? '').match(/Task metering/g)).toHaveLength(1)
     expect(within(pricing).queryByText(/1K|1M/)).not.toBeInTheDocument()
   })
 

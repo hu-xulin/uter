@@ -80,6 +80,11 @@ type Pricing struct {
 	SupportedEndpointTypes []constant.EndpointType `json:"supported_endpoint_types"`
 	BillingMode            string                  `json:"billing_mode,omitempty"`
 	BillingExpr            string                  `json:"billing_expr,omitempty"`
+	// CardBillingKind 是该模型的卡片计费种类（计费形态 + 计量单位）。
+	// 它让定价页卡片能区分「按 token 计费的图像模型」与「按 token 计费的
+	// 文本模型」等形态差异。纯展示元数据，由真实字段与 AST 结构事实判定，
+	// 不参与任何金额计算。
+	CardBillingKind string `json:"card_billing_kind,omitempty"`
 	// ExpressionStatus is the compiled status of BillingExpr. The frontend
 	// must not display a dynamic price when this is not EXECUTABLE, even if a
 	// stale coefficient would be parseable on the client.
@@ -2745,6 +2750,10 @@ func updatePricing() {
 				})
 			}
 		}
+		// 卡片计费种类：供定价页卡片区分计费形态（如「按 token 计费的图像
+		// 模型」与「按 token 计费的文本模型」）。纯展示元数据，由真实字段与
+		// AST 结构事实判定，不参与任何金额计算。
+		pricing.CardBillingKind = string(ClassifyCardBillingKindOfPricing(pricing))
 		pricingMap = append(pricingMap, pricing)
 	}
 

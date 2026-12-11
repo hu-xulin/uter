@@ -237,6 +237,11 @@ export type PricingModel = {
   billing_mode?: string
   /** Raw expression describing dynamic / tiered billing */
   billing_expr?: string
+  /**
+   * 卡片计费种类（后端权威判定）：同时表达「按什么单位计量」与「以什么
+   * 形态计费」。缺字段时前端按真实字段本地推导（见 lib/card-billing-kind）。
+   */
+  card_billing_kind?: string
   /** Backend compile status of the expression: EXECUTABLE / UNSUPPORTED / MISSING. */
   expression_status?: string
   /** AST-derived summary; the frontend must render from this, not a regex-extracted coefficient. */

@@ -19,6 +19,7 @@ For commercial licensing, please contact support@uter.ai
 import {
   SORT_OPTIONS,
   FILTER_ALL,
+  LEGACY_QUOTA_TYPE_KINDS,
   QUOTA_TYPES,
   ENDPOINT_TYPES,
   CONTEXT_SIZE_TAG_PATTERN,
@@ -33,7 +34,11 @@ import {
   compareBackendRatios,
   pricingComparisonKey,
 } from './backend-comparison'
-import { getBillingMetering, type BillingMeteringKind } from './billing-mode'
+import { getCardBilling } from './card-billing-kind'
+import {
+  cardBillingGroupOf,
+  toCardBillingGroupRepresentative,
+} from './card-billing-kinds'
 import {
   getCardExamplePrice,
   getDynamicPricingSummary,
@@ -96,57 +101,54 @@ export function filterByChannel(
 }
 
 /**
- * 单个模型是否命中某个定价类型筛选值（方案 B，2026-12-03 用户决策）。
+ * 单个模型是否命中某个定价类型筛选值（2026-12-11 用户决策）。
  *
- * 这是「侧栏计数 / 列表过滤 / 卡片徽标」的唯一判定入口，分类**互斥**：
- *   - `time-tiered` 命中 isTimePricing 的模型（分时收费单独成类）；
- *   - `second` 命中 videoSecond + audioSecond 并集（用户要求按秒视频/音频合并）；
- *   - `task` 为旧 URL 聚合桶，命中 image + 两种按秒的并集；
- *   - `token` 排除分时模型：分时模型的计量口径恒为 token，但徽标已改显
- *     「分时收费」，若仍计入按量收费就会出现一个模型两栏都有、徽标只一个；
- *   - 其余值按 BillingMeteringKind 字面量精确匹配。
+ * 这是「侧栏计数 / 列表过滤 / 卡片徽标」的唯一判定入口：筛选值就是
+ * `CardBillingKind`，与卡片徽标共用同一套计费种类判定，分类**互斥**：
+ * 一个模型只会命中一种计费种类，不会出现一栏两属。
+ *
+ * 旧 URL 值（token/request/image/second/time-tiered/task/videoSecond/
+ * audioSecond）按 `LEGACY_QUOTA_TYPE_KINDS` 展开为对应的新种类集合，
+ * 保证旧链接打开时仍能筛出正确的模型集合。
  *
  * 侧栏计数与 filterByQuotaType 必须共用本函数，杜绝计数/过滤双轨失配。
  */
-const SECOND_KINDS: ReadonlySet<BillingMeteringKind> = new Set([
-  'videoSecond',
-  'audioSecond',
-])
-const TASK_KINDS: ReadonlySet<BillingMeteringKind> = new Set([
-  'image',
-  'videoSecond',
-  'audioSecond',
-])
-
 export function matchesQuotaType(
   model: PricingModel,
   quotaType: string
 ): boolean {
   if (quotaType === QUOTA_TYPES.ALL) return true
-  const metering = getBillingMetering(model)
-  if (quotaType === QUOTA_TYPES.TIME_TIERED) return metering.isTimePricing
-  if (quotaType === QUOTA_TYPES.SECOND) return SECOND_KINDS.has(metering.kind)
-  if (quotaType === QUOTA_TYPES.TASK) return TASK_KINDS.has(metering.kind)
-  if (quotaType === QUOTA_TYPES.TOKEN) {
-    return metering.kind === 'token' && !metering.isTimePricing
-  }
-  // 旧 URL 的 videoSecond/audioSecond 字面量仍各自精确过滤，保持兼容。
-  return metering.kind === quotaType
+  const kind = getCardBilling(model).kind
+  // 同名合并后的显示组：组代表值匹配组内全部计费种类。例如「按秒收费」
+  // 同时命中 image_second / video_second / audio_second，计数与过滤同口径。
+  const group = cardBillingGroupOf(quotaType)
+  if (group) return (group.members as readonly string[]).includes(kind)
+  const legacyKinds = LEGACY_QUOTA_TYPE_KINDS[quotaType]
+  if (legacyKinds) return legacyKinds.includes(kind)
+  return kind === quotaType
 }
 
 /**
- * 归一化 URL 中的定价类型值：旧的按秒视频/音频值统一到合并后的 `second`。
- * 侧栏只展示一个「按秒收费」选项，旧链接打开时也必须选中该选项。
+ * 归一化 URL 中的定价类型值：旧值映射到它在侧栏中的代表选项。
+ *
+ * 侧栏只展示 9 个合并后的计费种类选项，旧链接与组内非代表 kind
+ * （video_second / audio_second / audio_call）打开时都必须选中组代表项，
+ * 否则选项列表里会出现「选不中」的空状态。
  */
 export function normalizeQuotaType(quotaType?: string): string {
   if (!quotaType) return QUOTA_TYPES.ALL
-  if (
-    quotaType === QUOTA_TYPES.VIDEO_SECOND ||
-    quotaType === QUOTA_TYPES.AUDIO_SECOND
-  ) {
-    return QUOTA_TYPES.SECOND
+  const legacyRepresentative: Record<string, string> = {
+    [QUOTA_TYPES.TOKEN]: QUOTA_TYPES.TOKEN_SINGLE,
+    [QUOTA_TYPES.REQUEST]: QUOTA_TYPES.TOKEN_CALL,
+    [QUOTA_TYPES.IMAGE]: QUOTA_TYPES.IMAGE_CALL,
+    [QUOTA_TYPES.SECOND]: QUOTA_TYPES.IMAGE_SECOND,
+    [QUOTA_TYPES.TIME_TIERED]: QUOTA_TYPES.TOKEN_TIME_GATED,
+    [QUOTA_TYPES.TASK]: QUOTA_TYPES.IMAGE_CALL,
+    [QUOTA_TYPES.LEGACY_VIDEO_SECOND]: QUOTA_TYPES.IMAGE_SECOND,
+    [QUOTA_TYPES.LEGACY_AUDIO_SECOND]: QUOTA_TYPES.IMAGE_SECOND,
   }
-  return quotaType
+  const mapped = legacyRepresentative[quotaType] ?? quotaType
+  return toCardBillingGroupRepresentative(mapped)
 }
 
 /** 按计量口径过滤模型，判定与侧栏计数共用 matchesQuotaType。 */

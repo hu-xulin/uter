@@ -21,7 +21,7 @@ import assert from 'node:assert/strict'
 import { describe, expect, test } from 'vitest'
 
 import { parseTiersFromExpr } from '../lib/billing-expr'
-import { getBillingModeLabelKey } from '../lib/billing-mode'
+import { getCardBilling } from '../lib/card-billing-kind'
 import {
   canDisplayDynamicPrice,
   getCardExamplePrice,
@@ -313,8 +313,9 @@ describe('task dynamic pricing', () => {
     assert.equal(hasTaskUsageSchema(secondsModel), true)
     assert.equal(isUnconfiguredTaskUsageModel(secondsModel), true)
     assert.equal(getDynamicPricingSummary(secondsModel, summaryOptions), null)
-    assert.equal(getBillingModeLabelKey(secondsModel), 'Task billing')
-    assert.equal(getBillingModeLabelKey(countModel), 'Task billing')
+    // 2026-12-11 起断言对象从已下线的旧徽标兼容层改为 12 种卡片计费种类。
+    assert.equal(getCardBilling(secondsModel).kind, 'token_ratio')
+    assert.equal(getCardBilling(countModel).kind, 'token_ratio')
   })
 
   test('does not mark configured task usage pricing as unconfigured', () => {
@@ -410,12 +411,13 @@ describe('task dynamic pricing', () => {
 
     assert.equal(hasTaskUsageSchema(model), false)
     assert.equal(isUnconfiguredTaskUsageModel(model), false)
-    assert.equal(getBillingModeLabelKey(model), 'Token-based')
+    assert.equal(getCardBilling(model).kind, 'token_ratio')
   })
 
   test('preserves all billing-mode badge states', () => {
+    // 2026-12-11 起断言对象从已下线的旧徽标兼容层改为 12 种卡片计费种类。
     assert.equal(
-      getBillingModeLabelKey(
+      getCardBilling(
         pricingModel({
           billing_mode: 'tiered_expr',
           billing_expr: 'tier("base", u("seconds") * 0.4)',
@@ -423,11 +425,11 @@ describe('task dynamic pricing', () => {
             seconds: { type: 'number', unit: 'second' },
           },
         })
-      ),
-      'Task billing'
+      ).kind,
+      'video_second'
     )
     assert.equal(
-      getBillingModeLabelKey(
+      getCardBilling(
         pricingModel({
           billing_mode: 'tiered_expr',
           billing_expr: 'tier("base", u("clips") * 0.05)',
@@ -435,11 +437,11 @@ describe('task dynamic pricing', () => {
             clips: { type: 'number', unit: 'count' },
           },
         })
-      ),
-      'Task billing'
+      ).kind,
+      'video_second'
     )
     assert.equal(
-      getBillingModeLabelKey(
+      getCardBilling(
         pricingModel({
           billing_mode: 'tiered_expr',
           billing_expr: 'tier("base", u("tokens") * 9.8 / 1000000)',
@@ -447,12 +449,12 @@ describe('task dynamic pricing', () => {
             tokens: { type: 'number', unit: 'token' },
           },
         })
-      ),
+      ).kind,
       // 方案 B：token 计量字段即使带 schema 也按量收费，不属任务计费。
-      'Token-based'
+      'token_single'
     )
     assert.equal(
-      getBillingModeLabelKey(
+      getCardBilling(
         pricingModel({
           billing_mode: 'tiered_expr',
           billing_expr: 'tier("base", u("units") * 0.14)',
@@ -460,24 +462,24 @@ describe('task dynamic pricing', () => {
             units: { type: 'number', unit: 'credit' },
           },
         })
-      ),
-      'Task billing'
+      ).kind,
+      'video_second'
     )
     assert.equal(
-      getBillingModeLabelKey(
+      getCardBilling(
         pricingModel({
           billing_mode: 'tiered_expr',
-          // 方案 B：仅峰谷时段表达式映射到旧 Dynamic Pricing 徽标键。
+          // 方案 B：仅峰谷时段表达式映射到分时计费种类。
           billing_expr:
             'hour("Asia/Shanghai") >= 9 && hour("Asia/Shanghai") < 18 ? tier("peak", p * 3 + c * 8) : tier("off", p * 1.5 + c * 4)',
         })
-      ),
-      'Dynamic Pricing'
+      ).kind,
+      'token_time_gated'
     )
-    assert.equal(getBillingModeLabelKey(pricingModel({})), 'Token-based')
+    assert.equal(getCardBilling(pricingModel({})).kind, 'token_ratio')
     assert.equal(
-      getBillingModeLabelKey(pricingModel({ quota_type: 1 })),
-      'Per Request'
+      getCardBilling(pricingModel({ quota_type: 1 })).kind,
+      'token_call'
     )
   })
 

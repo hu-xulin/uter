@@ -114,6 +114,7 @@ const cases: UnitCase[] = [
     model: {
       id: 3,
       model_name: 'wan2.7-image-pro',
+      category: 'image',
       quota_type: 1,
       model_ratio: 0,
       completion_ratio: 0,
@@ -124,7 +125,7 @@ const cases: UnitCase[] = [
       },
     } as unknown as PricingModel,
     official: { official_price_per_request: 0.072 },
-    expectedSuffix: 'Request metering（/ 1次）',
+    expectedSuffix: 'Image metering（/ 1张 图片）',
     forbiddenText: 'Per-request',
   },
   {
@@ -132,12 +133,13 @@ const cases: UnitCase[] = [
     model: {
       id: 4,
       model_name: 'gemini-3.1-flash-image-preview',
+      category: 'image',
       quota_type: 1,
       model_ratio: 0,
       model_price: 0.0755,
       enable_groups: ['default'],
     } as unknown as PricingModel,
-    expectedSuffix: 'Request metering（/ 1次）',
+    expectedSuffix: 'Image metering（/ 1张 图片）',
     forbiddenText: 'Per-request',
   },
 ]

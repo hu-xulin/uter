@@ -132,14 +132,13 @@ describe('pricing controls', () => {
     expect(screen.getByRole('button', { name: /^Vendor A\s*2$/ })).toBeVisible()
     expect(screen.getByRole('button', { name: /^Vendor B\s*1$/ })).toBeVisible()
     expect(screen.getByRole('button', { name: /^Chat\s*2$/i })).toBeVisible()
+    // base 与 task-model（无表达式）都属倍率按量收费；image-model（quota_type=1）
+    // 属通用按次收费。
     expect(
-      screen.getByRole('button', { name: /^Token metering\s*1$/ })
+      screen.getByRole('button', { name: /^Group metering\s*2$/ })
     ).toBeVisible()
     expect(
-      screen.getByRole('button', { name: /^Request metering\s*1$/ })
-    ).toBeVisible()
-    expect(
-      screen.getByRole('button', { name: /^Second metering\s*1$/ })
+      screen.getByRole('button', { name: /^Task metering\s*1$/ })
     ).toBeVisible()
 
     rerender(
@@ -157,13 +156,12 @@ describe('pricing controls', () => {
     expect(screen.queryByRole('button', { name: /^Vendor B\s*1$/ })).toBeNull()
     expect(screen.getByRole('button', { name: /^Chat\s*1$/i })).toBeVisible()
     expect(screen.queryByRole('button', { name: /^Video/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Token metering/ })).toBeNull()
     expect(
-      screen.getByRole('button', { name: /^Request metering\s*1$/ })
-    ).toBeVisible()
-    expect(
-      screen.queryByRole('button', { name: /^Second metering \(video\)/ })
+      screen.queryByRole('button', { name: /^Group metering/ })
     ).toBeNull()
+    expect(
+      screen.getByRole('button', { name: /^Task metering\s*1$/ })
+    ).toBeVisible()
   })
 
   // 「所有…」chip 的徽标统一表示该分区的**可选项数量**（渠道数、厂商数、
@@ -237,10 +235,15 @@ describe('pricing controls', () => {
     ).toBeVisible()
     // 标签数：目录里实际出现的 3 个标签
     expect(screen.getByRole('button', { name: /^All Tags\s*3$/ })).toBeVisible()
-    // 计费类型与端点类型当前都只有 3 个可选项，两个分区各有一枚「所有类型」。
+    // 3 个模型只命中 2 种计费种类：base 与 video（无表达式）都属倍率按量收费，
+    // image（quota_type=1）属图像按张收费。
+    expect(
+      screen.getAllByRole('button', { name: /^All Types\s*2$/ })
+    ).toHaveLength(1)
+    // 端点类型分区另有 1 个可选项（openai / image-generation / openai-video）。
     expect(
       screen.getAllByRole('button', { name: /^All Types\s*3$/ })
-    ).toHaveLength(2)
+    ).toHaveLength(1)
   })
 
   it('changes the token unit and keeps the selected unit pressed when clicked again', async () => {

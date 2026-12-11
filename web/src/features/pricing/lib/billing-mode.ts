@@ -115,36 +115,3 @@ export function getBillingMetering(model: PricingModel): BillingMetering {
 
   return { kind: 'token', isTimePricing }
 }
-
-/* ------------------------------------------------------------------ */
-/* 兼容层：旧徽标键即将被 ModelBillingModeBadge 的计量口径取代，但     */
-/* dynamic-price 的历史单测仍直接断言旧键，保留映射避免无依据改动测试。 */
-/* ------------------------------------------------------------------ */
-
-export type BillingModeLabelKey =
-  | 'Per Request'
-  | 'Dynamic Pricing'
-  | 'Token-based'
-  | 'Task billing'
-
-/** 由计量口径推导旧徽标键，供尚未迁移的调用方使用。 */
-export function toLegacyBillingModeLabelKey(
-  metering: BillingMetering
-): BillingModeLabelKey {
-  if (metering.isTimePricing) return 'Dynamic Pricing'
-  if (metering.kind === 'request') return 'Per Request'
-  if (
-    metering.kind === 'image' ||
-    metering.kind === 'videoSecond' ||
-    metering.kind === 'audioSecond'
-  ) {
-    return 'Task billing'
-  }
-  return 'Token-based'
-}
-
-export function getBillingModeLabelKey(
-  model: PricingModel
-): BillingModeLabelKey {
-  return toLegacyBillingModeLabelKey(getBillingMetering(model))
-}
