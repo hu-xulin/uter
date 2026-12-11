@@ -490,7 +490,7 @@ func pricingReleaseForCandidate(
 		ModelScope:         string(scopeRaw),
 		ModelSetHash:       modelSetHash,
 		PricingDataHash:    pricingDataHash,
-		ModelSnapshot:      string(snapshotRaw),
+		ModelSnapshot:      model.EncodePricingSnapshot(string(snapshotRaw)),
 		SourceVersions:     string(sourceRaw),
 		RuleVersions:       string(ruleVersionsRaw),
 		FXVersion:          input.FXVersion,

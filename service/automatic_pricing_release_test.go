@@ -255,6 +255,89 @@ func TestDiffAndRollbackAutomaticPricingVersion(t *testing.T) {
 	assert.Equal(t, firstID, views[0].RolledBackFrom)
 }
 
+func TestRollbackAutomaticPricingVersionWithCompressedSnapshot(t *testing.T) {
+	setupBatchPricingDB(t)
+	resetAutomaticVersionOptions(t)
+	channelID := 73
+	_, err := CommitAutomaticPricingVersion(
+		channelID, "v1", "", "", automaticVersionRecords(t, channelID, "model-a", "compressed-source"), []string{"model-a"})
+	require.NoError(t, err)
+	views, err := ListAutomaticPricingReleases(channelID, 0)
+	require.NoError(t, err)
+	require.Len(t, views, 1)
+	firstID := views[0].ReleaseID
+
+	// The freshly written release must store its snapshot compressed.
+	first, err := model.GetPricingRelease(channelID, firstID)
+	require.NoError(t, err)
+	require.NotEmpty(t, first.ModelSnapshot)
+	plain, err := model.DecodePricingSnapshot(first.ModelSnapshot)
+	require.NoError(t, err)
+	assert.Contains(t, plain, `"records"`)
+
+	// Mutate prices forward, then roll back to the compressed-snapshot target.
+	baseV2, baseV2Err := CaptureUterRoutePricingBase(channelID)
+	require.NoError(t, baseV2Err)
+	secondRecords := automaticVersionRecords(t, channelID, "model-a", "generic-second")
+	secondRecords[0].InternalPricing = `{"mode":"per_1m_token","input_per_million_usd":0.5,"output_per_million_usd":0.5,"source":"generic-second"}`
+	_, err = CommitAutomaticPricingVersion(channelID, "v2", "", baseV2, secondRecords, []string{"model-a"})
+	require.NoError(t, err)
+
+	base, baseErr := CaptureUterRoutePricingBase(channelID)
+	require.NoError(t, baseErr)
+	require.NoError(t, RollbackAutomaticPricingVersion(channelID, firstID, base))
+
+	rows, listErr := model.ListChannelModelPricing(channelID)
+	require.NoError(t, listErr)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "model-a", rows[0].ModelName)
+	assert.Contains(t, rows[0].InternalPricing, "0.8", "compressed target snapshot must restore its price")
+
+	// The rollback release itself must also be compressed, so rolling back
+	// repeatedly never degrades the ledger back to plaintext snapshots.
+	newViews, err := ListAutomaticPricingReleases(channelID, 0)
+	require.NoError(t, err)
+	require.NotEmpty(t, newViews[0].RolledBackFrom)
+	rollbackRow, err := model.GetPricingRelease(channelID, newViews[0].ReleaseID)
+	require.NoError(t, err)
+	assert.Contains(t, rollbackRow.ModelSnapshot, "UTFZ1:", "rollback must preserve compressed snapshot storage")
+}
+
+func TestRollbackAutomaticPricingVersionWithLegacyPlaintextSnapshot(t *testing.T) {
+	setupBatchPricingDB(t)
+	resetAutomaticVersionOptions(t)
+	channelID := 74
+	_, err := CommitAutomaticPricingVersion(
+		channelID, "v1", "", "", automaticVersionRecords(t, channelID, "model-a", "legacy-source"), []string{"model-a"})
+	require.NoError(t, err)
+	views, err := ListAutomaticPricingReleases(channelID, 0)
+	require.NoError(t, err)
+	require.Len(t, views, 1)
+	firstID := views[0].ReleaseID
+
+	// Simulate a historical row written before compression existed: decode the
+	// real (complete) snapshot and write it back as plaintext.
+	written, err := model.GetPricingRelease(channelID, firstID)
+	require.NoError(t, err)
+	plain, err := model.DecodePricingSnapshot(written.ModelSnapshot)
+	require.NoError(t, err)
+	require.Contains(t, plain, `"records"`)
+	// UpdateColumn bypasses the immutability GORM callbacks: this test fixture
+	// intentionally simulates a row written before compression existed.
+	require.NoError(t, model.DB.Model(&model.PricingRelease{}).
+		Where("release_id = ?", firstID).
+		UpdateColumn("model_snapshot", plain).Error)
+
+	base, baseErr := CaptureUterRoutePricingBase(channelID)
+	require.NoError(t, baseErr)
+	require.NoError(t, RollbackAutomaticPricingVersion(channelID, firstID, base))
+
+	rows, listErr := model.ListChannelModelPricing(channelID)
+	require.NoError(t, listErr)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "model-a", rows[0].ModelName)
+}
+
 func automaticVersionCheckByName(checks []PricingVersionCheck, name string) PricingVersionCheck {
 	for _, check := range checks {
 		if check.Name == name {

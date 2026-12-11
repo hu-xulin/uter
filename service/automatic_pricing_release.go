@@ -380,12 +380,15 @@ func RollbackAutomaticPricingVersion(channelID int, targetReleaseID string, curr
 		return errors.New("cannot roll back to a failed release")
 	}
 	// A rollback target with no row snapshot cannot restore prices; refuse
-	// rather than silently changing only the ledger.
+	// rather than silently changing only the ledger. The snapshot may be stored
+	// compressed; decode first so both legacy plaintext and compressed rows are
+	// rollbackable. A corrupt compressed value fails closed here.
 	var snapshot struct {
 		Records []model.ChannelOfficialPricingRecord `json:"records"`
 	}
-	if strings.TrimSpace(target.ModelSnapshot) == "" ||
-		common.UnmarshalJsonStr(target.ModelSnapshot, &snapshot) != nil || len(snapshot.Records) == 0 {
+	plainSnapshot, decodeErr := model.DecodePricingSnapshot(target.ModelSnapshot)
+	if strings.TrimSpace(target.ModelSnapshot) == "" || decodeErr != nil ||
+		common.UnmarshalJsonStr(plainSnapshot, &snapshot) != nil || len(snapshot.Records) == 0 {
 		return errors.New("target release has no restorable price snapshot")
 	}
 	version := fmt.Sprintf("rollback-%s-%d", targetReleaseID, time.Now().Unix())
