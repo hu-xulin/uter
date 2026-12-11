@@ -601,6 +601,32 @@ test.each(uterApiKeyCases)(
 
 // ── 创建态：提交成功 / 部分价格失败 / 服务端异常 / created=0 ─────
 
+// 品牌渠道共用创建分支：创建成功提示必须跟随实际品牌，不能写死 Uter-API。
+// 回归于「优特-Claude」创建成功却提示「Uter-API channel created」。
+test.each([
+  [/Uter-Claude.*#1003/i, 'Claude Standard', 'Uter-Claude'],
+  [/Uter-GPT.*#1004/i, 'Codex Standard', 'Uter-GPT'],
+])(
+  '%s 创建成功提示使用自身品牌名而非写死的 Uter-API',
+  async (option, group, brand) => {
+    const user = userEvent.setup()
+    mocks.postSpy.mockResolvedValue({
+      data: { success: true, data: { created: 1, channels: [] } },
+    } as never)
+    render(<WizardHarness client={mocks.client} />)
+    await user.click(await screen.findByRole('option', { name: option }))
+    await pickGroup(user, group as string)
+    typeKeys('sk-ok')
+
+    await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
+    await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(`${brand} channel created`)
+    )
+  }
+)
+
 test('Uter-API 创建成功：提示成功并关闭抽屉', async () => {
   const user = userEvent.setup()
   mocks.postSpy.mockResolvedValue({

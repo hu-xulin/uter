@@ -67,7 +67,7 @@ export function sixPriceColumnI18nKey(
   return SIX_PRICE_KEYS[column]
 }
 
-/** 是否使用优特-Router 专属六列预览布局（五类价格 + 折扣比例；只影响列顺序，不影响命名）。 */
+/** 是否使用优特-Router 专属六列预览布局（五类价格 + 渠道折扣；只影响列顺序，不影响命名）。 */
 export function usesRouterPriceNames(channelType?: number | null): boolean {
   return channelType === CHANNEL_TYPE_UTER_ROUTE
 }

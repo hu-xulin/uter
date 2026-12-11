@@ -147,6 +147,37 @@ export function toWizardStep(
   return 'connection'
 }
 
+/**
+ * Whether the read-only price-preview request should run for the create wizard.
+ *
+ * The wizard writes WIZARD_STEP_IDS values ('connection' / 'pricing' / ...) into
+ * configurationSection; the old internal names 'pricing_fetch' / 'pricing_config'
+ * are never produced by step navigation. Gating the preview on the literal
+ * 'pricing_fetch' therefore left the six-price table permanently empty in the
+ * create wizard. Selecting models in "Connection & Models" must make the
+ * preview data available immediately, so both the connection and pricing steps
+ * are eligible once at least one model is selected.
+ */
+export function shouldFetchCreatePricePreview(
+  section: ChannelConfigurationSection,
+  hasModels: boolean
+): boolean {
+  if (!hasModels) return false
+  const step = toWizardStep(section)
+  return step === 'connection' || step === 'pricing'
+}
+
+/**
+ * Whether the read-only saved-channel price-preview request should run in the
+ * edit wizard. Edit mode resolves credentials server-side and must only fetch
+ * once the operator reaches the pricing step; other steps never preview.
+ */
+export function shouldFetchSavedPricePreview(
+  section: ChannelConfigurationSection
+): boolean {
+  return toWizardStep(section) === 'pricing'
+}
+
 export function isWizardStep(
   section: ChannelConfigurationSection
 ): section is WizardStepId {

@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { Label } from '@/components/ui/label'
 
 import { getUterAPIPricePreview } from '../api'
-import { usesSixPricePreview } from '../constants'
+import { CHANNEL_TYPES, usesSixPricePreview } from '../constants'
 import { filterPricingRowsToSelectedModels } from '../lib/model-mapping-validation'
 import {
   PricePreviewTable,
@@ -83,32 +83,45 @@ export function UterApiPricePreview({
     return filterPricingRowsToSelectedModels(rows, models)
   }, [query.data?.data?.items, models])
 
-  let body: React.ReactNode
+  // 表头不随数据状态消失：五个优特渠道在「价格与定价」里必须先看到完整列
+  // 口径。状态提示只作为补充信息放在表格上方，绝不替代表格本身。
+  let notice: React.ReactNode
   if (!active) {
-    body = (
+    notice = (
       <p className='text-muted-foreground text-sm'>
         {t('Choose a billing group to preview its prices.')}
       </p>
     )
   } else if (query.isFetching) {
-    body = <p className='text-muted-foreground text-sm'>{t('Loading...')}</p>
+    notice = <p className='text-muted-foreground text-sm'>{t('Loading...')}</p>
   } else if (query.isError) {
-    body = (
+    notice = (
       <p className='text-muted-foreground rounded-lg border border-dashed p-4 text-sm'>
         {t('Could not preview prices for this group.')}
       </p>
     )
   } else if (items.length === 0) {
-    body = (
+    notice = (
       <p className='text-muted-foreground rounded-lg border border-dashed p-4 text-sm'>
         {t('No published prices for this group.')}
       </p>
     )
-  } else if (usesSixPricePreview(channelType)) {
-    body = <SixPricePreviewTable items={items} channelType={channelType} />
   } else {
-    body = <PricePreviewTable items={items} />
+    notice = null
   }
+  const table = usesSixPricePreview(channelType) ? (
+    <SixPricePreviewTable items={items} channelType={channelType} />
+  ) : (
+    <PricePreviewTable items={items} />
+  )
+
+  // The preview is shared by the Uter-API / Uter-Router / Uter-Claude / Uter-GPT
+  // brands. Name the catalogue after the channel actually being configured:
+  // hardcoding "Uter-API" made the 优特-Claude wizard claim it was reading the
+  // Uter-API catalogue, even though these are distinct channels.
+  const catalogBrand = t(
+    CHANNEL_TYPES[channelType as keyof typeof CHANNEL_TYPES] ?? 'Uter-API'
+  )
 
   const preview = query.data?.data
   // An operator can select a model that the upstream catalogue does not price
@@ -117,7 +130,7 @@ export function UterApiPricePreview({
   // otherwise the operator cannot tell why a selected model has no price.
   // 只有在目录价格真正加载成功后，缺价警告才有意义。加载中 / 失败时 items
   // 为空或为旧值，若照常计算会把全部选中模型误判成「无价」，给用户错误信号
-  // （编辑器刚打开、上游尚未返回时尤其明显）。与 body 的状态分支保持同一门禁。
+  // （编辑器刚打开、上游尚未返回时尤其明显）。与 notice 的状态分支保持同一门禁。
   const priceCatalogReady =
     !query.isFetching && !query.isError && query.data?.data != null
   const selectedNames = new Set(
@@ -141,7 +154,8 @@ export function UterApiPricePreview({
         <Label>{t('Fetched prices')}</Label>
         <p className='text-muted-foreground text-sm'>
           {t(
-            'Official and channel prices from the Uter-API catalog for the selected group.'
+            'Official and channel prices from the {{channel}} catalog for the selected group.',
+            { channel: catalogBrand }
           )}
         </p>
         {preview ? (
@@ -160,7 +174,8 @@ export function UterApiPricePreview({
           </>
         ) : null}
       </div>
-      {body}
+      {notice}
+      {table}
     </section>
   )
 }

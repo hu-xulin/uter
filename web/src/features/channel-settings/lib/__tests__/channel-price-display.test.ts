@@ -137,6 +137,25 @@ describe('isUterRouteChannelQuote', () => {
     expect(isUterRouteChannelQuote(quote('DERIVED_FROM_RATIOS', 'uterroute-ratio-reference'))).toBe(false)
     expect(isUterRouteChannelQuote(undefined)).toBe(false)
   })
+
+  test('带 channel_price_tiers 的行以 CHANNEL_CATALOG basis 下发也必须识别', () => {
+    // 根因回归：gemini-3.1-flash-lite/gemini-uc 等 needs_review 分组行带
+    // channel_price_tiers，后端 channelUpstreamQuote 走 quoteFromTier 生成
+    // basis=CHANNEL_CATALOG + source=uterroute-ratio-reference。旧判据只认
+    // CHANNEL_DISCOUNT，导致④渠道售价显示「不可用」而⑤优特进价有值。
+    for (const source of [
+      'uterroute-expression',
+      'uterroute-ratio-reference',
+      'uterroute-historical-snapshot',
+      'uterroute-official-api',
+    ]) {
+      expect(isUterRouteChannelQuote(quote('CHANNEL_CATALOG', source))).toBe(true)
+    }
+    // 倍率推导回落仍是 CHANNEL_CATALOG，但 source 不在白名单，不得放行。
+    expect(isUterRouteChannelQuote(quote('CHANNEL_CATALOG', 'uterroute-official'))).toBe(false)
+    // 普通供应商的 CHANNEL_CATALOG 不因 basis 放开而被误判为 Uter-Router。
+    expect(isUterRouteChannelQuote(quote('CHANNEL_CATALOG', 'some-other-provider'))).toBe(false)
+  })
 })
 
 describe('canDisplayChannelPrice', () => {
@@ -206,11 +225,26 @@ describe('canDisplayChannelPrice', () => {
         upstream_quote: quote('CHANNEL_DISCOUNT', 'uterroute-expression'),
       })
     ).toBe(true)
+    // 真实案例：gemini-3.1-flash-lite/gemini-uc 带 channel_price_tiers，
+    // 后端以 CHANNEL_CATALOG + uterroute-ratio-reference 下发，仍需展示④。
+    expect(
+      canDisplayChannelPrice({
+        pricing_status: 'needs_review',
+        upstream_quote: quote('CHANNEL_CATALOG', 'uterroute-ratio-reference'),
+      })
+    ).toBe(true)
     // 无 source 标记的普通 CHANNEL_DISCOUNT 仍然需要人工复核。
     expect(
       canDisplayChannelPrice({
         pricing_status: 'needs_review',
         upstream_quote: quote('CHANNEL_DISCOUNT'),
+      })
+    ).toBe(false)
+    // 非白名单来源的 CHANNEL_CATALOG 仍不得放行（防误伤普通供应商）。
+    expect(
+      canDisplayChannelPrice({
+        pricing_status: 'needs_review',
+        upstream_quote: quote('CHANNEL_CATALOG', 'some-other-provider'),
       })
     ).toBe(false)
   })

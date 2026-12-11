@@ -81,7 +81,22 @@ const UTERROUTE_CHANNEL_QUOTE_SOURCES = new Set([
 export function isUterRouteChannelQuote(
   quote: ChannelUpstreamQuoteView | undefined | null
 ): boolean {
-  if (!quote || quote.price_basis !== 'CHANNEL_DISCOUNT') return false
+  if (!quote) return false
+  // Uter-Router 的真实渠道报价会以两种 basis 下发，取决于该行是否带
+  // channel_price_tiers：
+  //   - 有 tiers（含 gemini-3.1-flash-lite 等 needs_review 分组行）：后端
+  //     channelUpstreamQuote 走 quoteFromTier，basis=CHANNEL_CATALOG；
+  //   - 无 tiers 的单档行：basis=CHANNEL_DISCOUNT。
+  // 两者都代表上游按分组倍率算出的真实 ChannelPrice，needs_review 只表示
+  // 计费授权未定，不代表报价不存在；若只认 CHANNEL_DISCOUNT，这类行会在
+  // ④渠道售价显示「不可用」而⑤优特进价仍有值，造成同列不一致。
+  // 必须叠加 source 白名单，避免把普通供应商的 CHANNEL_CATALOG 误放行。
+  if (
+    quote.price_basis !== 'CHANNEL_DISCOUNT' &&
+    quote.price_basis !== 'CHANNEL_CATALOG'
+  ) {
+    return false
+  }
   return UTERROUTE_CHANNEL_QUOTE_SOURCES.has(
     (quote.source ?? '').trim().toLowerCase()
   )

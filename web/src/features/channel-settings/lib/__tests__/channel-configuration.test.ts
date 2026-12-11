@@ -26,7 +26,12 @@ import {
   CHANNEL_TYPE_UTER_CLAUDE,
   CHANNEL_TYPE_UTER_GPT,
 } from '../../constants'
-import { providerTargetFromChannelType } from '../channel-configuration'
+import {
+  providerTargetFromChannelType,
+  shouldFetchCreatePricePreview,
+  shouldFetchSavedPricePreview,
+  type ChannelConfigurationSection,
+} from '../channel-configuration'
 
 const CHANNEL_TYPE_OPENAI = 1
 
@@ -76,3 +81,101 @@ test('channel 1256 Uter-Router type restores to the managed route target', () =>
   expect(target).toEqual({ kind: 'uterroute' })
   expect(target.kind === 'uterroute').toBe(true)
 })
+
+// 六价预览触发时机回归：六步向导写入的 section 是 WIZARD_STEP_IDS
+// ('connection'/'pricing'/...)，不再是旧的 'pricing_fetch'。旧门槛让
+// price-preview 从未被调用、创建态六价表恒只有表头；且在「连接与模型」
+// 选完模型后必须立即可用。矩阵覆盖 section 来源、有无模型、两类向导。
+type PreviewCase = {
+  input: ChannelConfigurationSection
+  hasModels: boolean
+  createWant: boolean
+  savedWant: boolean
+  note: string
+}
+
+test.each<PreviewCase>([
+  // 创建态：连接/模型步骤选完模型即应加载；价格步骤也应加载。
+  {
+    input: 'connection',
+    hasModels: true,
+    createWant: true,
+    savedWant: false,
+    note: '连接步骤选中模型后立即加载创建态预览（用户裁决）',
+  },
+  {
+    input: 'models',
+    hasModels: true,
+    createWant: true,
+    savedWant: false,
+    note: '内部 models section 归属连接步骤，同样立即加载',
+  },
+  {
+    input: 'pricing',
+    hasModels: true,
+    createWant: true,
+    savedWant: true,
+    note: '价格步骤（向导实际写入值）两类预览都要加载',
+  },
+  {
+    input: 'pricing_fetch',
+    hasModels: true,
+    createWant: true,
+    savedWant: true,
+    note: '旧内部名仍兼容，不改历史调用方语义',
+  },
+  {
+    input: 'pricing_config',
+    hasModels: true,
+    createWant: true,
+    savedWant: true,
+    note: '旧内部 pricing_config 映射价格步骤',
+  },
+  {
+    input: 'connection',
+    hasModels: false,
+    createWant: false,
+    savedWant: false,
+    note: '无模型时创建态不请求，保持 idle 空表',
+  },
+  {
+    input: 'pricing',
+    hasModels: false,
+    createWant: false,
+    savedWant: true,
+    note: '编辑态只读预览按 section 触发，与模型数无关',
+  },
+  {
+    input: 'auto_update',
+    hasModels: true,
+    createWant: false,
+    savedWant: false,
+    note: '检测与更新等非价格步骤不触发任何预览',
+  },
+  {
+    input: 'routing',
+    hasModels: true,
+    createWant: false,
+    savedWant: false,
+    note: '路由步骤不触发',
+  },
+  {
+    input: 'other',
+    hasModels: true,
+    createWant: false,
+    savedWant: false,
+    note: '其他与确认步骤不触发',
+  },
+])(
+  '预览触发判定：$note',
+  ({ input, hasModels, createWant, savedWant }) => {
+    expect(
+      shouldFetchCreatePricePreview(input, hasModels),
+      `create@${input}/models=${hasModels}`
+    ).toBe(createWant)
+    expect(
+      shouldFetchSavedPricePreview(input),
+      `saved@${input}/models=${hasModels}`
+    ).toBe(savedWant)
+  }
+)
