@@ -2498,6 +2498,8 @@ export function ChannelMutateDrawer({
       kind: 'preview',
       data: {
         type: currentType,
+        // 品牌/档位渠道按展示名过滤模型族；缺少它会把上游整账号目录带进本渠道。
+        name: formValues.name,
         key: previewKey,
         channel_id: isEditing ? channelId || undefined : undefined,
         base_url: currentBaseUrl || '',
@@ -2508,6 +2510,7 @@ export function ChannelMutateDrawer({
     }),
     [
       currentType,
+      formValues.name,
       previewKey,
       isEditing,
       channelId,
