@@ -15,6 +15,7 @@ package model
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -42,6 +43,53 @@ const (
 
 type channelScheduleSettingForMigration struct {
 	Channels map[string]json.RawMessage `json:"channels"`
+}
+
+// persistedChannelScheduleRaw reads the schedule option from the database
+// instead of the in-memory OptionMap.
+//
+// 迁移在启动早期运行，此时 OptionMap 可能还没加载完（GetOption 返回空）。
+// 按空值继续会让 setting.Channels 从空 map 开始，写回时把只存在于
+// channel_settings 表（id ≥ 2000，如优特-Router/Claude/GPT/Bailian）的渠道
+// 条目整体删掉——这些渠道不在 relay channels 表里，本次迁移不会为它们重建
+// 条目，结果是每次重启都丢掉它们的自动更新节奏（实测渠道 2002 反复丢失，
+// 且值退化成只剩 relay 渠道的最小形态）。
+//
+// found=false 表示数据库里确实没有这一行（首次安装），调用方才可以回退到
+// 内存值；读取本身失败时返回 err，让调用方 fail-closed 放弃本次迁移，
+// 绝不用一份来路不明的空配置覆盖运营已保存的设置。
+func persistedChannelScheduleRaw(db *gorm.DB) (raw string, found bool, err error) {
+	var row Option
+	queryErr := db.Where("key = ?", channelPricingScheduleOptionKey).First(&row).Error
+	if errors.Is(queryErr, gorm.ErrRecordNotFound) {
+		return "", false, nil
+	}
+	if queryErr != nil {
+		return "", false, queryErr
+	}
+	return strings.TrimSpace(row.Value), true, nil
+}
+
+// sameScheduleEntry reports whether two serialized schedule entries carry the
+// same JSON document. Both sides come from json.Marshal of a map, so key order
+// is stable and a byte comparison is meaningful.
+func sameScheduleEntry(previous, next json.RawMessage) bool {
+	if len(previous) == 0 {
+		return false
+	}
+	var a, b any
+	if err := json.Unmarshal(previous, &a); err != nil {
+		return false
+	}
+	if err := json.Unmarshal(next, &b); err != nil {
+		return false
+	}
+	encodedA, errA := json.Marshal(a)
+	encodedB, errB := json.Marshal(b)
+	if errA != nil || errB != nil {
+		return false
+	}
+	return string(encodedA) == string(encodedB)
 }
 
 // autoupdateDefaultModelListMode mirrors service.DefaultModelListModeForChannelType.
@@ -84,7 +132,14 @@ func MigrateChannelAutoupdateDefaults(db *gorm.DB) error {
 		return nil
 	}
 
-	raw := strings.TrimSpace(common.GetOption(channelPricingScheduleOptionKey))
+	raw, found, err := persistedChannelScheduleRaw(db)
+	if err != nil {
+		return fmt.Errorf("read channel schedule option for migration: %w", err)
+	}
+	if !found {
+		// 首次安装没有该配置项时才回退到内存值；两者都空就是空配置。
+		raw = strings.TrimSpace(common.GetOption(channelPricingScheduleOptionKey))
+	}
 	setting := channelScheduleSettingForMigration{
 		Channels: map[string]json.RawMessage{},
 	}
@@ -98,10 +153,12 @@ func MigrateChannelAutoupdateDefaults(db *gorm.DB) error {
 	}
 
 	changedSchedules := 0
+	changedChannels := 0
 	for _, ch := range channels {
 		key := strconv.Itoa(ch.ID)
 		entry := map[string]json.RawMessage{}
-		if existing := setting.Channels[key]; len(existing) > 0 {
+		previous := setting.Channels[key]
+		if existing := previous; len(existing) > 0 {
 			if err := json.Unmarshal(existing, &entry); err != nil {
 				return fmt.Errorf("unmarshal schedule for channel %d: %w", ch.ID, err)
 			}
@@ -126,6 +183,16 @@ func MigrateChannelAutoupdateDefaults(db *gorm.DB) error {
 		}
 		setting.Channels[key] = encoded
 		changedSchedules++
+		if !sameScheduleEntry(previous, encoded) {
+			changedChannels++
+		}
+	}
+	// 没有任何渠道需要变更时不写回。写回会把整个共享配置项重写一遍，
+	// 与并发写入方（编辑抽屉、自动更新任务）争抢同一行；既然结果不变，
+	// 就不该产生这次写。重启时的这条空写正是把 settings 渠道条目
+	// （不在 relay channels 表里、本次不会被重建）冲掉的高风险窗口。
+	if changedChannels == 0 {
+		return nil
 	}
 
 	merged, err := json.Marshal(setting)
@@ -136,9 +203,10 @@ func MigrateChannelAutoupdateDefaults(db *gorm.DB) error {
 		return fmt.Errorf("persist migrated channel schedules: %w", err)
 	}
 
-	if changedSchedules > 0 {
+	if changedChannels > 0 {
 		common.SysLog(fmt.Sprintf(
-			"autoupdate migration: updated %d schedules", changedSchedules,
+			"autoupdate migration: updated %d of %d schedules",
+			changedChannels, changedSchedules,
 		))
 	}
 	return nil
