@@ -132,12 +132,12 @@
 - ⑤由 `uterRoutePurchasePricing` 基于④生成，factor 是 `currentUterAPICreditChannelFactorForProvider("uterroute")`
   解析出的**充值成本率 ÷ USD汇率**；④不除汇率与⑤保留汇率换算是两条独立规则。
 - ⑥ `internalPricing` 由上游 `billing_expr` 乘分组折扣生成，保持上游真实美元语义，relay 直接按此扣款。
-- 创建渠道预览仍为五价布局（①官网原价、②渠道原价、③优特原价、④渠道售价、⑤优特进价），但名称与三品牌统一；⑥不进入预览表。
+- 价格预览（创建与编辑共用）按用户 2026-12-11 最终口径展示六列：①官网原价（单独从大模型官网获取）、②渠道原价、③优特原价、④渠道售价、⑤优特进价、折扣比例（④÷②×10）；⑥不进入预览表，但仍由 `internal_pricing` 承载定价规则与计费契约。2026-12-11 根因修复后，`needs_review` 行在生成器、落库与启动闸三层均保留⑥，自动计费唯一由 `pricing_status` 经 `ChannelPricingBillableReason` 阻断；`gemini-3.1-flash-lite` 的 `upstream_group:gemini-uc` 分组行由 `TestUterRouteGemini31FlashLiteReviewGroupKeepsSaleContract` 锁定。
 - 定价卡维度可见性仍按⑥优特售价是否有可显示数值判定；该规则不受本次改名影响。
 
 ### 7.3 前端与语言
 
-- `web/src/features/channel-settings/lib/router-price-labels.ts` 三品牌共用 `SIX_PRICE_KEYS`；`usesRouterPriceNames` 只保留 Router 五价布局语义。
+- `web/src/features/channel-settings/lib/router-price-labels.ts` 三品牌共用 `SIX_PRICE_KEYS`；`usesRouterPriceNames` 只保留 Router 六列预览布局语义（五类价格 + 折扣比例，不展示⑥）。
 - `web/src/features/channel-settings/components/channel-model-pricing-section.tsx` 中所有六价品牌渠道统一使用新 key，legacy 渠道仍保留旧标签。
 - 七语言统一为：官网原价 / 渠道原价 / 优特原价 / 渠道售价 / 优特进价 / 优特售价；Router 专属旧名不再出现。
 

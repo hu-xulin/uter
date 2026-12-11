@@ -147,7 +147,26 @@
 - 被替换/无官方价/无渠道价三类标注只适用于对外渠道；内部渠道不标注、不按替换日志取消选中或过滤，禁止自动订正。内部渠道 22 的 `sf-qwen3-8b` 属此豁免，不是缺陷（用户 2026-12-03 明确）。
 
 ## 渠道创建
-- 🔴 **优特自建渠道（优特-Router / 优特-Bailian / 优特-Claude / 优特-GPT / 优特-API）的编辑入口在「系统管理 → 渠道管理 → 渠道设置」下的独立页面**（路由 `/system-settings/channel-settings`，侧栏「渠道管理」展开后直接列出各优特渠道；settings id 从 `ChannelSettingIDBase=2000` 起）。**不要进「管理 → 渠道」**（那是 relay `channels` 表的普通渠道页，路由 `/channels`，只能看到卡片、无法编辑优特自建渠道的六价/模型/同步规则）。2026-12-11 用户反复纠正：每次都进错「管理 → 渠道」。编辑优特-Router 的正确路径：渠道设置页 → 侧栏点「优特-Router」或卡片「打开菜单 → 编辑」→ 六步向导。
+- 🔴 **优特自建渠道编辑入口（2026-12-11 用户要求写入跨项目/跨账号记忆，避免每次都找错）**：
+  - **唯一入口**：侧栏「设置」→ **系统管理** → **渠道管理** → **渠道设置**（路由 `/system-settings/channel-settings`）。
+  - **不要进**「管理 → 渠道」（路由 `/channels`）：那是 relay `channels` 表的普通渠道页，只有 22/23 两个内部渠道，**看不到也编辑不了**四个优特渠道——这是每次都找错的地方。
+  - 搜索关键词：`渠道设置`、`系统管理`、`渠道管理`、`/system-settings/channel-settings`、`Claude-Basic`、`优特-Router`。
+  - 四个优特渠道在「渠道设置」页的位置（侧栏「渠道管理」展开后逐个列出，settings id 从 `ChannelSettingIDBase=2000` 起）：
+
+    | 渠道名（侧栏/卡片） | settings id | 类型号 | 协议身份 |
+    |---|---|---|---|
+    | 优特-Router | 2001 | 1002 | `uterroute` |
+    | 优特-Claude（卡片名如 `Claude-Basic`） | 2002 | 1003 | `uterclaude` |
+    | 优特-GPT | 同段新建（按列表实际 id 为准） | 1004 | `utergpt` |
+    | 优特-Bailian | 同段新建（按列表实际 id 为准） | 1005 | 优特品牌 Bailian |
+    | 优特-API（旧名「优特订阅」） | 同段新建（按列表实际 id 为准） | 1001 | `uterapi` |
+
+    > 2026-12-11 实测：当前库内只有 2001 优特-Router(1002)、2002 Claude-Basic(1003) 两个。
+    > 未创建的渠道不要在文档里编 id，一律以渠道设置页列表与 `select id,name,type from channel_settings` 为准。
+
+  - 操作路径：渠道设置页 → 点卡片「打开菜单 → 编辑」（或侧栏点渠道名）→ 六步向导：连接与模型 / 价格与定价 / 检测与更新 / 路由与映射 / 请求与响应 / 其他与确认 → 右下「更新渠道」。
+  - id 空间不可混用：`channel_settings` 表（id ≥ 2000）与 relay `channels` 表（22/23）是两套；后端一律走 `model.GetChannelByIDForPricing` / `GetChannelSettingAsChannel`。
+- 🔴 **品牌渠道价格预览表列口径（2026-12-11 用户最终裁决，四个品牌渠道统一，覆盖早先「五价 / 含优特售价 / 含计费表达式」表述）**：`SixPricePreviewTable` 对所有品牌渠道（1002 Router / 1003 Claude / 1004 GPT / 1005 Bailian）只展示六列——①官网原价（单独从大模型官网获取）、②渠道原价、③优特原价、④渠道售价、⑤优特进价、折扣比例（④÷②×10，中文按「折」）；**不展示⑥优特售价，也不展示计费表达式**。⑥仍由 `internal_pricing` 承载定价规则与计费契约，`needs_review` 行由 `pricing_status` 阻断自动计费，禁止靠清空价格字段实现展示口径。🔴 根因修复：生成器 `service/upstream_uterroute.go`、落库 `UpsertChannelOfficialPricingInTx`、启动闸 `EnforcePricingReviewGate` 三层均不得清空⑥；唯一计费门禁是 `ChannelPricingBillableReason`。`gemini-3.1-flash-lite` 分组行回归=`TestUterRouteGemini31FlashLiteReviewGroupKeepsSaleContract`。
 - 先读 `docs-dev/channel/CREATE-CHANNEL-SOP.md`；凭据来自运营 Excel 逐格读取，禁写文档/日志/记忆。关键坑见详情文件。
 - publish 成功必须响应 `success=true` 且复核 `status=1`、草稿清、`pricing_mode=CHANNEL_SCOPED_ACTIVE`、已选模型数=可计费价格行数；HTTP 200 或出现在列表不算。`PRICE_MISSING`/`CHANNEL_DRAFT_PRICING_NOT_BILLABLE` 按返回模型名移除未授权模型，禁手工造价格行。
 
