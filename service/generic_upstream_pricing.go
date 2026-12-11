@@ -2090,13 +2090,26 @@ func attachGenericGroupPurchaseCost(
 			}
 			baseExpr = converted
 		}
+		pricing := model.ChannelInternalPricing{
+			Mode:        model.ChannelPricingModeTieredExpr,
+			BillingExpr: fmt.Sprintf("(%s) * %s", baseExpr, strconv.FormatFloat(ratio, 'f', -1, 64)),
+			Source:      source,
+			UpdatedAt:   updatedAt,
+		}
+		// ⑤优特进价的计费契约是表达式，但运营在「优特进价」列需要看到钱。
+		// 用 ②渠道原价 / ④渠道售价 共用的同一个「表达式→档位」入口，把最终
+		// 有效单价（baseExpr 已含充值成本率÷汇率，再乘上游分组倍率）展开成
+		// 首档；前端因此不必自己解析表达式，也不会出现「后端有值、界面未配置」。
+		//
+		// 只影响展示：成本计算恒以 BillingExpr 为准——buildPurchaseCostRows 与
+		// runtimeProfitGuardUsageForRequest 在表达式非空时根本不读 Tiers，所以
+		// 这里补金额不会改变任何一笔计费或利润口径。解析不出首档时保持 nil，
+		// 绝不用 ③渠道原价或 ④渠道售价回填成看起来有价格。
+		if tier, ok := upstreamExpressionTier(baseExpr, ratio, "purchase"); ok {
+			pricing.Tiers = []model.ChannelInternalPricingTier{channelPricingTierAsInternalTier(&tier)}
+		}
 		cost := model.ChannelPurchaseCost{
-			Pricing: model.ChannelInternalPricing{
-				Mode:        model.ChannelPricingModeTieredExpr,
-				BillingExpr: fmt.Sprintf("(%s) * %s", baseExpr, strconv.FormatFloat(ratio, 'f', -1, 64)),
-				Source:      source,
-				UpdatedAt:   updatedAt,
-			},
+			Pricing:   pricing,
 			Verified:  false,
 			Source:    source,
 			UpdatedAt: updatedAt,
