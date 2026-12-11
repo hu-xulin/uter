@@ -29,14 +29,14 @@ import (
 	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
-// TestFXDirectionMismatchBlocksPublishablePrice 覆盖方案 §14「汇率方向错误」
+// TestFXDirectionMismatchIsDisplayOnly 覆盖方案 §14「汇率方向错误」
 // 场景：CNY 报价必须按 USDExchangeRate 做除法换算成 USD。方向写反（乘汇率）
-// 会让金额差 50 倍，交叉核验必须判不一致，并把记录降为 NeedsReview、
-// 清空自动销售价，使发布门禁拒绝该价格。
+// 会让金额差 50 倍，交叉核验必须判不一致；但官网官方价只用于展示，
+// 不再把记录降为 NeedsReview，也不清空渠道计费契约。
 //
-// 这里断言的是完整链条：方向错 → 核验失败 → 不可计费。只断言换算函数
-// 返回值不够，因为换算函数正确并不代表核验路径真的用了它。
-func TestFXDirectionMismatchBlocksPublishablePrice(t *testing.T) {
+// 这里断言的是完整链条：方向错 → 展示核验失败 → 计费链不受影响。
+// 只断言换算函数返回值不够，因为换算函数正确并不代表核验路径真的用了它。
+func TestFXDirectionMismatchIsDisplayOnly(t *testing.T) {
 	previousRate := operation_setting.USDExchangeRate
 	operation_setting.USDExchangeRate = 7.25
 	t.Cleanup(func() { operation_setting.USDExchangeRate = previousRate })
@@ -71,32 +71,33 @@ func TestFXDirectionMismatchBlocksPublishablePrice(t *testing.T) {
 	require.False(t, ok, "multiplying by the FX rate instead of dividing must be rejected")
 	require.Contains(t, reason, "input price")
 
-	// 端到端：核验失败必须让记录不可计费，而不是只留一条原因。
+	// 端到端：官网官方价换算方向错误只影响展示，不再清空渠道计费契约。
 	encoded, err := json.Marshal(&wrongDirection)
 	require.NoError(t, err)
+	const internalJSON = `{"mode":"per_1m_token","input_per_million_usd":10,"output_per_million_usd":50,"updated_at":1}`
 	records := []ChannelOfficialPricingRecord{{
 		ChannelId:         1,
 		ModelName:         "cny-model",
 		NormalizedPricing: string(encoded),
-		InternalPricing:   `{"mode":"ratio","ratio":1}`,
+		InternalPricing:   internalJSON,
 	}}
 	applyOfficialCrossCheck(records)
-	require.Empty(t, records[0].InternalPricing,
-		"a wrong-direction price must never keep an automatic sale price")
+	require.Equal(t, internalJSON, records[0].InternalPricing,
+		"官网官方价展示错误不得影响渠道计费契约")
 
 	var reviewed ChannelOfficialPricing
 	require.NoError(t, json.Unmarshal([]byte(records[0].NormalizedPricing), &reviewed))
-	assert.True(t, reviewed.NeedsReview, "wrong-direction price must be flagged for review")
-	assert.NotEmpty(t, reviewed.ReviewReasons)
+	assert.False(t, reviewed.NeedsReview, "官方价换算只作展示，不参与审核判断")
+	assert.Empty(t, reviewed.ReviewReasons)
 
 	row := ChannelModelPricing{
 		ChannelId: 1, ModelName: "cny-model",
 		NormalizedPricing: records[0].NormalizedPricing,
-		InternalPricing:   "",
-		PricingStatus:     ChannelPricingStatusNeedsReview,
+		InternalPricing:   internalJSON,
+		PricingStatus:     ChannelPricingStatusConfigured,
 	}
-	assert.NotEmpty(t, ChannelPricingBillableReason(row, "", time.Now()),
-		"the publish gate must reject a wrong-direction price")
+	assert.Empty(t, ChannelPricingBillableReason(row, "", time.Now()),
+		"唯一计费门禁只看渠道计费契约与 pricing_status")
 }
 
 // TestFXConversionIsIdempotentAcrossRepeatedSyncs 覆盖方案 §14「汇率重复换算」：

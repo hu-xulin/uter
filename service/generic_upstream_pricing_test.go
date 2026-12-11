@@ -142,7 +142,9 @@ func TestGenericChannelPricingRecordsClassifyPriceSources(t *testing.T) {
 	unknown := byName["official-token-price"]
 	require.Equal(t, "UNKNOWN", unknown.PriceKind)
 	require.True(t, unknown.NeedsReview)
-	require.Contains(t, unknown.ReviewReasons, "OFFICIAL_PRICE_UNIT_UNKNOWN")
+	require.Contains(t, unknown.ReviewReasons, "NO_USABLE_RATIO",
+		"官网官方价只展示；无渠道倍率时按无可用倍率处理")
+	require.NotContains(t, unknown.ReviewReasons, "OFFICIAL_PRICE_UNIT_UNKNOWN")
 	require.Empty(t, unknown.Tiers)
 
 	call := byName["official-call"]
@@ -305,7 +307,8 @@ func TestGenericOfficialPriceWithoutAccountQuoteFailsClosed(t *testing.T) {
 	assert.Equal(t, "UNKNOWN", view.PriceKind)
 	assert.Empty(t, view.Tiers)
 	assert.Nil(t, view.ChannelPrice)
-	assert.Contains(t, reasons, "OFFICIAL_PRICE_REQUIRES_INDEPENDENT_PROVIDER_IDENTITY")
+	assert.Contains(t, reasons, "NO_USABLE_CHANNEL_PRICE",
+		"官网官方价只展示；没有渠道侧报价时按无可用渠道价处理")
 }
 
 // 通用转换器不得固定写死供应商身份；专用适配器必须传入自己的 Provider ID。

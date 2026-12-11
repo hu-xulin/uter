@@ -139,9 +139,9 @@ func TestOfficialSyncPersistsPerDimensionEvidence(t *testing.T) {
 	assert.Equal(t, string(PriceVerificationVerified), view.VerificationStatus)
 }
 
-// 两个官方来源对同一维度给出不同标准价时，第二个来源必须被降为 NEEDS_REVIEW，
-// 不得按“后写覆盖”或“取平均”发布。
-func TestOfficialSyncCrossSourceConflictNeedsReview(t *testing.T) {
+// 两个官方来源对同一维度给出不同标准价时，证据级状态仍标 NEEDS_REVIEW，
+// 但官网官方价只展示：不得把价格行推入审核或清空渠道计费契约。
+func TestOfficialSyncCrossSourceConflictIsDisplayOnly(t *testing.T) {
 	setupOfficialEvidenceDB(t)
 	_, err := UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{
 		officialEvidenceRecord("official", "qwen-conflict", "qwen", 1.25),
@@ -159,14 +159,13 @@ func TestOfficialSyncCrossSourceConflictNeedsReview(t *testing.T) {
 	assert.Contains(t, input.RawEvidenceRef, "consistency=DIFFERENCE")
 	assert.Equal(t, string(PriceVerificationNeedsReview), view.VerificationStatus)
 	assert.NotEmpty(t, view.ReviewReasons)
-	// §3.4：冲突必须同时落到模型级 NeedsReview 位，否则写入路径仍会按
-	// configured/official_only 放行，冲突只存在于 JSON 里而不影响发布门禁。
-	assert.True(t, view.NeedsReview, "conflicting evidence must set the model-level review flag")
+	assert.False(t, view.NeedsReview,
+		"官方价冲突只保留证据级展示状态，不参与模型级审核判断")
 	var row ChannelModelPricing
 	require.NoError(t, DB.Where("channel_id = ? AND model_name = ?", 911, "qwen-conflict").First(&row).Error)
-	assert.Equal(t, ChannelPricingStatusNeedsReview, row.PricingStatus,
-		"a conflicting official price must not stay billable")
-	assert.Empty(t, row.InternalPricing, "a conflicting price must not keep an auto sale price")
+	assert.Equal(t, ChannelPricingStatusOfficialOnly, row.PricingStatus,
+		"官网官方价缺失时只影响展示，不把行标为待核")
+	assert.Empty(t, row.InternalPricing, "没有渠道售价时仍不能凭空造计费契约")
 }
 
 // 超过有效期的官方价只能保留 last-known-good 并标 STALE，不得继续标 VERIFIED。

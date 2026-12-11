@@ -1223,34 +1223,15 @@ func genericOfficialPricing(entry GenericPricingEntry, fetchedAt int64, quotaPer
 			view.ChannelPrice = &tier
 			return view, false, nil
 		}
-		if entry.OfficialPrice != nil && *entry.OfficialPrice > 0 {
-			view.PriceKind = "UNKNOWN"
-			view.NeedsReview = true
-			view.ReviewReasons = []string{"OFFICIAL_PRICE_REQUIRES_INDEPENDENT_PROVIDER_IDENTITY"}
-			return view, true, view.ReviewReasons
-		}
+		// 官网官方价只展示：没有渠道侧 ModelPrice 时仍按「无可用渠道价」处理，
+		// 不再因官方价本身追加审核原因或参与身份判断。
 		view.PriceKind = "UNKNOWN"
 		view.NeedsReview = true
 		view.ReviewReasons = []string{"NO_USABLE_CHANNEL_PRICE"}
 		return view, true, view.ReviewReasons
 	}
-	// A token model with only an absolute "official price" has no confirmed
-	// unit (per token, per 1K or per 1M). Converting the number by assumption
-	// would invent an official price, so it is reported for manual review.
-	if entry.OfficialPrice != nil {
-		if entry.ModelRatio > 0 || (entry.OfficialRatio != nil && *entry.OfficialRatio > 0) {
-			view.Unit = "unknown"
-			view.PriceKind = "UNKNOWN"
-			view.NeedsReview = true
-			view.ReviewReasons = []string{"OFFICIAL_PRICE_AND_RATIO_CONFLICT"}
-			return view, true, view.ReviewReasons
-		}
-		view.Unit = "unknown"
-		view.PriceKind = "UNKNOWN"
-		view.NeedsReview = true
-		view.ReviewReasons = []string{"OFFICIAL_PRICE_UNIT_UNKNOWN"}
-		return view, true, view.ReviewReasons
-	}
+	// 官网官方价只展示：不再因它的单位不确定或与倍率并存而提前拒绝。
+	// 有倍率时继续走下面的渠道倍率链；没有倍率时由 NO_USABLE_RATIO 兜底。
 	if !genericPricingFieldAllows("model_ratio", model.PriceKindClassUpstreamQuote) ||
 		(entry.OfficialRatio != nil && !genericPricingFieldAllows("official_ratio", model.PriceKindClassUpstreamQuote)) {
 		view.NeedsReview = true

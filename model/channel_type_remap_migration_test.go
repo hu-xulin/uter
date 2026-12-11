@@ -42,12 +42,12 @@ func TestMigrateUterCustomChannelTypes(t *testing.T) {
 		got[row.Name] = row.Type
 	}
 	assert.Equal(t, map[string]int{
-		"api":    constant.ChannelTypeUterAPI,
-		"route":  constant.ChannelTypeUterRoute,
-		"claude": constant.ChannelTypeUterClaude,
-		"gpt":    constant.ChannelTypeUterGPT,
+		"api":     constant.ChannelTypeUterAPI,
+		"route":   constant.ChannelTypeUterRoute,
+		"claude":  constant.ChannelTypeUterClaude,
+		"gpt":     constant.ChannelTypeUterGPT,
 		"bailian": constant.ChannelTypeUterBailian,
-		"openai": constant.ChannelTypeOpenAI,
+		"openai":  constant.ChannelTypeOpenAI,
 	}, got)
 
 	// Re-running must be a no-op; the new type numbers are already current.

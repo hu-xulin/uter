@@ -293,12 +293,12 @@ func BatchDeleteChannelSettings(c *gin.Context) {
 		common.ApiSuccess(c, 0)
 		return
 	}
-	result := model.DB.Where("id IN ?", request.Ids).Delete(&model.ChannelSetting{})
-	if result.Error != nil {
-		common.ApiError(c, result.Error)
+	deleted, err := model.DeleteChannelSettings(request.Ids)
+	if err != nil {
+		common.ApiError(c, err)
 		return
 	}
-	common.ApiSuccess(c, result.RowsAffected)
+	common.ApiSuccess(c, deleted)
 }
 
 func UpdateChannelSettingStatus(c *gin.Context) {

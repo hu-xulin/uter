@@ -202,9 +202,9 @@ func TestUterRouteLiveBillingRulesExecute(t *testing.T) {
 	}
 }
 
-// Step 6 — the authorization flag must be the ONLY thing that parks reference
-// rows. With it disabled, the same live catalogue fails closed again.
-func TestUterRouteLiveReferenceBillingFailClosedWhenDisabled(t *testing.T) {
+// Step 6 — 倍率/历史来源只保留展示 provenance；历史授权开关的值不再改变
+// needs_review 或计费状态。
+func TestUterRouteLiveReferenceRowsStayDisplayProvenanceOnly(t *testing.T) {
 	withReferenceBillingAuthorization(t, "false")
 	snapshot := fetchLiveSnapshot(t)
 	channelModels := make([]string, 0, len(snapshot.Models))
@@ -213,23 +213,23 @@ func TestUterRouteLiveReferenceBillingFailClosedWhenDisabled(t *testing.T) {
 	}
 	records, err := UterRouteChannelPricingRecords(snapshot, 1249, channelModels, "default")
 	require.NoError(t, err)
-	var parked, billable int
+	var referenceRows, billable int
 	for _, rec := range records {
-		if strings.Contains(rec.NormalizedPricing, `"needs_review":true`) {
-			parked++
-			assert.Equal(t, model.ChannelPricingStatusNeedsReview, model.IncomingChannelPricingStatus(rec),
-				"%s: parked rows must stay needs_review", rec.ModelName)
-			var view model.ChannelOfficialPricing
-			require.NoError(t, common.UnmarshalJsonStr(rec.NormalizedPricing, &view))
-			if view.ChannelPrice != nil {
-				assert.NotEmpty(t, rec.InternalPricing,
-					"%s: parked rows with a ④ price must keep the ⑥ contract", rec.ModelName)
-			}
-		} else {
+		isReference := strings.Contains(rec.NormalizedPricing, `"DERIVED_FROM_RATIOS"`) ||
+			strings.Contains(rec.NormalizedPricing, `"HISTORICAL_SNAPSHOT"`)
+		if isReference {
+			referenceRows++
+			require.NotContains(t, rec.NormalizedPricing, "REFERENCE_PRICE_BILLING_NOT_AUTHORIZED",
+				"%s: 参考价不得再写计费授权门禁", rec.ModelName)
+			require.Equal(t, model.ChannelPricingStatusConfigured,
+				model.IncomingChannelPricingStatus(rec),
+				"%s: 来源 provenance 不影响计费状态", rec.ModelName)
+		}
+		if model.IncomingChannelPricingStatus(rec) == model.ChannelPricingStatusConfigured {
 			billable++
 		}
 	}
-	assert.Positive(t, parked, "disabling the flag must park reference rows")
-	assert.Positive(t, billable, "non-reference rows stay billable")
-	t.Logf("authorization disabled: %d rows parked, %d rows billable", parked, billable)
+	assert.Positive(t, referenceRows, "live catalogue must contain reference-provenance rows")
+	assert.Positive(t, billable, "渠道侧完整价格行必须可计费")
+	t.Logf("reference provenance rows: %d, billable rows: %d", referenceRows, billable)
 }

@@ -584,16 +584,18 @@ func createUterChannelsCore(c *gin.Context, settingsMode bool) {
 				"%d of %d keys were usable; %s", len(usableKeys), len(keys), reason,
 			)
 		}
+		// 自动更新配置属于渠道自身的持久配置，与本次价格是否可计费无关。
+		// 必须在计费门禁之前落库，避免待核模型把 schedule 一起吞掉（BUG#1）。
+		if req.PricingSchedule != nil {
+			if err := service.SetChannelPricingSchedule(channel.Id, *req.PricingSchedule); err != nil {
+				pricingErr = common.LogText("persist pricing schedule failed: %v", err)
+			}
+		}
 		// 价格同步成功也不等于可计费：逐个模型确认存在可计费的渠道级价格后，
 		// 才允许把渠道从禁用切到启用，并把定价模式升级为 ACTIVE。
 		if pricingErr == "" {
 			if missing := unbillableChannelModels(channel.Id, servedModels); len(missing) > 0 {
 				pricingErr = common.LogText("pricing verification failed for models: %s", strings.Join(missing, ","))
-			}
-		}
-		if pricingErr == "" && req.PricingSchedule != nil {
-			if err := service.SetChannelPricingSchedule(channel.Id, *req.PricingSchedule); err != nil {
-				pricingErr = common.LogText("persist pricing schedule failed: %v", err)
 			}
 		}
 		if pricingErr == "" {
@@ -816,15 +818,17 @@ func createUterRouteChannelFromWizard(c *gin.Context, req uterapiCreateRequest, 
 		fail(err)
 		return
 	}
-	if missing := unbillableChannelModels(created.Id, models); len(missing) > 0 {
-		fail(fmt.Errorf("billable prices are missing for models: %s", strings.Join(missing, ",")))
-		return
-	}
+	// 自动更新配置先于计费门禁落库：即使本次存在待核模型，也不能丢失运营
+	// 已提交的检测/官方/渠道同步节奏（BUG#1 根治）。
 	if req.PricingSchedule != nil {
 		if err := service.SetChannelPricingSchedule(created.Id, *req.PricingSchedule); err != nil {
 			fail(fmt.Errorf("persist pricing schedule failed: %w", err))
 			return
 		}
+	}
+	if missing := unbillableChannelModels(created.Id, models); len(missing) > 0 {
+		fail(fmt.Errorf("billable prices are missing for models: %s", strings.Join(missing, ",")))
+		return
 	}
 	if err := activateUterCreatedChannel(created.Id); err != nil {
 		fail(err)

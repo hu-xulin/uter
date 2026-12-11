@@ -138,7 +138,7 @@ func TestSynchronizedPricingBaselineUsesRatioOptions(t *testing.T) {
 	require.InDelta(t, 12.5, row.CreateCache, 1e-9)
 }
 
-func TestApplyOfficialCrossCheckMarksReviewAndClearsAutoPrice(t *testing.T) {
+func TestApplyOfficialCrossCheckDisplayOnlyKeepsAutoPrice(t *testing.T) {
 	withSynchronizedPricing(t, map[string]map[string]any{
 		"ModelRatio":      {"claude-fable-5-1": 5.0},
 		"CompletionRatio": {"claude-fable-5-1": 5.0},
@@ -149,21 +149,24 @@ func TestApplyOfficialCrossCheckMarksReviewAndClearsAutoPrice(t *testing.T) {
 	}}}
 	normalized, err := json.Marshal(mismatch)
 	require.NoError(t, err)
+	const internalJSON = `{"mode":4,"billing_expr":"x"}`
 	records := []ChannelOfficialPricingRecord{{
 		ModelName:         "claude-fable-5-1",
 		NormalizedPricing: string(normalized),
-		InternalPricing:   `{"mode":4,"billing_expr":"x"}`,
+		InternalPricing:   internalJSON,
 	}}
 
+	before := records[0].NormalizedPricing
 	applyOfficialCrossCheck(records)
 
-	require.Empty(t, records[0].InternalPricing, "disagreement must strip the auto-billing price")
+	require.Equal(t, internalJSON, records[0].InternalPricing,
+		"官网官方价只展示，不再清空渠道计费契约")
+	require.Equal(t, before, records[0].NormalizedPricing,
+		"官网官方价不再写回审核原因")
 	var final ChannelOfficialPricing
 	require.NoError(t, json.Unmarshal([]byte(records[0].NormalizedPricing), &final))
-	require.True(t, final.NeedsReview)
-	require.Len(t, final.ReviewReasons, 1)
-	require.Contains(t, final.ReviewReasons[0], "input price")
-	require.Contains(t, final.ReviewReasons[0], "synchronized pricing")
+	require.False(t, final.NeedsReview)
+	require.Empty(t, final.ReviewReasons)
 }
 
 func TestApplyOfficialCrossCheckKeepsMatchingPrice(t *testing.T) {
@@ -190,7 +193,7 @@ func TestApplyOfficialCrossCheckKeepsMatchingPrice(t *testing.T) {
 	require.False(t, final.NeedsReview)
 }
 
-func TestApplyOfficialCrossCheckWithTieredExpr(t *testing.T) {
+func TestApplyOfficialCrossCheckTieredExprIsDisplayOnly(t *testing.T) {
 	withSynchronizedPricing(t, map[string]map[string]any{
 		"billing_setting.billing_mode": {"gpt-6-astra": "tiered_expr"},
 		"billing_setting.billing_expr": {
@@ -232,10 +235,12 @@ func TestApplyOfficialCrossCheckWithTieredExpr(t *testing.T) {
 		ModelName: "gpt-6-astra", NormalizedPricing: string(encoded), InternalPricing: "drop-me",
 	}}
 	applyOfficialCrossCheck(records)
-	require.Empty(t, records[0].InternalPricing)
+	require.Equal(t, "drop-me", records[0].InternalPricing,
+		"官网官方价差异不再清空渠道计费契约")
 	var final ChannelOfficialPricing
 	require.NoError(t, json.Unmarshal([]byte(records[0].NormalizedPricing), &final))
-	require.True(t, final.NeedsReview)
+	require.False(t, final.NeedsReview)
+	require.Empty(t, final.ReviewReasons)
 }
 
 func TestApplyOfficialCrossCheckWithFixedRequestPrice(t *testing.T) {
@@ -508,9 +513,8 @@ func TestApplyOfficialCrossCheckUterRouteDoesNotGate(t *testing.T) {
 	require.Empty(t, after.ReviewReasons)
 }
 
-// 对照守卫：UterRoute 豁免不得泄漏到 Uter-API（类型 64）。Uter-API 行官方原价
-// 与 baseline 不一致时，仍须标 needs_review 并清空优特价。
-func TestApplyOfficialCrossCheckUterAPIStillGates(t *testing.T) {
+// 其余四个优特渠道与 UterRoute 统一：官网官方价只展示，不再标待核或清价。
+func TestApplyOfficialCrossCheckUterAPIIsDisplayOnly(t *testing.T) {
 	withSynchronizedPricing(t, map[string]map[string]any{
 		"ModelRatio":      {"claude-sonnet-5": 1.0},
 		"CompletionRatio": {"claude-sonnet-5": 5.0},
@@ -534,8 +538,10 @@ func TestApplyOfficialCrossCheckUterAPIStillGates(t *testing.T) {
 		InternalPricing:   internal,
 	}}
 	applyOfficialCrossCheck(records)
-	require.Empty(t, records[0].InternalPricing, "Uter-API must keep the strict cross-check gate")
+	require.Equal(t, internal, records[0].InternalPricing,
+		"Uter-API must use the same display-only rule")
 	var after ChannelOfficialPricing
 	require.NoError(t, json.Unmarshal([]byte(records[0].NormalizedPricing), &after))
-	require.True(t, after.NeedsReview)
+	require.False(t, after.NeedsReview)
+	require.Empty(t, after.ReviewReasons)
 }

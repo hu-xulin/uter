@@ -137,6 +137,11 @@ func applyOfficialPriceEvidence(record *ChannelOfficialPricingRecord, existing *
 	}
 
 	view.Evidence = evidence
+	// 官网官方价只展示：证据链冲突/过期/缺失只更新展示状态与审计原因，
+	// 不再把价格行推入 needs_review，也不参与任何计费判断。
+	if !hasBillableReviewReason(view.ReviewReasons) {
+		view.NeedsReview = false
+	}
 	// §13.3：定价卡片展示的来源 URL 必须是证据链里的真实来源，不能用
 	// 「当前渠道名」或客户端拼出来的地址冒充。
 	if ev, ok := firstEvidenceForDimension(evidence, DimensionInput); ok && strings.TrimSpace(ev.SourceURL) != "" {

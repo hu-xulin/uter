@@ -130,8 +130,9 @@ func computePricingComparison(c *gin.Context, input pricingComparisonInput, data
 			// 避免比较 API 与主列表出现两套官方价口径。
 			official = guardedOfficialEntryFromChannelPrice(modelName, row, official)
 			applyComparisonChannelPrice(&view, row, modelName)
-			// 新品牌渠道的②卡片原价比官网①更贴合卡片展示口径：它以当前
-			// 渠道行的 billing_expr 首档系数为准，不跨渠道、不混入全局官网价。
+			// 优特-Router/Claude/GPT/Bailian 的③优特原价是角标唯一分母：
+			// 它来自当前渠道行的 card_original_price，不跨渠道、不混入官网价
+			// 或②渠道原价。缺失时角标必须 fail-closed 隐藏。
 			if len(service.CardOriginalOfficialPrices(row.CardOriginalPrice)) > 0 {
 				cardOriginalBasis = true
 			}
@@ -151,15 +152,21 @@ func computePricingComparison(c *gin.Context, input pricingComparisonInput, data
 	// 携带的官方档位。applyComparisonChannelPrice 已把未验证行的档位清空，
 	// 当前行没带档位时保持 NOT_COMPARABLE，不借用其他渠道的档位。
 	catalogBasis := data.OfficialBasisFromCatalog[modelName]
+	// 优特-Router 角标唯一公式：⑥优特售价 ÷ ③优特原价。③缺失时不得回落到
+	// 官网原价或②渠道原价，否则同一张卡片会出现两套角标口径。
+	isUterRouteChannel := strings.EqualFold(strings.TrimSpace(view.ChannelPriceProvider), "uterroute")
 	evidence := service.ComparisonEvidence{
 		OfficialBasisVerified:    len(official) > 0,
 		OfficialBasisFromCatalog: catalogBasis,
 		CardOriginalBasis:        cardOriginalBasis,
 		OfficialTiers:            view.ChannelOfficialTiers,
 	}
-	if cardOriginalBasis {
-		// ②是上游渠道价格事实，不依赖官网价证据链；比较引擎会用它覆盖
-		// official 分母并把来源标为 card_original。
+	if isUterRouteChannel && !cardOriginalBasis {
+		evidence.OfficialBasisVerified = false
+		evidence.HideReason = "CARD_ORIGINAL_PRICE_MISSING"
+	} else if cardOriginalBasis {
+		// ③是优特售价的唯一定价基准，不依赖官网价证据链；比较引擎会用它
+		// 覆盖 official 分母并把来源标为 card_original。
 		evidence.OfficialBasisVerified = true
 		evidence.HideReason = ""
 	} else if !evidence.OfficialBasisVerified {
@@ -369,6 +376,7 @@ func comparisonChannelPrice(view *model.Pricing, channelID int) (model.PricingCh
 // 与前端 channel-view.ts#applyChannelPrice 保持一致；不在这里重新计算价格。
 func applyComparisonChannelPrice(view *model.Pricing, row model.PricingChannelPrice, modelName string) {
 	view.ChannelPriceName = row.Name
+	view.ChannelPriceProvider = row.ChannelProvider
 	view.ChannelPricingStatus = row.Status
 	view.PriceComparisonScope = row.ComparisonScope
 	// ②/③跟随当前渠道行；nil 会清掉上一渠道的残留，比较 API 与

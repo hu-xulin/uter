@@ -1441,6 +1441,44 @@ func InvalidateChannelPricingCache() {
 	dropPricingSnapshot()
 }
 
+// isDisplayOnlyOfficialPriceReviewReason 标记只描述官网官方价来源/展示状态的
+// 原因。用户裁决：官网官方价仅用于展示，不参与任何对比、审核判断或计费门禁。
+// 这些原因仍保留在 ReviewReasons 供审计回溯，但不能把价格行推入 needs_review。
+func isDisplayOnlyOfficialPriceReviewReason(reason string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(reason))
+	switch normalized {
+	case "":
+		return false
+	case "derived_from_ratios", "historical_snapshot",
+		"reference_price_billing_not_authorized",
+		"official_price_and_ratio_conflict",
+		"official_price_unit_unknown",
+		"official_price_requires_independent_provider_identity":
+		return true
+	}
+	if !strings.HasPrefix(normalized, "official ") {
+		return false
+	}
+	return strings.Contains(normalized, "disagrees with") ||
+		strings.Contains(normalized, "conflict") ||
+		strings.Contains(normalized, "ambiguous") ||
+		strings.Contains(normalized, "incomplete")
+}
+
+// hasBillableReviewReason 判断一组原因里是否存在真正阻断计费的审核原因。
+// 空原因集合保持 fail-closed：历史行可能只写了 NeedsReview 而没有明细。
+func hasBillableReviewReason(reasons []string) bool {
+	if len(reasons) == 0 {
+		return true
+	}
+	for _, reason := range reasons {
+		if !isDisplayOnlyOfficialPriceReviewReason(reason) {
+			return true
+		}
+	}
+	return false
+}
+
 func officialPricingNeedsReview(raw string) bool {
 	if strings.TrimSpace(raw) == "" {
 		return false
@@ -1449,7 +1487,10 @@ func officialPricingNeedsReview(raw string) bool {
 	if err := common.UnmarshalJsonStr(raw, &view); err != nil {
 		return false
 	}
-	return view.NeedsReview
+	if !view.NeedsReview {
+		return false
+	}
+	return hasBillableReviewReason(view.ReviewReasons)
 }
 
 func channelPricingVersion(row ChannelModelPricing) string {

@@ -393,8 +393,8 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 ) PricingComparisonResult {
 	comparisonBasis := "official"
 	if evidence.CardOriginalBasis {
-		// ②存在时它唯一决定分母；不能把全局官网价与②混用，否则同一模型
-		// 会出现卡片显示②、角标按①计算的双口径。
+		// ③优特原价存在时它唯一决定分母；角标公式固定为⑥优特售价 ÷ ③优特
+		// 原价，不能把官网价或②渠道原价混进来形成第二套口径。
 		cardPrices := CardOriginalOfficialPrices(view.CardOriginalPrice)
 		if len(cardPrices) > 0 {
 			official = cardPrices
@@ -429,8 +429,8 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 		},
 	}
 
-	// ②卡片原价比价只允许消费首档静态基准：卡片展示取 billing_expr 首档系数，
-	// 角标不得再按当前时刻给外部 weekday/hour 乘子二次折价。普通官方价渠道
+	// ③优特原价比价只允许消费首档静态基准：角标分子取 billing_expr 首档系数
+	// 作为⑥优特售价，不得再按当前时刻给外部 weekday/hour 乘子二次折价。普通官方价渠道
 	// 保留既有时间档语义，避免影响已授权的按当前档比较规则。
 	preferStaticFirstTier := evidence.CardOriginalBasis
 	officialSource := strings.TrimSpace(view.ChannelOfficialSource)
@@ -695,7 +695,7 @@ func comparisonBadgeRatio(
 
 	// 多档 token 表达式的角标必须与卡片展示同一档位：用最小 token 向量
 	// (P=1, Len=1) 求值，长度条件命中短档；普通官方价渠道的时间条件按 at
-	// 命中当前档。②卡片原价比价必须取首档静态系数，禁止再乘外部时段因子。
+	// 命中当前档。⑥优特售价必须取首档静态系数，禁止再乘外部时段因子。
 	// 结构化首档路径已在上方处理；这里兜底覆盖 p+c+cr 等无法由 ParseFirstTier
 	// 独立归因、但输入单价仍可唯一确定的真实表达式。
 	if display := displayFirstTierTokenInputUSD(view, at, preferStaticFirstTier); display > 0 && official["model_ratio"] > 0 {

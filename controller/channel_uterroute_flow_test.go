@@ -110,15 +110,11 @@ func setupUterRouteFlowTestDB(t *testing.T) *gorm.DB {
 
 // mockUterRouteUpstream serves a pricing catalogue with one executable-rule
 // model and one ratio-only reference, mirroring a real Uter Route directory.
-// A bare model_ratio is now review-only by design, so the billable fixture
-// must publish an executable price rule.
-//
-// The ratio-only reference still carries a positive ratio: the upstream maps
-// any ratio > 0 to a labelled reference official price plus a channel price
-// tier. Keeping it positive lets the full catalogue sync satisfy the pricing
-// version gates while DERIVED_FROM_RATIOS still forces needs_review and blocks
-// automatic billing. A zero ratio would leave the row without either tier and
-// make a legitimate draft sync fail as an incomplete price version.
+// The billable fixture publishes an executable price rule. The ratio-only
+// reference still carries a positive ratio so the full catalogue sync can
+// satisfy the pricing version gates with complete ④/⑥ contracts. Since the
+// operator decision that official/reference prices are display-only,
+// DERIVED_FROM_RATIOS is provenance rather than a billing gate.
 const flowPricingFixture = `{
   "success": true,
   "pricing_version": "flow-v1",

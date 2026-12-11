@@ -54,12 +54,12 @@ func migrateSeedanceDescriptions(db *gorm.DB) error {
 	}
 
 	type pending struct {
-		id          int
-		name        string
-		description string
+		id           int
+		name         string
+		description  string
 		descriptions LocalizedDescription
-		version     int64
-		changed     bool
+		version      int64
+		changed      bool
 	}
 	updates := make([]pending, 0, len(rows))
 	for _, row := range rows {

@@ -118,28 +118,13 @@ type UpstreamProvider struct {
 // names the supplier.
 const UterRouteUpstreamURLOption = "UterRouteUpstreamBaseURL"
 
-// UterRouteReferencePriceBillingOption records the operator's authorization to
-// bill from reference prices: upstream rows that publish only billing ratios
-// (`DERIVED_FROM_RATIOS`) or only a historical snapshot (`HISTORICAL_SNAPSHOT`).
-// The provider's pricing page publishes no absolute price for those rows, but
-// `model_ratio * 2` is the gateway's own charging basis
-// (`common.QuotaPerUnit = 500000`, i.e. $2/1M at ratio 1), so the reconstructed
-// price equals what the gateway actually charges, not a guess.
-//
-// Fail-closed by default (2026-11-28 operator decision, superseding the earlier
-// 2026-11-25 default-authorized policy): ONLY an explicitly recognized truthy
-// value authorizes reconstructed-price billing. Unset, an explicit falsy value,
-// and any unrecognized value all keep the review gate in force, so a typo can
-// never silently re-enable billing. The flag only affects reference rows — it
-// never rewrites an operator-entered price, an expression price, or any other
-// option, and `NO_UPSTREAM_DISCOUNT` and other hard gates remain in force.
+// UterRouteReferencePriceBillingOption 是历史授权开关。用户裁决后，官网官方价
+// 与倍率推导来源只用于展示，不再参与审核判断或计费门禁；该常量只保留给历史
+// 配置诊断与兼容读取，禁止被任何价格生成或门禁路径消费。
 const UterRouteReferencePriceBillingOption = "UterRouteReferencePriceBillingAuthorized"
 
-// uterRouteReferencePriceBillingAuthorized reports whether billing from
-// ratio-derived / historical reference prices is authorized. The default is
-// fail-closed (2026-11-28 operator decision): only an explicitly recognized
-// truthy value authorizes reconstructed price billing. Unset, false, and any
-// unrecognized value all keep the review gate in force.
+// Deprecated: 该开关不再控制 needs_review 或计费；保留函数仅为兼容历史配置
+// 诊断，新增路径禁止调用。
 func uterRouteReferencePriceBillingAuthorized() bool {
 	value := strings.ToLower(strings.TrimSpace(common.GetOption(UterRouteReferencePriceBillingOption)))
 	switch value {
@@ -2430,10 +2415,10 @@ func uterRouteChannelOfficialPricingWithSaleContract(
 			return view, "", ""
 		}
 		if isUterRouteReferencePriceStatus(item.PriceStatus) {
-			markUterRouteReferencePriceReview(&view, item.PriceStatus)
+			recordUterRouteReferencePriceProvenance(&view, item.PriceStatus)
 		}
-		// 未授权参考价保持 needs_review，但⑥仍生成完整定价规则；自动计费
-		// 唯一由 pricing_status 门禁阻断（见 ChannelPricingBillableReason）。
+		// 倍率推导来源只保留展示 provenance，不再触发 needs_review；⑥仍生成
+		// 完整定价规则，自动计费只由 pricing_status 门禁阻断。
 		return view, internalPricing, internalPricing
 	}
 	if line == nil || line.Input == nil {
@@ -2467,8 +2452,7 @@ func uterRouteChannelOfficialPricingWithSaleContract(
 	case "DERIVED_FROM_RATIOS":
 		// The upstream supplies an official_price derived from its ratios.
 		// Expose it as a reference tier so the page is not blank; whether it
-		// may auto-enable billing follows the operator's authorization (see
-		// markUterRouteReferencePriceReview below).
+		// 只作展示参考，不参与审核或计费判断；下方只记录来源身份供审计。
 		view.ReviewReasons = []string{"DERIVED_FROM_RATIOS"}
 		if line != nil && line.Input != nil {
 			view.Tiers = []model.ChannelPricingTier{uterRoutePricingTier(line)}
@@ -2508,7 +2492,7 @@ func uterRouteChannelOfficialPricingWithSaleContract(
 			view.ReviewReasons = append(view.ReviewReasons, "EXPRESSION_DISCOUNT_UNVERIFIED")
 		}
 		if isUterRouteReferencePriceStatus(item.PriceStatus) {
-			markUterRouteReferencePriceReview(&view, item.PriceStatus)
+			recordUterRouteReferencePriceProvenance(&view, item.PriceStatus)
 		}
 	} else {
 		internalPricing, priced = uterRouteChannelInternalPricing(channelLine, group, modelGroup, discount)
@@ -2517,10 +2501,8 @@ func uterRouteChannelOfficialPricingWithSaleContract(
 			view.ReviewReasons = append(view.ReviewReasons, "UNSUPPORTED_CHANNEL_PRICE_SHAPE")
 		}
 		if isUterRouteReferencePriceStatus(item.PriceStatus) {
-			// The upstream reference is useful for display and for an explicit
-			// operator pricing decision, but it is not a verified purchase cost
-			// and must never enable automatic billing by itself.
-			markUterRouteReferencePriceReview(&view, item.PriceStatus)
+			// 上游倍率推导价只作展示参考，不再单独阻断自动计费。
+			recordUterRouteReferencePriceProvenance(&view, item.PriceStatus)
 		}
 	}
 	channelSalePricing = internalPricing
@@ -2536,22 +2518,15 @@ func uterRouteChannelOfficialPricingWithSaleContract(
 
 // isUterRouteReferencePriceStatus identifies upstream rows whose absolute
 // amount is reconstructed from ratios or copied from a historical snapshot.
-// Both are references for humans, not verified purchase costs.
+// Both are display provenance only and never block billing.
 func isUterRouteReferencePriceStatus(status string) bool {
 	return status == "DERIVED_FROM_RATIOS" || status == "HISTORICAL_SNAPSHOT"
 }
 
-func markUterRouteReferencePriceReview(view *model.ChannelOfficialPricing, status string) {
-	// The provenance is always recorded so the pricing page can show that the
-	// number was reconstructed, not published. Only the billing gate follows
-	// the operator's authorization flag.
+func recordUterRouteReferencePriceProvenance(view *model.ChannelOfficialPricing, status string) {
+	// 用户裁决：官网官方价与倍率推导来源只用于展示。来源身份保留供审计回溯，
+	// 但不设置 needs_review，也不追加任何计费授权门禁原因。
 	view.ReviewReasons = appendUterRouteReviewReason(view.ReviewReasons, status)
-	if !uterRouteReferencePriceBillingAuthorized() {
-		view.NeedsReview = true
-		view.ReviewReasons = appendUterRouteReviewReason(
-			view.ReviewReasons, uterRouteReferenceBillingNotAuthorizedReason,
-		)
-	}
 }
 
 func appendUterRouteReviewReason(reasons []string, reason string) []string {

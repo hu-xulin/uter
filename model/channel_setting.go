@@ -3,7 +3,6 @@ package model
 import (
 	"database/sql/driver"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/uter-ai/uter/common"
@@ -31,31 +30,6 @@ const ChannelSettingIDBase = 2000
 // semantics the recorded checksum was computed against. V6 migrates rows from
 // this legacy range into ChannelSettingIDBase.
 const legacyChannelSettingIDBaseV5 = 100000000
-
-var channelSettingIDMutex sync.Mutex
-
-// nextChannelSettingID reserves the next id in the isolated settings range.
-// Creation is a low-frequency admin action; the process mutex serialises the
-// read-then-insert and a primary-key collision fails closed instead of
-// silently reusing a relay id.
-func nextChannelSettingID() (int, error) {
-	channelSettingIDMutex.Lock()
-	defer channelSettingIDMutex.Unlock()
-	var maxID int
-	if err := DB.Model(&ChannelSetting{}).Select("COALESCE(MAX(id), 0)").Scan(&maxID).Error; err != nil {
-		return 0, err
-	}
-	// ChannelSettingIDBase is the boundary that separates the two channel
-	// tables; migrated rows may occupy the base itself. Newly created settings
-	// channels start one above it so a fresh table cannot hand out the base ID
-	// and collide with a migrated channel whose shared per-channel rows are
-	// already keyed by that value.
-	next := maxID + 1
-	if next <= ChannelSettingIDBase {
-		next = ChannelSettingIDBase + 1
-	}
-	return next, nil
-}
 
 // ChannelSetting is the data row owned exclusively by the "Channel Settings"
 // administration page. It is stored in its own table so that channels managed
@@ -507,8 +481,45 @@ func UpdateChannelSettingColumns(id int, updates map[string]any) error {
 	return DB.Model(&ChannelSetting{}).Where("id = ?", id).Updates(updates).Error
 }
 
+// DeleteChannelSettingById removes a settings channel and every row that still
+// points at its bare id in ONE transaction. Settings channels share the same
+// per-channel tables as relay channels (pricing, sync, invoices, quotas, …),
+// and the same option keys; deleting only the channel_settings row would leave
+// orphans that later pollute a channel created with a recycled id. The cascade
+// list is the single authority shared with relay channel deletion.
 func DeleteChannelSettingById(id int) error {
-	return DB.Where("id = ?", id).Delete(&ChannelSetting{}).Error
+	if id <= 0 {
+		return nil
+	}
+	_, err := DeleteChannelSettings([]int{id})
+	return err
+}
+
+// DeleteChannelSettings deletes a batch of settings channels and their
+// dependent rows atomically, returning the number of channel rows removed.
+func DeleteChannelSettings(ids []int) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	valid := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if id > 0 {
+			valid = append(valid, id)
+		}
+	}
+	if len(valid) == 0 {
+		return 0, nil
+	}
+	var deleted int64
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		result := tx.Where("id IN ?", valid).Delete(&ChannelSetting{})
+		if result.Error != nil {
+			return result.Error
+		}
+		deleted = result.RowsAffected
+		return deleteChannelCascadeRows(tx, valid)
+	})
+	return deleted, err
 }
 
 // MaskChannelSettingKey builds a display-only redacted view of a stored

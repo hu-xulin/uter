@@ -1,7 +1,6 @@
 package model
 
 import (
-	"encoding/json"
 	"math"
 	"regexp"
 	"strconv"
@@ -11,12 +10,10 @@ import (
 	"github.com/uter-ai/uter/setting/operation_setting"
 )
 
-// This file implements the channel-agnostic official-price cross-check. Every
-// channel's official price — whether captured from the upstream catalogue or
-// computed from ratios/expressions — must agree with Uter's built-in
-// synchronized pricing (Admin → Models → "同步定价", persisted in the options
-// table) before it is trusted for automatic billing. A disagreement marks the
-// row for review and removes the auto-billing price.
+// This file retains the read-only official-price cross-check for historical
+// audits and diagnostics. By operator decision the official price is display
+// only: it is no longer compared with Uter's synchronized pricing, and a
+// disagreement never marks a row for review or removes a channel sale price.
 //
 // The baseline is deliberately NOT UterRouteSyncSnapshot: that snapshot feeds
 // the pricing plaza's strike-through display, while the operator's synchronized
@@ -533,44 +530,10 @@ func officialMoneyEqual(amount *Money, expected float64) bool {
 	return diff <= 1e-6*scale
 }
 
-// applyOfficialCrossCheck marks every record whose official price disagrees
-// with Uter's synchronized pricing for review and removes its auto-billing
-// price. It is applied at the single persistence entry point so it covers
-// every channel type (UterRoute, Uter-API, Bailian and generic
-// OpenAI-compatible channels) without each sync path having to remember it.
+// applyOfficialCrossCheck 保留为所有渠道价格写入的统一入口，但按用户裁决，
+// 官网官方价只用于展示：不再与同步基线比对，不再标 needs_review，也不清空
+// 渠道侧计费契约。crossCheckOfficialPrice 仍供只读诊断与历史审计使用，禁止
+// 再回接本写入入口。五个优特自建渠道与通用渠道统一采用该口径。
 func applyOfficialCrossCheck(records []ChannelOfficialPricingRecord) {
-	baseline := synchronizedOfficialBaseline()
-	if len(baseline) == 0 {
-		return
-	}
-	for i := range records {
-		record := &records[i]
-		if strings.TrimSpace(record.NormalizedPricing) == "" {
-			continue
-		}
-		var view ChannelOfficialPricing
-		if err := json.Unmarshal([]byte(record.NormalizedPricing), &view); err != nil {
-			continue
-		}
-		reason, ok := crossCheckOfficialPrice(view, record.ModelName, baseline)
-		if ok {
-			continue
-		}
-		// 2026-12-07 五价口径：UterRoute 的官方原价①仅用于展示对比（核对渠道
-		// 原价②是否与之一致），不参与定价门控。官方原价与同步 baseline 不一致
-		// 时不标 needs_review，也不清空优特价⑤。此豁免严格限于 provider
-		// "uterroute"（类型 65）；Uter-API / 百炼 / 通用网关仍走原严格校验。
-		if strings.TrimSpace(record.Provider) == "uterroute" {
-			continue
-		}
-		view.NeedsReview = true
-		view.ReviewReasons = append(view.ReviewReasons, reason)
-		encoded, err := json.Marshal(view)
-		if err != nil {
-			continue
-		}
-		record.NormalizedPricing = string(encoded)
-		// A disagreement must never feed an automatic billing price.
-		record.InternalPricing = ""
-	}
+	_ = records
 }

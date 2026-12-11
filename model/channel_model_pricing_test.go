@@ -1488,7 +1488,7 @@ func TestBillingPriceSnapshotIsImmutablePerIdentity(t *testing.T) {
 	assert.Len(t, rows, 2)
 }
 
-func TestUpsertReviewRecordNeverBecomesBillable(t *testing.T) {
+func TestUpsertDisplayOnlyReviewRecordKeepsSaleContract(t *testing.T) {
 	db := setupChannelModelPricingDB(t)
 	input, output := 2.0, 4.0
 	internal, err := common.Marshal(ChannelInternalPricing{
@@ -1500,15 +1500,16 @@ func TestUpsertReviewRecordNeverBecomesBillable(t *testing.T) {
 	_, err = UpsertChannelOfficialPricing([]ChannelOfficialPricingRecord{{
 		ChannelId: 61, Provider: "uterroute", ModelName: "reviewed", Currency: "USD",
 		OfficialPricing: `{}`, NormalizedPricing: normalized,
-		InternalPricing: string(internal), Source: "uterroute-official", FetchedAt: 1,
+		InternalPricing: string(internal), Source: "uterroute-official", FetchedAt: time.Now().Unix(),
 	}})
 	require.NoError(t, err)
 	var row ChannelModelPricing
 	require.NoError(t, db.Where("channel_id = ? AND model_name = ?", 61, "reviewed").First(&row).Error)
-	assert.NotEmpty(t, row.InternalPricing, "待核行保留⑥定价契约，不靠清空价格字段做门禁")
-	assert.Equal(t, ChannelPricingStatusNeedsReview, row.PricingStatus)
+	assert.NotEmpty(t, row.InternalPricing, "展示型来源保留⑥定价契约，不靠清空价格字段做门禁")
+	assert.Equal(t, ChannelPricingStatusConfigured, row.PricingStatus,
+		"倍率/历史快照来源只作展示 provenance，不参与审核判断")
 	effective := ResolveEffectiveChannelPricing(61, "reviewed")
-	assert.False(t, effective.Billable, "⑥存在也必须用 pricing_status 阻断计费")
+	assert.True(t, effective.Billable, "真实阻断条件只剩 pricing_status 与计费契约")
 }
 
 func TestReviewGateKeepsBatchPriceAndParksAutoPrice(t *testing.T) {

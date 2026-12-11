@@ -272,7 +272,7 @@ func TestChannelUpstreamQuoteKeepsUterRouteDerivedIdentity(t *testing.T) {
 // Tiers 数组仍须保留全部档位供详情页展示，只换顶层代表值。
 func TestChannelUpstreamQuoteTimeGatedUsesChannelPriceAsTopTier(t *testing.T) {
 	cases := []struct {
-		name        string
+		name         string
 		channelPrice float64
 		firstTier    float64
 		original     float64

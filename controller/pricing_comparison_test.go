@@ -20,7 +20,9 @@ package controller
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -167,6 +169,83 @@ func TestComputePricingComparisonUsesRealUSDCardOriginalBasis(t *testing.T) {
 	assert.Equal(t, "card_original", got.Dimensions["input"].SourceType)
 	assert.Equal(t, "VERIFIED", got.Dimensions["input"].Status)
 	assert.InDelta(t, saleInput/cardInput, 0.7, 1e-9)
+}
+
+// TestUterRouteBadgeRatioIsOnlyUterSaleOverUterOriginal 锁定优特-Router
+// 角标唯一公式：⑥优特售价 ÷ ③优特原价。官网价、②渠道价都不能参与；
+// ③缺失时必须隐藏角标，禁止回落到其它基准。
+func TestUterRouteBadgeRatioIsOnlyUterSaleOverUterOriginal(t *testing.T) {
+	c, _ := comparisonContext("")
+	const modelName = "claude-opus-5.5"
+	cardInput := 4.0 / 6.69
+	saleInput := 0.418535127
+
+	tier := func(input float64) *model.ChannelPricingTier {
+		value := input
+		return &model.ChannelPricingTier{
+			RangeName:          "card_original",
+			Unit:               "per_1m_token",
+			InputPerMillionUSD: model.MoneyFromFloatPtr(&value),
+		}
+	}
+	compute := func(row model.PricingChannelPrice) service.PricingComparisonResult {
+		view := model.Pricing{
+			ModelName:         modelName,
+			ChannelIDs:        []int{2001},
+			BillingExpr:       row.BillingExpr,
+			CardOriginalPrice: row.CardOriginalPrice,
+			ChannelPricesByID: map[string]model.PricingChannelPrice{
+				"2001": row,
+			},
+		}
+		data := pricingComparisonDataset{
+			Pricing: []model.Pricing{view},
+			// 故意给出与③完全不同的官网价，若有任何回落都会被断言捕获。
+			OfficialPrices: map[string]map[string]float64{
+				modelName: {"model_ratio": 123, "completion_ratio": 456},
+			},
+			OfficialBasisFromCatalog: map[string]bool{modelName: true},
+		}
+		return computePricingComparison(c, pricingComparisonInput{
+			ModelName: modelName,
+			ChannelID: 2001,
+			Group:     "default",
+			At:        time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC),
+		}, data)
+	}
+	newRow := func(sale float64, card *model.ChannelPricingTier) model.PricingChannelPrice {
+		return model.PricingChannelPrice{
+			ChannelID:       2001,
+			Name:            "优特-Router",
+			ChannelProvider: "uterroute",
+			Status:          "configured",
+			// ②渠道原价也故意不同，证明它不参与角标。
+			ChannelOriginalPrice: tier(99),
+			CardOriginalPrice:    card,
+			BillingExpr: fmt.Sprintf(
+				`tier("base", p * %s + c * %s)`,
+				strconv.FormatFloat(sale, 'f', -1, 64),
+				strconv.FormatFloat(sale*5, 'f', -1, 64),
+			),
+		}
+	}
+
+	baseline := compute(newRow(saleInput, tier(cardInput)))
+	require.True(t, baseline.Badge.Visible)
+	assert.Equal(t, "0.7000", baseline.Badge.Ratio)
+	assert.Equal(t, "card_original", baseline.Dimensions["input"].SourceType)
+
+	raisedSale := compute(newRow(cardInput, tier(cardInput)))
+	require.True(t, raisedSale.Badge.Visible)
+	assert.Equal(t, "1.0000", raisedSale.Badge.Ratio)
+
+	raisedOriginal := compute(newRow(saleInput, tier(saleInput/0.5)))
+	require.True(t, raisedOriginal.Badge.Visible)
+	assert.Equal(t, "0.5000", raisedOriginal.Badge.Ratio)
+
+	missingOriginal := compute(newRow(saleInput, nil))
+	assert.False(t, missingOriginal.Badge.Visible)
+	assert.Equal(t, "CARD_ORIGINAL_PRICE_MISSING", missingOriginal.Badge.Basis)
 }
 
 // TestComputePricingComparisonCardOriginalIgnoresExternalTimeMultiplier

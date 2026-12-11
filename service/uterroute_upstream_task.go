@@ -558,6 +558,26 @@ func runUterRouteUpstreamSync(ctx context.Context, force bool, channelID int, al
 	if !status.Success {
 		return status, fmt.Errorf("uterroute upstream sync completed with %d error(s)", len(status.Errors))
 	}
+	// 价格落库成功后触发后置元数据/描述补全钩子。此前该钩子只被定义、
+	// 从未被任何同步路径调用（controller/model_desc_sync.go 的 init 注册了
+	// 实现却始终空转），导致上游新增、官方目录里没有的模型在 models 表
+	// 无记录、定价页卡片长期显示「暂无描述」。钩子异步且不阻塞本同步，
+	// 只补描述文本与元数据行，不碰任何价格；LLM 补描述仍受管理员开关
+	// ModelDescriptionGenerateEnabled 约束。
+	if len(snapshot.Models) > 0 {
+		metas := make([]SyncedModelMeta, 0, len(snapshot.Models))
+		for _, item := range snapshot.Models {
+			name := strings.TrimSpace(item.ModelName)
+			if name == "" {
+				continue
+			}
+			metas = append(metas, SyncedModelMeta{
+				Name:       name,
+				VendorName: strings.TrimSpace(item.VendorName),
+			})
+		}
+		runPricingPostSyncHook(metas)
+	}
 	return status, nil
 }
 
