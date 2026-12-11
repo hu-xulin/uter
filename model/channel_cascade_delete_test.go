@@ -102,18 +102,53 @@ func TestDeleteChannelCascadeRowsIgnoresSentinelAndEmpty(t *testing.T) {
 
 func TestCascadeTableListCoversAllProductionChannelRefs(t *testing.T) {
 	// Guard against adding a channel-referencing table without cascading it.
+	// This is the full set of migrated tables carrying a channel_id column.
+	// If a new channel_id table is added, it MUST be added here AND to
+	// channelCascadeTables (unless it has an explicit audit exemption below).
 	for _, name := range []string{
-		"abilities", "billing_cost_breakdowns", "billing_financial_ledgers",
-		"billing_price_snapshots", "channel_model_pricing", "channel_pricing_history",
+		"abilities", "bailian_billing_source", "billing_cost_breakdowns",
+		"billing_financial_ledgers", "billing_price_snapshots",
+		"billing_snapshot_anomalies", "channel_model_pricing", "channel_pricing_history",
 		"channel_pricing_review", "channel_sync_states", "logs",
-		"midjourney_refund_operations", "quota_data", "tasks",
-		"upstream_billing_invoices",
+		"midjourney_refund_operations", "price_update_runs",
+		"pricing_comparison_shadow_diffs", "purchase_cost_audits", "quota_data",
+		"tasks", "upstream_billing_invoices", "upstream_monitor_tasks",
 	} {
-		assert.Contains(t, channelCascadeTables, name)
+		assert.Contains(t, channelCascadeTables, name, "channel_id table %s must be cascaded", name)
 	}
+	assert.Len(t, channelCascadeTables, 19)
 	assert.Len(t, channelCascadeExtraColumns, 2)
 	assert.Equal(t, "midjourneys", channelCascadeExtraColumns[0].table)
 	assert.Equal(t, "billing_channel_id", channelCascadeExtraColumns[1].column)
+}
+
+// pricing_release carries channel_id but is an append-only immutable pricing
+// release/audit snapshot (see pricing_release_immutability.go). It is the sole
+// deliberate exemption from channel cascade: deleting a channel keeps the
+// historical release record just like audit_logs. If the product decision
+// changes, add it to channelCascadeTables and update this test together.
+func TestCascadeTableExemptsOnlyImmutablePricingRelease(t *testing.T) {
+	assert.NotContains(t, channelCascadeTables, "pricing_release",
+		"pricing_release is an immutable audit snapshot and must not be cascade-deleted")
+}
+
+// TestDeleteChannelCascadePurgesRunAndReleaseStateRows pins the 2026-12-11
+// regression: the deleted channel 2000 left 31 price_update_runs rows behind
+// because that table was missing from the cascade list, so the pricing page
+// kept reading stale run state for a channel that no longer existed. Every
+// newly added cascade table must purge the target channel and keep live ones.
+func TestDeleteChannelCascadePurgesRunAndReleaseStateRows(t *testing.T) {
+	db := setupChannelCascadeTest(t)
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		return deleteChannelCascadeRows(tx, []int{99})
+	}))
+	for _, table := range []string{
+		"price_update_runs", "bailian_billing_source", "billing_snapshot_anomalies",
+		"pricing_comparison_shadow_diffs", "purchase_cost_audits", "upstream_monitor_tasks",
+	} {
+		assert.Equal(t, 0, countRows(t, db, fmt.Sprintf("SELECT count(*) FROM %s WHERE channel_id=99", table)), "deleted channel in %s", table)
+		assert.Equal(t, 1, countRows(t, db, fmt.Sprintf("SELECT count(*) FROM %s WHERE channel_id=22", table)), "live channel in %s", table)
+	}
 }
 
 // 回归测试：以渠道 ID 为键的 JSON 配置项（Uter Route 折扣组映射）不是 channel_id 列里的行，

@@ -80,11 +80,21 @@ var channelKeyedMapOptions = []struct{ key, member string }{
 	{ChannelModelWeightOptionKey, "channels"},
 }
 
-// channelCascadeTables enumerates every table that stores a logical foreign
-// reference to channels.id. Deleting a channel MUST clear these rows in the
-// same transaction; leaving them behind produced 10,647 orphan rows across the
-// retired 优特精选 / 阿里百炼 / Uter.ai channels and polluted pricing, sync and
+// channelCascadeTables enumerates EVERY table that carries a channel_id logical
+// foreign reference to channels.id. Deleting a channel MUST clear these rows in
+// the same transaction; leaving them behind produced 10,647 orphan rows across
+// the retired 优特精选 / 阿里百炼 / Uter.ai channels and polluted pricing, sync and
 // quota statistics for subsequently created channels.
+//
+// Completeness contract (2026-12-11): a channel delete must remove ALL of that
+// channel's business data, not a hand-picked subset. The list below is kept in
+// lockstep with every migrated table that has a channel_id column. A missing
+// entry is a regression: after deleting the channel the orphan rows keep being
+// read by pricing/monitor/statistics and surface stale data (e.g. the deleted
+// channel 2000 left 31 price_update_runs + 28 pricing_release rows that still
+// polluted the pricing page). TestCascadeTableListCoversAllChannelIDTables
+// enforces this against the live migration schema so future channel_id tables
+// cannot be added without being cascaded.
 //
 // Deliberately NOT included:
 //   - audit_logs: append-only compliance history (stores channel name as text),
@@ -92,24 +102,34 @@ var channelKeyedMapOptions = []struct{ key, member string }{
 //   - tokens: an API token is a user resource, not channel data. A token that
 //     merely shares a channel's name is preserved (deleting it could break a
 //     live integration).
+//   - pricing_release: append-only immutable pricing release/audit snapshots.
+//     It is an immutable compliance record (see pricing_release_immutability.go),
+//     same class as audit_logs; it is NOT a channel business row and is kept
+//     even after the channel is deleted. Remove it only with explicit approval.
 //
 // channel_id = 0 is a sentinel meaning "no channel" (system billing
 // adjustments / quota records). All callers pass concrete channel IDs, so the
 // IN (?) predicate never touches 0.
 var channelCascadeTables = []string{
 	"abilities",
+	"bailian_billing_source",
 	"billing_cost_breakdowns",
 	"billing_financial_ledgers",
 	"billing_price_snapshots",
+	"billing_snapshot_anomalies",
 	"channel_model_pricing",
 	"channel_pricing_history",
 	"channel_pricing_review",
 	"channel_sync_states",
 	"logs",
 	"midjourney_refund_operations",
+	"price_update_runs",
+	"pricing_comparison_shadow_diffs",
+	"purchase_cost_audits",
 	"quota_data",
 	"tasks",
 	"upstream_billing_invoices",
+	"upstream_monitor_tasks",
 }
 
 // channelCascadeExtraColumns covers secondary channel columns on tables that
