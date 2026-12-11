@@ -728,6 +728,8 @@ export async function getTagModels(
 export async function fetchModels(data: {
   base_url: string
   type: number
+  /** 渠道展示名，服务端据此过滤模型族（如「优特-Claude」只返回 claude-*）。 */
+  name?: string
   key?: string
   channel_id?: number
   task_plugin_key?: string

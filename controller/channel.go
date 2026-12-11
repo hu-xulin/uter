@@ -2161,6 +2161,7 @@ func equalStringPtr(a, b *string) bool {
 
 type fetchModelsRequest struct {
 	ChannelID      int     `json:"channel_id"`
+	Name           string  `json:"name"`
 	BaseURL        *string `json:"base_url"`
 	Type           int     `json:"type"`
 	Key            string  `json:"key"`
@@ -2270,6 +2271,7 @@ func FetchModels(c *gin.Context) {
 			key = strings.Split(key, "\n")[0]
 		}
 		channel = &model.Channel{
+			Name:    req.Name,
 			Type:    req.Type,
 			Key:     key,
 			BaseURL: &baseURL,

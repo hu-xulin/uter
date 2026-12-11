@@ -650,22 +650,89 @@ func fetchChannelUpstreamModelIDsWithContext(ctx context.Context, channel *model
 		return names, nil
 	}
 	resolved, resolveErr := resolveCatalogModelFallback(names, err, model.BuiltinCatalogModelNames())
-	if channel != nil {
-		// Tiered channels (Claude-Basic/Pro/Max/Ultra, GPT-Pro/Max/Ultra) can be
-		// bound to the `default` group without an explicit upstream group, so
-		// the group-based guard in collectPendingUpstreamModelChanges never
-		// applies. A shared upstream key may answer /v1/models with the whole
-		// account catalogue, and the built-in fallback spans every family —
-		// either would let claude-* names leak into a GPT tier and vice versa.
-		// Guard at the single discovery entry point so creation, manual
-		// refresh and auto-sync all stay on the same model family.
+	// A shared upstream key may answer /v1/models with the whole account
+	// catalogue, and the built-in fallback spans every family. Guard at the
+	// single discovery exit so creation preview, saved-channel refresh, edit
+	// preview and auto-sync all stay on the same model family. Branded channels
+	// are identified by type first so a localized or missing display name can
+	// never disable the guard.
+	filtered, filterErr := filterModelNamesForChannel(channel, resolved)
+	if filterErr != nil {
+		return nil, filterErr
+	}
+	return filtered, resolveErr
+}
+
+// brandedChannelModelFamily returns the authoritative model family for a
+// branded channel. Types 1003/1004 are self-describing: the display name may
+// be localized ("优特-Claude") or absent entirely in a creation preview, so
+// neither the name nor a billing group can be trusted as the primary identity.
+func brandedChannelModelFamily(channel *model.Channel) string {
+	if channel == nil {
+		return ""
+	}
+	switch channel.Type {
+	case constant.ChannelTypeUterClaude:
+		return "claude"
+	case constant.ChannelTypeUterGPT:
+		return "gpt"
+	default:
+		return ""
+	}
+}
+
+// modelFamilyFromLabel recognizes English tier names and localized brand
+// names ("优特-Claude" / "优特-GPT") alike. The previous HasPrefix-only rule
+// silently skipped localized names and let the full upstream catalogue into
+// one family's channel.
+func modelFamilyFromLabel(label string) string {
+	lower := strings.ToLower(strings.TrimSpace(label))
+	switch {
+	case strings.HasPrefix(lower, "claude"), strings.Contains(lower, "-claude"):
+		return "claude"
+	case strings.HasPrefix(lower, "codex"), strings.HasPrefix(lower, "gpt"), strings.Contains(lower, "-gpt"):
+		return "gpt"
+	default:
+		return ""
+	}
+}
+
+// filterModelNamesForChannel applies the channel's family guard at the single
+// discovery exit point. Branded channels fail closed when the upstream answer
+// contains no model of their family; other channels keep the legacy
+// zero-match tolerance so an upstream rename cannot silently empty the list.
+func filterModelNamesForChannel(channel *model.Channel, names []string) ([]string, error) {
+	if channel == nil {
+		return names, nil
+	}
+	// Type is authoritative; a descriptive display name is next because it
+	// needs no database lookup; the billing group is the last resort for
+	// channels whose name carries no family hint.
+	family := brandedChannelModelFamily(channel)
+	if family == "" {
+		family = modelFamilyFromLabel(channel.Name)
+	}
+	if family == "" {
 		if group := service.GetGenericUpstreamBillingGroup(channel.Id); group != "" {
-			resolved = service.FilterModelNamesByUpstreamGroup(group, resolved)
-		} else {
-			resolved = service.FilterModelNamesByChannelName(channel.Name, resolved)
+			family = modelFamilyFromLabel(group)
 		}
 	}
-	return resolved, resolveErr
+	if family == "" {
+		return names, nil
+	}
+	kept := make([]string, 0, len(names))
+	for _, name := range names {
+		if strings.Contains(strings.ToLower(name), family) {
+			kept = append(kept, name)
+		}
+	}
+	if len(kept) > 0 {
+		return kept, nil
+	}
+	if brandedChannelModelFamily(channel) != "" {
+		return nil, fmt.Errorf("upstream catalogue contains no %s model for this channel", family)
+	}
+	return names, nil
 }
 
 // resolveCatalogModelFallback keeps the live discovery result when it exists,
@@ -925,7 +992,14 @@ func fetchAuthorizedUterAPIUpdateModelIDsWithContext(ctx context.Context, channe
 	if err != nil {
 		return nil, err
 	}
-	return normalizeModelNames(models), nil
+	// The group authorizes billing, not the model family. A shared upstream key
+	// can still answer with the whole account catalogue, so auto-sync must pass
+	// through the same family guard as manual discovery.
+	filtered, err := filterModelNamesForChannel(channel, normalizeModelNames(models))
+	if err != nil {
+		return nil, err
+	}
+	return filtered, nil
 }
 
 func fetchAdvancedCustomUpstreamModelIDs(channel *model.Channel, baseURL string) ([]string, error) {

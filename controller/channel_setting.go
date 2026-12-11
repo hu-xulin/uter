@@ -416,6 +416,7 @@ func channelSettingAsDiscoveryChannel(row *model.ChannelSetting) *model.Channel 
 	}
 	channel := &model.Channel{
 		Id:             row.Id,
+		Name:           row.Name,
 		Type:           row.Type,
 		Key:            row.Key,
 		BaseURL:        row.BaseURL,
@@ -498,6 +499,7 @@ func FetchChannelSettingModels(c *gin.Context) {
 	}
 
 	channel := &model.Channel{
+		Name:    req.Name,
 		Type:    req.Type,
 		Key:     key,
 		BaseURL: &baseURL,

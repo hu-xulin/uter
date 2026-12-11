@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -1112,4 +1113,167 @@ func TestAnnotatedModelNamesFailsClosedWhenLogDBUnavailable(t *testing.T) {
 
 	_, err := annotatedModelNames(42)
 	require.ErrorContains(t, err, "log database is not initialized")
+}
+
+// newUterBrandedCatalogServer simulates a shared upstream key answering the
+// whole account catalogue (the 425-model screenshot) while the branded channel
+// is only allowed to serve its own model family.
+func newUterBrandedCatalogServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	entries := make([]string, 0, 425)
+	for i := 0; i < 12; i++ {
+		entries = append(entries, fmt.Sprintf(`{"id":"claude-sonnet-%d"}`, i))
+	}
+	for i := 0; i < 400; i++ {
+		entries = append(entries, fmt.Sprintf(`{"id":"gpt-%d"}`, i))
+	}
+	for i := 0; i < 13; i++ {
+		entries = append(entries, fmt.Sprintf(`{"id":"gemini-%d"}`, i))
+	}
+	body := `{"data":[` + strings.Join(entries, ",") + `]}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func assertClaudeOnlyCatalog(t *testing.T, models []string) {
+	t.Helper()
+	require.NotEmpty(t, models)
+	require.Less(t, len(models), 100, "full 425-model upstream catalogue leaked into the Claude channel")
+	for _, name := range models {
+		assert.Contains(t, strings.ToLower(name), "claude", "non-Claude model %q leaked", name)
+	}
+}
+
+// 创建态「优特-Claude」同步模型：请求不带 name、渠道尚未落库、无 billing group，
+// 唯一可用的身份是渠道类型 1003。必须按类型过滤，禁止把整账号 425 个模型返回。
+func TestFetchChannelUpstreamModelIDsUterClaudeCreationPreviewFiltersByType(t *testing.T) {
+	server := newUterBrandedCatalogServer(t)
+	previous := uterapiBaseURLForTest
+	uterapiBaseURLForTest = server.URL
+	t.Cleanup(func() { uterapiBaseURLForTest = previous })
+
+	channel := &model.Channel{
+		Type: constant.ChannelTypeUterClaude,
+		Key:  "sk-uter-claude",
+		// Id=0、Name="" 精确复现创建态预览。
+	}
+	got, err := fetchChannelUpstreamModelIDs(channel)
+	require.NoError(t, err)
+	assertClaudeOnlyCatalog(t, got)
+}
+
+// 中文展示名「优特-Claude」必须被识别为 claude 族；旧的 HasPrefix("claude")
+// 只看英文前缀，中文前缀渠道会跳过 guard 并把全量模型带进选择列表。
+func TestFetchChannelUpstreamModelIDsChineseBrandedNameFiltersFamily(t *testing.T) {
+	setupModelListControllerTestDB(t)
+	server := newUterBrandedCatalogServer(t)
+	base := server.URL
+	channel := &model.Channel{
+		Id:      9101,
+		Type:    constant.ChannelTypeNewAPI,
+		Name:    "优特-Claude",
+		Key:     "sk-test",
+		BaseURL: &base,
+	}
+	got, err := fetchChannelUpstreamModelIDs(channel)
+	require.NoError(t, err)
+	assertClaudeOnlyCatalog(t, got)
+}
+
+// 创建态 fetch_models 请求必须携带渠道名，服务端也必须把它放进预览 channel。
+func TestFetchModelsCreatePreviewCarriesNameForFamilyGuard(t *testing.T) {
+	server := newUterBrandedCatalogServer(t)
+	previous := uterapiBaseURLForTest
+	uterapiBaseURLForTest = server.URL
+	t.Cleanup(func() { uterapiBaseURLForTest = previous })
+
+	body, err := common.Marshal(fetchModelsRequest{
+		Name: "优特-Claude",
+		Type: constant.ChannelTypeUterClaude,
+		Key:  "sk-uter-claude",
+	})
+	require.NoError(t, err)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/channel/fetch_models", bytes.NewReader(body))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	FetchModels(ctx)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+
+	var response struct {
+		Success bool     `json:"success"`
+		Data    []string `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.True(t, response.Success)
+	assertClaudeOnlyCatalog(t, response.Data)
+}
+
+// 保存后的品牌渠道通过 channel_settings 投影发现模型时，Name 不得丢失。
+func TestChannelSettingDiscoveryChannelPreservesName(t *testing.T) {
+	row := &model.ChannelSetting{Id: 2003, Name: "优特-Claude", Type: constant.ChannelTypeUterClaude}
+	channel := channelSettingAsDiscoveryChannel(row)
+	require.NotNil(t, channel)
+	assert.Equal(t, "优特-Claude", channel.Name)
+}
+
+// 品牌渠道身份由类型决定：Uter-GPT(1004) 只接受 gpt/codex 模型，且上游
+// 无任何本族模型时必须 fail-closed，不能退回 425 个模型的全量目录。
+func TestFetchChannelUpstreamModelIDsUterGPTTypeFamilyAndFailClosed(t *testing.T) {
+	server := newUterBrandedCatalogServer(t)
+	previous := uterapiBaseURLForTest
+	uterapiBaseURLForTest = server.URL
+	t.Cleanup(func() { uterapiBaseURLForTest = previous })
+
+	gptChannel := &model.Channel{Type: constant.ChannelTypeUterGPT, Key: "sk-uter-gpt"}
+	got, err := fetchChannelUpstreamModelIDs(gptChannel)
+	require.NoError(t, err)
+	require.NotEmpty(t, got)
+	require.Less(t, len(got), 450)
+	for _, name := range got {
+		assert.Contains(t, strings.ToLower(name), "gpt")
+	}
+
+	emptyServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[{"id":"gemini-only"}]}`))
+	}))
+	t.Cleanup(emptyServer.Close)
+	uterapiBaseURLForTest = emptyServer.URL
+	_, err = fetchChannelUpstreamModelIDs(gptChannel)
+	require.Error(t, err, "branded channel must fail closed when no in-family model exists")
+	assert.Contains(t, err.Error(), "gpt")
+}
+
+// channel_settings 页面的创建态预览走同一发现入口，也必须按类型过滤。
+func TestFetchChannelSettingModelsCreatePreviewFiltersByType(t *testing.T) {
+	server := newUterBrandedCatalogServer(t)
+	previous := uterapiBaseURLForTest
+	uterapiBaseURLForTest = server.URL
+	t.Cleanup(func() { uterapiBaseURLForTest = previous })
+
+	body, err := common.Marshal(fetchModelsRequest{
+		Name: "优特-Claude",
+		Type: constant.ChannelTypeUterClaude,
+		Key:  "sk-uter-claude",
+	})
+	require.NoError(t, err)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/channel-setting/fetch_models", bytes.NewReader(body))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	FetchChannelSettingModels(ctx)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+
+	var response struct {
+		Success bool     `json:"success"`
+		Data    []string `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.True(t, response.Success)
+	assertClaudeOnlyCatalog(t, response.Data)
 }
