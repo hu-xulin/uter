@@ -37,7 +37,7 @@ func RevealChannelProviderCredential(c *gin.Context) {
 //
 //	Uter Route (65) → Uter Select
 //	Alibaba Bailian (17) → Uter Bailian
-//	Uter-API (64) → Uter Subscription
+//	Uter-API (64) → Uter-API credential group
 //
 // The values never pass through the browser: the create request may omit them
 // and the server resolves them before validation and persistence. Operator-

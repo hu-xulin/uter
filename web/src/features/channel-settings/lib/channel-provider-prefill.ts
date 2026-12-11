@@ -27,7 +27,7 @@ import type { ChannelProviderTarget } from './channel-configuration'
 
 // 五个优特品牌在 System Settings → Channels 各有独立凭证分区。后端
 // applyChannelProviderCredentials 按渠道类型分别读取这五组；前端必须使用
-// 同一映射，否则 Uter-Claude / Uter-GPT 会误读「优特订阅」的密钥与地址。
+// 同一映射，否则 Uter-Claude / Uter-GPT 会误读「优特-API」的密钥与地址。
 export type ChannelProviderGroup =
   | 'featured'
   | 'subscription'
@@ -52,7 +52,7 @@ export type ChannelProviderConnection = {
  *   Uter-GPT (1004)         → utergpt
  *   Uter-Bailian (1005)     → uterbailian
  * Uter-API 家族三个品牌共用 {kind:'uterapi'} target，必须按 type 二次区分，
- * 否则 1003/1004 会误读 subscription（优特订阅）的密钥与 API 地址。
+ * 否则 1003/1004 会误读 subscription（优特-API）的密钥与 API 地址。
  * 旧 Alibaba Bailian (17) 已回归 new-api 逻辑，不再有凭证分组。
  */
 /**

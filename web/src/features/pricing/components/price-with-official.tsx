@@ -273,7 +273,7 @@ export const PriceMetricOfficial = memo(function PriceMetricOfficial(
         )}
       </span>
       <span className='text-muted-foreground text-sm tabular-nums'>
-        {t('Uter original price')}:{' '}
+        {t('Pricing short original')}:{' '}
         {/* 官方价行始终划线：officialComparable 已保证官方价有效且可比
             （缺维度时为 false、official 显示 '-'），与折扣方向无关。 */}
         <span

@@ -362,7 +362,7 @@ describe('Uter-API credit purchase cost rate', () => {
     expect(parseCreditPurchaseCostRate(raw)).toBeNull()
   })
 
-  it('优特订阅、优特精选与 Uter-Bailian 各写自己的成本率键', () => {
+  it('优特-API、优特精选与 Uter-Bailian 各写自己的成本率键', () => {
     const subscriptionDefaults: ChannelProviderFormValues = {
       ...masked,
       creditPurchaseCostRate: DEFAULT_CREDIT_PURCHASE_COST_RATE,

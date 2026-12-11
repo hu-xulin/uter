@@ -226,6 +226,29 @@ describe('ChannelProviderSettingsSection credit purchase cost rate', () => {
     expect(await screen.findByLabelText(rateLabel)).toBeInTheDocument()
   })
 
+  it.each([
+    [
+      'featured',
+      'Uter purchase price = channel original price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥68.86 crediting $10.',
+    ],
+    [
+      'subscription',
+      'Uter purchase price = channel original price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥51.52 crediting $50.',
+    ],
+    [
+      'uterclaude',
+      'Uter purchase price = channel original price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥51.52 crediting $50.',
+    ],
+    [
+      'utergpt',
+      'Uter purchase price = channel original price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥51.52 crediting $50.',
+    ],
+  ] as const)('%s shows the Uter purchase price formula', async (prefix, formula) => {
+    render(<Fixture prefix={prefix} />)
+    expect(await screen.findByText(formula)).toBeVisible()
+    expect(screen.queryByText(/^Real channel price =/)).toBeNull()
+  })
+
   type InputSourceCase = {
     name: string
     target: string

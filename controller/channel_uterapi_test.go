@@ -241,7 +241,7 @@ func TestCreateUterAPIChannelsPersistsXC0RedirectAlias(t *testing.T) {
 	assert.Equal(t, model.ChannelPricingStatusConfigured, row.PricingStatus)
 }
 
-// slot 没带 key 时，服务端用系统设置里的优特订阅 key 补齐。浏览器只拿到
+// slot 没带 key 时，服务端用系统设置里的优特-API key 补齐。浏览器只拿到
 // 掩码，明文补齐必须在服务端完成；operator 显式填的 key 始终优先。
 func TestCreateUterAPIChannelsFillsKeyFromSystemSettings(t *testing.T) {
 	setupUterAPIRecipeDB(t)
@@ -323,7 +323,7 @@ func TestCreateUterAPIChannelsExplicitKeyWinsOverSystemSettings(t *testing.T) {
 	assert.Equal(t, "claude-operator-key", created.Key)
 }
 
-// 系统设置「优特订阅」里的控制台登录信息必须在新建 Uter-API 渠道时落库；
+// 系统设置「优特-API」里的控制台登录信息必须在新建 Uter-API 渠道时落库；
 // 密码只能以加密信封保存，不能回显，也不能破坏渠道级定价设置。
 func TestCreateUterAPIChannelsFillsConsoleCredentialsFromSystemSettings(t *testing.T) {
 	setupUterAPIRecipeDB(t)

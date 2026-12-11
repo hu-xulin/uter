@@ -90,12 +90,12 @@ describe('locale bundle namespace shape', () => {
   it('brands channel type 64 as Uter-API in all seven locales', () => {
     // The channel type 64 card, its default channel name and every toast that
     // mentions the gateway use the "Uter-API" spelling (matching "Uter-Router").
-    // The old "Uter.api" source keys must be gone so a stale t() call fails
-    // loudly instead of silently showing the retired brand.
-    const oldKeys = Object.keys(en.translation).filter((key) =>
-      key.includes('Uter.api')
+    // The old "Uter.api" / "Uter Subscription" source keys must be gone so a
+    // stale t() call fails loudly instead of silently showing a retired brand.
+    const oldKeys = Object.keys(en.translation).filter(
+      (key) => key.includes('Uter.api') || key === 'Uter Subscription'
     )
-    expect(oldKeys, 'no retired Uter.api source key may remain').toEqual([])
+    expect(oldKeys, 'no retired Uter source key may remain').toEqual([])
 
     const brandedKeys = [
       'Uter-API',

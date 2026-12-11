@@ -39,6 +39,7 @@ import {
 import { compileBillingExpression } from './billing-expression/parser'
 import { getCachePriceLabels, getCachePricingMode } from './cache-pricing'
 import { getDisplayGroupRatio } from './model-helpers'
+import { PRICING_DISPLAY_FRACTION_DIGITS } from './price'
 import { withPluginPricing } from './plugin-pricing'
 import {
   evaluateTaskVisualConfig,
@@ -328,8 +329,9 @@ export function formatDynamicUnitPrice(
 
   return formatBillingCurrencyFromUSD(displayPrice, {
     showSymbol: options.showCurrencySymbol ?? true,
-    digitsLarge: 4,
-    digitsSmall: 6,
+    digitsLarge: PRICING_DISPLAY_FRACTION_DIGITS,
+    digitsSmall: PRICING_DISPLAY_FRACTION_DIGITS,
+    fixedFractionDigits: PRICING_DISPLAY_FRACTION_DIGITS,
     abbreviate: false,
   })
 }
@@ -351,8 +353,9 @@ export function formatTaskUsageUnitPrice(
 
   return formatBillingCurrencyFromUSD(displayPrice, {
     showSymbol: options.showCurrencySymbol ?? true,
-    digitsLarge: 4,
-    digitsSmall: 6,
+    digitsLarge: PRICING_DISPLAY_FRACTION_DIGITS,
+    digitsSmall: PRICING_DISPLAY_FRACTION_DIGITS,
+    fixedFractionDigits: PRICING_DISPLAY_FRACTION_DIGITS,
     abbreviate: false,
   })
 }

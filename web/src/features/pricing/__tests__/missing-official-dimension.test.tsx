@@ -104,7 +104,7 @@ describe('official preset missing dimension', () => {
     const grid = audioHeader.parentElement
     expect(grid).not.toBeNull()
     // 整段价格区不应出现把平台价当官方价的重复 $2.1 展示。
-    const officialRow = within(pricing).getByText('Uter original price')
+    const officialRow = within(pricing).getByText('Pricing short original')
     const officialGrid = officialRow.parentElement
     if (!officialGrid) {
       throw new Error('Expected the Official row to have a parent grid')
@@ -131,9 +131,9 @@ describe('official preset missing dimension', () => {
         officialPreset={officialWithoutAudio}
       />
     )
-    expect(container.textContent).toContain('Uter original price: -')
+    expect(container.textContent).toContain('Pricing short original: -')
     // 不得把平台价 $2.1 也写成官方价。
-    expect(container.textContent).not.toMatch(/Uter original price:\s*\$2\.1/)
+    expect(container.textContent).not.toMatch(/Pricing short original:\s*\$2\.1/)
   })
 
   it('keeps platform fallback when the model has no official preset entry at all', () => {
@@ -152,7 +152,7 @@ describe('official preset missing dimension', () => {
         officialPreset={undefined}
       />
     )
-    expect(container.textContent).toContain('Uter original price: $2.1')
+    expect(container.textContent).toContain('Pricing short original: $2.1')
   })
 
   it('②优特原价缺 cache 维度时，卡片官方行从①补齐显示', () => {
@@ -184,18 +184,18 @@ describe('official preset missing dimension', () => {
     renderCard(miniMaxWithCardOriginal, presetWithCache)
 
     const pricing = screen.getByRole('group', { name: 'Pricing' })
-    const officialRow = within(pricing).getByText('Uter original price')
+    const officialRow = within(pricing).getByText('Pricing short original')
     const officialGrid = officialRow.parentElement
     if (!officialGrid) throw new Error('Missing official row grid')
     const values = within(officialGrid)
       .getAllByTestId('official-price-value')
       .map((node) => node.textContent?.trim())
     expect(values).toContain('$0.03')
-    expect(values).toContain('$0.375')
+    expect(values).toContain('$0.38')
     expect(values).not.toContain('-')
   })
 
-  it('②优特原价明确为 0 的维度显示 $0，而不是 "-"', () => {
+  it('②优特原价明确为 0 的维度显示 $0.00，而不是 "-"', () => {
     const gptImageWithZeroOutput: PricingModel = {
       id: 3,
       model_name: 'gpt-image-2',
@@ -216,13 +216,13 @@ describe('official preset missing dimension', () => {
     renderCard(gptImageWithZeroOutput, {})
 
     const pricing = screen.getByRole('group', { name: 'Pricing' })
-    const officialRow = within(pricing).getByText('Uter original price')
+    const officialRow = within(pricing).getByText('Pricing short original')
     const officialGrid = officialRow.parentElement
     if (!officialGrid) throw new Error('Missing official row grid')
     const values = within(officialGrid)
       .getAllByTestId('official-price-value')
       .map((node) => node.textContent?.trim())
-    expect(values).toContain('$0')
+    expect(values).toContain('$0.00')
     expect(values).not.toContain('-')
   })
 

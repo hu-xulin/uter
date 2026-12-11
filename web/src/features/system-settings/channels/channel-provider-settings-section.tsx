@@ -165,7 +165,7 @@ export function ChannelProviderSettingsSection(
   )
   const costRateFormulaDescriptions: Record<string, string> = {
     featured: t(
-      'Real channel price = official price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥68.86 crediting $10.'
+      'Uter purchase price = channel original price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥68.86 crediting $10.'
     ),
     uterbailian: t(
       'Uter-Bailian is CNY-priced: ¥1 credits ¥1 of balance; the rate converts credit balance into real USD.'
@@ -174,7 +174,7 @@ export function ChannelProviderSettingsSection(
   const costRateFormulaDescription =
     costRateFormulaDescriptions[props.prefix] ??
     t(
-      'Real channel price = official price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥51.52 crediting $50.'
+      'Uter purchase price = channel original price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥51.52 crediting $50.'
     )
   // Each channel family owns its own description; adding a family must not
   // change another family's wording (no shared nested ternary).
@@ -232,7 +232,7 @@ export function ChannelProviderSettingsSection(
         props.values.slots?.length > 0 ? props.values : initialValues
       )
       if (hasCreditPurchaseCostRate) {
-        // 充值成本率决定「真实渠道价」换算，必须是正数有限值。
+        // 充值成本率决定「优特进价」换算，必须是正数有限值。
         // 非法值直接中止保存，避免把渠道价算成 0/负数。
         for (const field of creditPurchaseCostRateFieldsForPrefix(
           props.prefix

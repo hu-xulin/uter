@@ -199,7 +199,7 @@ func TestPreviewChannelPriceRowsUterRouteDefaultsGroup(t *testing.T) {
 	operation_setting.SetUterRouteCreditPurchaseCostRate(6.886)
 	t.Cleanup(func() { operation_setting.SetUterRouteCreditPurchaseCostRate(previousRoute) })
 
-	// UterRoute 的 key 来自优特精选（featured）凭证，不是优特订阅。
+	// UterRoute 的 key 来自优特精选（featured）凭证，不是 Uter-API。
 	// 只写入 featured 的单个 slot；若误用 subscription（无 key），会走公开
 	// 目录路径并以严格 enable_groups 判定授权，导致 no model is authorized。
 	common.OptionMap[ChannelProviderCredentialSlotsOptionKey(ChannelProviderFeaturedPrefix)] =

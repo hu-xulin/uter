@@ -67,7 +67,7 @@ export const DEFAULT_UTER_GPT_CREDIT_PURCHASE_COST_RATE = '1.0304'
 // 68 上游以人民币计价，充值 ¥1 得 ¥1 额度，因此折算系数为 1.0。
 export const DEFAULT_UTER_BAILIAN_CREDIT_PURCHASE_COST_RATE = '1'
 
-// 充值成本率 option key 按价格身份映射：Uter-API 用优特订阅键，Uter-Router 用
+// 充值成本率 option key 按价格身份映射：Uter-API 用优特-API 键，Uter-Router 用
 // 优特精选键。两个 provider 独立持有成本率，绝不共用同一个全局值。
 const CREDIT_PURCHASE_COST_RATE_OPTION: Partial<
   Record<ChannelProviderPrefix, string>
@@ -122,7 +122,7 @@ export function channelTypeForChannelProviderPrefix(
 
 /**
  * 充值成本率只接受正数有限值。空白、0、负数、NaN、Infinity、超长数值和
- * 带分隔符的文本一律拒绝，避免把真实渠道价算成 0/负数。
+ * 带分隔符的文本一律拒绝，避免把优特进价算成 0/负数。
  */
 export function parseCreditPurchaseCostRate(
   raw: string | undefined
@@ -135,7 +135,7 @@ export function parseCreditPurchaseCostRate(
 }
 
 /**
- * 优特订阅（Uter-API）与优特精选（Uter-Router）各自保存充值成本率到独立
+ * 优特-API（Uter-API）与优特精选（Uter-Router）各自保存充值成本率到独立
  * option key；百炼及表单残留字段不写。值未变化时不写，避免自动保存反复
  * 触发无意义更新。
  */

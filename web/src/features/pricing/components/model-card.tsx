@@ -82,6 +82,7 @@ import {
   pricingModelIconKey,
 } from '../lib/model-helpers'
 import {
+  formatDisplayPriceNumber,
   formatOfficialPrice,
   formatOfficialRequestPrice,
   formatPrice,
@@ -555,7 +556,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     )
     const perSecondDiscount = backendDiscountPercent(perSecondRatio) ?? 0
     const perSecondMarkup = backendMarkupText(perSecondRatio)
-    const fmtPerSecond = (value: number) => `$${Number(value.toFixed(6))}`
+    const fmtPerSecond = (value: number) => `$${formatDisplayPriceNumber(value)}`
     // 单位已在计费徽标行给出时，价格本身不再重复「/ 秒」。
     const formatSecondPrice = (value: number) =>
       unitShownInBadge
@@ -564,13 +565,13 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     priceSummary = (
       <div className='col-span-full grid min-w-0 grid-cols-2 items-baseline gap-x-4 gap-y-1.5'>
         <span className='text-muted-foreground text-sm'>
-          {t('Uter sale price')}
+          {t('Pricing short sale')}
         </span>
         <span className='text-sm font-semibold tabular-nums'>
           {formatSecondPrice(cardPerSecond)}
         </span>
         <span className='text-muted-foreground text-sm whitespace-nowrap'>
-          {t('Uter original price')}
+          {t('Pricing short original')}
         </span>
         <span className='text-muted-foreground text-sm tabular-nums'>
           <span className='flex flex-col items-start'>
@@ -615,7 +616,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       )
     } else if (dynamicSummary.entries.length > 0) {
       const dims = dynamicSummary.entries
-      const uterLabel = t('Uter sale price')
+      const uterLabel = t('Pricing short sale')
       const officialEntries = officialSummary?.entries ?? []
       // 单维度的任务计费（image_count / seconds）单位已由计费徽标给出，
       // 表头只会重复同一个单位，所以不渲染。token 计费的维度名
@@ -660,9 +661,13 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       priceSummary = (
         <>
           <div
-            className='col-span-full grid min-w-0 items-baseline gap-x-4 gap-y-1.5'
+            data-testid='card-price-grid'
+            className='col-span-full grid w-full min-w-0 items-baseline gap-x-4 gap-y-1.5'
             style={{
-              gridTemplateColumns: `max-content repeat(${dims.length}, minmax(64px, 1fr))`,
+              // 价格已统一为固定两位小数 + tabular-nums，文本宽度基本一致。
+              // 用等宽列并让表头/价格左对齐，列间可见空白才会真正相等；
+              // max-content 列会随标题长短改变列宽，导致空隙忽大忽小。
+              gridTemplateColumns: `max-content repeat(${dims.length}, minmax(0, 1fr))`,
             }}
           >
             {/*
@@ -678,7 +683,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                 {dims.map((entry) => (
                   <span
                     key={`h-${entry.key}`}
-                    className='text-muted-foreground text-sm'
+                    className='text-muted-foreground min-w-0 max-w-[64px] break-words text-left text-sm'
                   >
                     {getLabel(entry)}
                   </span>
@@ -707,7 +712,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
               </span>
             ))}
             <span className='text-muted-foreground text-sm whitespace-nowrap'>
-              {t('Uter original price')}
+              {t('Pricing short original')}
             </span>
             {dims.map((entry) => {
               // ②优特原价多档（B1）：上游 billing_expr 的每档真值，逐档对齐
@@ -1192,7 +1197,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </span>
         ))}
         <span className='text-sm font-semibold whitespace-nowrap'>
-          {t('Uter sale price')}
+          {t('Pricing short sale')}
         </span>
         {dims.map((d) => (
           <span
@@ -1203,7 +1208,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </span>
         ))}
         <span className='text-muted-foreground text-sm whitespace-nowrap'>
-          {t('Uter original price')}
+          {t('Pricing short original')}
         </span>
         {dims.map((d) => (
           <span
@@ -1247,7 +1252,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     const requestRatio = backendVerifiedDimensionRatio(comparison, 'request')
     const percent = backendDiscountPercent(requestRatio) ?? 0
     const markup = !noBillableSale ? backendMarkupText(requestRatio) : null
-    const uterLabel = t('Uter sale price')
+    const uterLabel = t('Pricing short sale')
     const dims = [
       {
         key: 'request',
@@ -1312,7 +1317,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </span>
         ))}
         <span className='text-muted-foreground text-sm whitespace-nowrap'>
-          {t('Uter original price')}
+          {t('Pricing short original')}
         </span>
         {dims.map((d) => (
           <span

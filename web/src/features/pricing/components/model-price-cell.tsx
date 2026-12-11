@@ -39,7 +39,10 @@ import {
   isUnconfiguredTaskUsageModel,
 } from '../lib/dynamic-price'
 import { isTokenBasedModel } from '../lib/model-helpers'
-import { getOfficialPresetTokenUSD } from '../lib/price'
+import {
+  formatDisplayPriceNumber,
+  getOfficialPresetTokenUSD,
+} from '../lib/price'
 import { taskUsageUnitLabel } from '../lib/task-price-display'
 import type { PricingModel, PriceType, TokenUnit } from '../types'
 import { PriceMetricOfficial } from './price-with-official'
@@ -190,12 +193,12 @@ export function ModelPriceCell(props: {
     if (typeof officialRatio === 'number' && officialRatio > 0) {
       const input = officialRatio * 2
       const output = input * (official?.completion_ratio ?? 1)
-      officialLabel = `$${Number(input.toFixed(6))} / $${Number(output.toFixed(6))}`
+      officialLabel = `$${formatDisplayPriceNumber(input)} / $${formatDisplayPriceNumber(output)}`
     } else if (typeof officialPrice === 'number') {
-      officialLabel = `$${Number(officialPrice.toFixed(6))}`
+      officialLabel = `$${formatDisplayPriceNumber(officialPrice)}`
     } else if (typeof officialSecond === 'number') {
       officialLabel = t('{{price}} / second', {
-        price: `$${Number(officialSecond.toFixed(6))}`,
+        price: `$${formatDisplayPriceNumber(officialSecond)}`,
       })
     }
     return (
@@ -204,7 +207,7 @@ export function ModelPriceCell(props: {
           {statusLabel}
         </span>
         <span className='text-muted-foreground block text-sm tabular-nums'>
-          {t('Uter original price')}: {officialLabel}
+          {t('Pricing short original')}: {officialLabel}
         </span>
         <span className='text-muted-foreground block text-sm'>
           {statusHint}
@@ -226,7 +229,7 @@ export function ModelPriceCell(props: {
     )
     const perSecondDiscount = backendDiscountPercent(perSecondRatio) ?? 0
     const perSecondMarkup = backendMarkupText(perSecondRatio)
-    const fmt = (value: number) => `$${Number(value.toFixed(6))}`
+    const fmt = (value: number) => `$${formatDisplayPriceNumber(value)}`
     if (side === 'official') {
       return (
         <span className='block w-full max-w-full min-w-0 space-y-1'>
@@ -261,12 +264,12 @@ export function ModelPriceCell(props: {
       <span className='block w-full max-w-full min-w-0 space-y-1.5'>
         <span className='grid grid-cols-2 gap-x-4 gap-y-1'>
           <span className='text-muted-foreground text-sm'>
-            {t('Uter sale price')}
+            {t('Pricing short sale')}
           </span>
           <span className='text-sm font-semibold tabular-nums'>
             {t('{{price}} / second', { price: fmt(perSecondPrice) })}
           </span>
-          <span className='text-muted-foreground text-sm'>{t('Uter original price')}</span>
+          <span className='text-muted-foreground text-sm'>{t('Pricing short original')}</span>
           <span className='text-muted-foreground text-sm tabular-nums'>
             {typeof officialPerSecond === 'number'
               ? t('{{price}} / second', { price: fmt(officialPerSecond) })
@@ -501,7 +504,7 @@ export function ModelPriceCell(props: {
 
   const officialText = (official: number | null | undefined) =>
     official != null && Number.isFinite(official)
-      ? String(Number(official.toFixed(6)))
+      ? formatDisplayPriceNumber(official)
       : '—'
 
   const renderUterMetrics = () => (
@@ -605,7 +608,7 @@ export function ModelPriceCell(props: {
             </span>
           ))}
           <span className='text-muted-foreground text-sm whitespace-nowrap'>
-            {t('Uter original price')}
+            {t('Pricing short original')}
           </span>
           {metrics.map((metric) => {
             const official =
@@ -708,7 +711,7 @@ export function ModelPriceCell(props: {
                   )}
                 </span>
                 <span className='text-muted-foreground text-sm font-normal tabular-nums'>
-                  {t('Uter original price')}: {officialText(official)}
+                  {t('Pricing short original')}: {officialText(official)}
                 </span>
               </span>
             )
@@ -725,7 +728,7 @@ export function ModelPriceCell(props: {
       officialDynamic?.entries.length &&
       !hasPresetOfficial ? (
         <span className='text-muted-foreground block text-sm font-normal tabular-nums'>
-          {t('Uter original price')}:{' '}
+          {t('Pricing short original')}:{' '}
           {officialDynamic.entries
             .map((e) =>
               e.labelKind === 'schema'

@@ -34,11 +34,7 @@ import {
   isUnconfiguredTaskUsageModel,
 } from '../lib/dynamic-price'
 import { isTokenBasedModel } from '../lib/model-helpers'
-import {
-  formatOfficialPrice,
-  formatPrice,
-  stripTrailingZeros,
-} from '../lib/price'
+import { formatOfficialPrice, formatPrice } from '../lib/price'
 import type { PricingModel } from '../types'
 import type { ModelPriceCellOptions } from './model-price-cell'
 
@@ -117,7 +113,7 @@ export function CachedPriceCell(props: {
               </span>
             )}
             <span className='text-sm tabular-nums'>
-              {stripTrailingZeros(entry.formatted)}
+              {entry.formatted}
             </span>
           </div>
         ))}
@@ -136,30 +132,26 @@ export function CachedPriceCell(props: {
     return <span className='text-muted-foreground text-sm'>—</span>
   }
 
-  const cachedPrice = stripTrailingZeros(
-    formatPrice(
-      model,
-      'cache',
-      tokenUnit,
-      showRechargePrice,
-      priceRate,
-      usdExchangeRate,
-      selectedGroup
-    )
+  const cachedPrice = formatPrice(
+    model,
+    'cache',
+    tokenUnit,
+    showRechargePrice,
+    priceRate,
+    usdExchangeRate,
+    selectedGroup
   )
   // 是否展示官方价划线属于价格比较展示，必须读取后端 cache_read 维度；
   // 分组倍率只参与售价计算，不能再本地推导「比官方价便宜」。
   const cacheRatio = backendVerifiedDimensionRatio(comparison, 'cache')
   const cacheDiscounted = (backendDiscountPercent(cacheRatio) ?? 0) > 0
-  const officialCache = stripTrailingZeros(
-    formatOfficialPrice(
-      model,
-      'cache',
-      tokenUnit,
-      showRechargePrice,
-      priceRate,
-      usdExchangeRate
-    )
+  const officialCache = formatOfficialPrice(
+    model,
+    'cache',
+    tokenUnit,
+    showRechargePrice,
+    priceRate,
+    usdExchangeRate
   )
 
   return (
@@ -168,7 +160,7 @@ export function CachedPriceCell(props: {
       <div className='text-muted-foreground text-sm'>/ {tokenUnitLabel}</div>
       {cacheDiscounted && (
         <div className='text-muted-foreground text-sm tabular-nums'>
-          {t('Uter original price')}: <span className='line-through'>{officialCache}</span>{' '}
+          {t('Pricing short original')}: <span className='line-through'>{officialCache}</span>{' '}
           / {tokenUnitLabel}
         </div>
       )}

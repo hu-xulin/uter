@@ -77,7 +77,7 @@ export function readChannelProviderKeyMask(
   return masks
 }
 
-/** 保留原调用名：Uter-API（优特订阅）已存密钥掩码。 */
+/** 保留原调用名：Uter-API 已存密钥掩码。 */
 export function readSubscriptionKeyMask(
   options: SystemOption[] | undefined
 ): string[] {

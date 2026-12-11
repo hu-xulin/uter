@@ -219,7 +219,7 @@ describe('expression price summaries', () => {
       { tokenUnit: 'M' }
     )
     expect(summary?.primaryEntries[0]?.value).toBe(0)
-    expect(summary?.primaryEntries[0]?.formattedRange).toBe('$0 – $0.8')
+    expect(summary?.primaryEntries[0]?.formattedRange).toBe('$0.00 – $0.80')
   })
 })
 
@@ -548,7 +548,7 @@ describe('task dynamic pricing', () => {
 
     assert.ok(example)
     assert.equal(example.label, '720p · 5s')
-    assert.match(example.formatted, /1[.,]0584/)
+    assert.match(example.formatted, /1[.,]06/)
   })
 
   test('returns null when the expression is not canonical or examples are missing', () => {
@@ -707,7 +707,7 @@ describe('shared plugin price summaries', () => {
       field: 'seconds',
       minValue: 0.4,
       maxValue: 1.2,
-      formattedRange: '$0.4 – $1.2',
+      formattedRange: '$0.40 – $1.20',
       unit: 'second',
     })
   })
@@ -798,7 +798,7 @@ describe('shared plugin price summaries', () => {
     expect(getCardExamplePrice(model, summaryOptions)).toEqual({
       label: 'Beta sample',
       total: 3,
-      formatted: '$3',
+      formatted: '$3.00',
     })
   })
 })

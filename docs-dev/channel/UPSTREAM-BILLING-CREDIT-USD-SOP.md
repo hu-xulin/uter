@@ -12,11 +12,11 @@
 
 | 项 | 真源 | 说明 |
 |---|---|---|
-| 充值成本率 | 系统设置 → 渠道管理 → 优特订阅 → 充值成本率；代码默认 `DefaultUterAPICreditPurchaseCostRate = 1.0304` | 运营实测充值 ¥51.52 到账 $50 额度美元，即每 1 额度美元实付 ¥1.0304 |
+| 充值成本率 | 系统设置 → 渠道管理 → 优特-API → 充值成本率；代码默认 `DefaultUterAPICreditPurchaseCostRate = 1.0304` | 运营实测充值 ¥51.52 到账 $50 额度美元，即每 1 额度美元实付 ¥1.0304 |
 | 市场美元汇率 | `operation_setting.USDExchangeRate`（A） | 当前现网值从 DB/配置读取；不得硬编码假设 |
 | 换算公式 | `service/uterapi_credit_exchange_rate.go#UterAPICreditUSDToRealUSDFactor` | `real_usd = credit_usd × 充值成本率 ÷ USDExchangeRate` |
 | 渠道价公式 | `docs-dev/xxapi-billing-reconciliation-2026-12-02.md` | `真实渠道价 = 官方价(额度美元面值) × 分组倍率 × 充值成本率 ÷ USD 汇率` |
-| 分组对应 | 系统设置 → 渠道管理 → 优特订阅 → 分组 | 例如 CSV 的“经济（不稳定）”对应 Uter 采购来源 `Claude-kiro`；不要按中文名猜 |
+| 分组对应 | 系统设置 → 渠道管理 → 优特-API → 分组 | 例如 CSV 的“经济（不稳定）”对应 Uter 采购来源 `Claude-kiro`；不要按中文名猜 |
 | 历史对账判据 | `reports/claude-basic-billing-verification-20261202.md` 第 4–6 节 | 同 request_id + token 用量逐项一致即“账单逐请求对账通过”；账单费用与网关成本不要求相等 |
 
 ### 1.1 必须区分的三个金额单位
@@ -101,7 +101,7 @@
 
 ```text
 raw_credit_usd = 0.0001
-cost_rate      = 1.0304            # 系统设置 → 优特订阅
+cost_rate      = 1.0304            # 系统设置 → 优特-API
 A              = USDExchangeRate   # 读取当前值，禁止硬编码
 CNY_cost       = raw_credit_usd × cost_rate
 real_usd       = CNY_cost ÷ A
@@ -167,8 +167,8 @@ Uter 成本行：`0.000015103293413`；绝对差 `-$0.000000321856288`，相对�
 
 1. **发票 ≠ 税务发票**：本 SOP 的“发票”是供应商账单行（`supplier invoice line`）。
 2. **额度美元 ≠ 真实美元**：这是本次最大坑；约 6.5–8 倍的差异是单位口径，不是价格错。
-3. **充值成本率真源在渠道管理 → 优特订阅**，不要写死在脚本或报告里。
-4. **分组对应真源也在优特订阅 → 分组**；CSV 中文分组与 Uter 分组名不必字面相同。
+3. **充值成本率真源在渠道管理 → 优特-API**，不要写死在脚本或报告里。
+4. **分组对应真源也在优特-API → 分组**；CSV 中文分组与 Uter 分组名不必字面相同。
 5. **历史“对账通过”按同 request_id + token 用量一致判定**，不是要求账单金额等于网关成本。
 6. **CSV 金额精度到 6 位小数**：`$0.0001` 不可能是 `$0.0000151` 的四舍五入结果。
 7. **Root token 仅当次使用**：从授权源登录，写入 `/tmp` 0600 或不落盘，禁止回显；收尾清理。

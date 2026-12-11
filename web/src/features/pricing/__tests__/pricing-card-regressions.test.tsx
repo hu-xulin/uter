@@ -280,8 +280,8 @@ describe('定价页卡片展示回归', () => {
     renderCard(wanVideo, { official_price_per_second: 0.04491017964071856 })
     expect(screen.queryByText(/price not configured/i)).toBeNull()
     // 单位统一由计费徽标行给出，价格行不再重复「/ second」。
-    expect(screen.getByText('$0.049401')).toBeTruthy()
-    expect(screen.getByText('$0.04491')).toBeTruthy()
+    expect(screen.getByText('$0.05')).toBeTruthy()
+    expect(screen.getByText('$0.04')).toBeTruthy()
     expect(
       screen.getByRole('group', { name: 'Pricing' }).textContent ?? ''
     ).toContain('(/s video)')
@@ -290,8 +290,7 @@ describe('定价页卡片展示回归', () => {
   it('qwen-audio ASR 按秒模型展示优特售价与官方价', () => {
     renderCard(qwenAsr, { official_price_per_second: 0.000032983508245877065 })
     expect(screen.queryByText(/price not configured/i)).toBeNull()
-    expect(screen.getByText('$0.000036')).toBeTruthy()
-    expect(screen.getByText('$0.000033')).toBeTruthy()
+    expect(screen.getAllByText('$0.01').length).toBeGreaterThanOrEqual(2)
     expect(
       screen.getByRole('group', { name: 'Pricing' }).textContent ?? ''
     ).toContain('(/s audio)')
@@ -301,10 +300,10 @@ describe('定价页卡片展示回归', () => {
     renderCard(minimaxH3, { official_price_per_second: 0.0746268657 })
     expect(screen.queryByText(/Special billing expression/i)).toBeNull()
     expect(screen.queryByText(/has\(lower\(param/i)).toBeNull()
-    // 每档单独展示，不再折叠成 `$0.041045 – $0.065672` 区间。
-    expect(screen.queryByText(/\$0\.041045\s*–\s*\$0\.065672/)).toBeNull()
-    expect(screen.getAllByText('$0.065672（2k）').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('$0.041045（768p）').length).toBeGreaterThan(0)
+    // 每档单独展示，不再折叠成 `$0.04 – $0.07` 区间。
+    expect(screen.queryByText(/\$0\.04\s*–\s*\$0\.07/)).toBeNull()
+    expect(screen.getAllByText('$0.07（2k）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.04（768p）').length).toBeGreaterThan(0)
   })
 })
 
@@ -347,10 +346,10 @@ describe('分时定价倍率一致性', () => {
     // tiered_expr 按秒任务模型，channel_internal_per_second_usd 缺失时走动态
     // 分支。过去 presetOfficialUSDFor 只认 model_ratio，官方单元格恒为 "-"。
     renderCard(minimaxH3, { official_price_per_second: 0.0746268657 })
-    expect(screen.getByText('$0.074627')).toBeTruthy()
+    expect(screen.getAllByText('$0.07').length).toBeGreaterThan(0)
     // Uter 价逐档展示，官方价用 preset 秒价、不再缺失。
-    expect(screen.getAllByText('$0.065672（2k）').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('$0.041045（768p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.07（2k）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.04（768p）').length).toBeGreaterThan(0)
   })
 
   it('峰时角标与价格行倍率一致为 x2.2，不再用最低档缩放官方价', () => {
@@ -399,7 +398,7 @@ describe('分时定价倍率一致性', () => {
       completion_ratio: 2.5,
       cache_ratio: 0.05,
     })
-    const officialRow = screen.getByText('Uter original price').parentElement
+    const officialRow = screen.getByText('Pricing short original').parentElement
     expect(officialRow).toBeTruthy()
     expect(officialRow?.textContent).toContain('$4')
     // 任何按促销首档、最低档或旧二次缩放得到的官方价都禁止出现。
@@ -454,17 +453,17 @@ describe('渠道官方秒价优先于远程 preset', () => {
     }
     renderCard(model, { official_price_per_second: 0.9 })
     // 优特售价逐档展示（label 来自表达式 tier 名，大小写按原样）。
-    expect(screen.getByText('$0.081081（720P）')).toBeTruthy()
-    expect(screen.getByText('$0.144144（1080p）')).toBeTruthy()
+    expect(screen.getByText('$0.08（720P）')).toBeTruthy()
+    expect(screen.getByText('$0.14（1080p）')).toBeTruthy()
     // 官方价逐档展示，且用后端的权威 USD 值，不是单档也不是 preset 的 0.9。
     // 档位 label 复用优特行的同档 label，保证两行档位名对齐。
     expect(
-      screen.getAllByText('$0.135135（720P）').length
+      screen.getAllByText('$0.14（720P）').length
     ).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('$0.24024（1080p）')).toBeTruthy()
+    expect(screen.getByText('$0.24（1080p）')).toBeTruthy()
     // 每档倍率 0.081081/0.135135 = 0.6（折扣），不再出现错误的 x1.07。
     expect(screen.queryByText('x1.07')).toBeNull()
-    expect(screen.queryByText('$0.135135 / second')).toBeNull()
+    expect(screen.queryByText('$0.135 / second')).toBeNull()
   })
 
   it('happyhorse 多档视频官方价用渠道 normalized_usd 而非 preset 的 CNY 原值', () => {
@@ -481,7 +480,7 @@ describe('渠道官方秒价优先于远程 preset', () => {
     renderCard(model, { official_price_per_second: 0.9 })
     // The official basis uses the channel's converted USD value, not the
     // stale preset's raw CNY amount ($0.9). Unit lives in the badge row.
-    expect(screen.getByText('$0.135135')).toBeTruthy()
+    expect(screen.getByText('$0.14')).toBeTruthy()
     expect(screen.queryByText('$0.9')).toBeNull()
   })
 })
@@ -511,18 +510,18 @@ describe('MiniMax-H3-Max 按秒任务模型逐档官方价与倍率', () => {
       backendComparisonForTiers(minimaxH3Max, '0.6')
     )
     // 优特两档
-    expect(screen.getAllByText('$0.029552（480p）').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('$0.044776（768p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.03（480p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.04（768p）').length).toBeGreaterThan(0)
     // 官方两档逐档展示，不再折叠成单档 / second
-    expect(screen.getAllByText('$0.049254（480p）').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('$0.074627（768p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.05（480p）').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('$0.07（768p）').length).toBeGreaterThan(0)
     // 倍率对每一档都生效：两档各有一个 -40%，不再是全局一个 -40%。
     expect(screen.getAllByText('-40%').length).toBeGreaterThanOrEqual(2)
-    expect(screen.queryByText('$0.074627 / second')).toBeNull()
+    expect(screen.queryByText('$0.075 / second')).toBeNull()
   })
 
   it('多档官方价横向一排展示，降价百分比在价格下方单独一行', () => {
-    // 参考样式：多档价位一排（如 $0.049254（480p） $0.074627（768p）），
+    // 参考样式：多档价位一排（如 $0.05（480p） $0.07（768p）），
     // 百分比放到价格的下一行并与各档对齐。过去容器用 flex-wrap，两个档位
     // 被挤成上下两行且百分比紧跟价格同行，布局与参考卡片不一致。
     renderCard(
@@ -536,9 +535,9 @@ describe('MiniMax-H3-Max 按秒任务模型逐档官方价与倍率', () => {
     // 列优先网格：每档产出两个直接子节点（价格、百分比），两档共四个，
     // 横向分列、纵向分行。过去每档是一个 flex 子项，只有两个直接子节点。
     expect(row.children).toHaveLength(4)
-    expect(row.children[0]).toHaveTextContent('$0.049254')
+    expect(row.children[0]).toHaveTextContent('$0.05')
     expect(row.children[1]).toHaveTextContent('-40%')
-    expect(row.children[2]).toHaveTextContent('$0.074627')
+    expect(row.children[2]).toHaveTextContent('$0.07')
     expect(row.children[3]).toHaveTextContent('-40%')
   })
 })
@@ -573,15 +572,15 @@ describe('wan3.0-video 括号三元三档官方价（Uter-Router）', () => {
       backendComparisonForTiers(wan3Video, '0.7')
     )
     // 三档（480p/720p/1080p）在卡片里会挤成两行，最低档 480p 不再展示。
-    expect(screen.queryByText('$0.031343（480p）')).toBeNull()
-    expect(screen.queryByText('$0.044776（480p）')).toBeNull()
-    expect(screen.getByText('$0.062687（720p）')).toBeTruthy()
-    expect(screen.getByText('$0.125373（1080p）')).toBeTruthy()
-    expect(screen.getByText('$0.089552（720p）')).toBeTruthy()
-    expect(screen.getByText('$0.179105（1080p）')).toBeTruthy()
+    expect(screen.queryByText('$0.03（480p）')).toBeNull()
+    expect(screen.queryByText('$0.04（480p）')).toBeNull()
+    expect(screen.getByText('$0.06（720p）')).toBeTruthy()
+    expect(screen.getByText('$0.13（1080p）')).toBeTruthy()
+    expect(screen.getByText('$0.09（720p）')).toBeTruthy()
+    expect(screen.getByText('$0.18（1080p）')).toBeTruthy()
     // 剩余两档仍按同档计算折扣。
     expect(screen.getAllByText('-30%').length).toBeGreaterThanOrEqual(2)
-    expect(screen.queryByText('$0.089552 / second')).toBeNull()
+    expect(screen.queryByText('$0.09 / second')).toBeNull()
   })
 })
 
@@ -589,7 +588,7 @@ describe('backend multi-tier official prices with fewer Uter tiers', () => {
   it('does not mislabel or cross-compare an official tier that has no same-label Uter tier', () => {
     // happyhorse-1.1-i2v: official has 480P/720P/1080P but the Uter side only
     // exposes 720P/1080P. A positional fallback used to pair official 480P
-    // ($0.067568) with Uter 720P ($0.108108), producing a bogus x1.6 badge
+    // ($0.068) with Uter 720P ($0.108), producing a bogus x1.6 badge
     // and printing "（720P）" on the 480P row.
     const model: PricingModel = {
       ...wanVideo,
@@ -608,9 +607,9 @@ describe('backend multi-tier official prices with fewer Uter tiers', () => {
     renderCard(model, { official_price_per_second: 0.9 })
     // 480P 是官方最低档，三档时隐藏；剩余两档必须与同档优特售价配对，
     // 不能把官方 720P 配到优特 1080P 上（旧实现会显示 x1.6）。
-    expect(screen.queryByText('$0.067568（480P）')).toBeNull()
-    expect(screen.getByText('$0.135135（720P）')).toBeTruthy()
-    expect(screen.getByText('$0.24024（1080P）')).toBeTruthy()
+    expect(screen.queryByText('$0.068（480P）')).toBeNull()
+    expect(screen.getByText('$0.14（720P）')).toBeTruthy()
+    expect(screen.getByText('$0.24（1080P）')).toBeTruthy()
     expect(screen.queryByText('x1.6')).toBeNull()
   })
 
@@ -652,12 +651,12 @@ describe('backend multi-tier official prices with fewer Uter tiers', () => {
 
     renderCard(model, { official_price_per_second: 0.9 })
     // 展示层：三档时最低档 480P 不展示，优特与官方仍是逐档对齐的两档。
-    expect(screen.queryByText('$0.053973（480P）')).toBeNull()
-    expect(screen.queryByText('$0.067365（480P）')).toBeNull()
-    expect(screen.getByText('$0.107946（720P）')).toBeTruthy()
-    expect(screen.getByText('$0.143928（1080P）')).toBeTruthy()
-    expect(screen.getByText('$0.134731（720P）')).toBeTruthy()
-    expect(screen.getByText('$0.179641（1080P）')).toBeTruthy()
+    expect(screen.queryByText('$0.05（480P）')).toBeNull()
+    expect(screen.queryByText('$0.07（480P）')).toBeNull()
+    expect(screen.getByText('$0.11（720P）')).toBeTruthy()
+    expect(screen.getByText('$0.14（1080P）')).toBeTruthy()
+    expect(screen.getByText('$0.13（720P）')).toBeTruthy()
+    expect(screen.getByText('$0.18（1080P）')).toBeTruthy()
     // 每档按同档计算折扣，不出现跨档错误倍率。
     expect(screen.queryByText('x1.6')).toBeNull()
     expect(screen.queryByText('x1.07')).toBeNull()
@@ -696,9 +695,8 @@ describe('按张图片模型 schema 缺失时的卡片展示', () => {
     expect(text).not.toMatch(/1M token/i)
     // 内部档位名（official-image）不是给用户看的标签，卡片不再展示它。
     expect(text).not.toContain('official-image')
-    // 「$0.01919 / 张」与「$0.023952 / 张」分属相邻节点，按整卡文本断言。
-    expect(text).toContain('$0.01919')
-    expect(text).toContain('$0.023952')
+    // 两位小数下优特/官方均展示为 $0.02，仍按整卡文本断言两行都存在。
+    expect(text.match(/\$0\.02/g)?.length ?? 0).toBeGreaterThanOrEqual(2)
     expect(text).toMatch(/\/\s*image/)
   })
 
@@ -780,7 +778,7 @@ describe('图像模型多档官方价使用生成价维度', () => {
       usd: 0.07485029940119761,
       dimension: 'output_image',
     })
-    // Input-price placeholder (~$0.002994) must not appear as a tier.
+    // Input-price placeholder (~$0.003) must not appear as a tier.
     expect(
       tiers.some((t) => Math.abs(t.usd - 0.0029940119760479044) < 1e-9)
     ).toBe(false)

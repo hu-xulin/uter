@@ -58,7 +58,7 @@ func applyUterAPICreditExchangeRate(records []model.ChannelOfficialPricingRecord
 
 // applyUterAPICreditExchangeRateForProvider is the shared FX+surcharge converter
 // for every Uter-owned custom pricing channel. The cost basis is resolved by
-// provider: Uter Route (优特精选, 6.886) and Uter-API (优特订阅, 1.0304) carry
+// provider: Uter Route (优特精选, 6.886) and Uter-API (1.0304) carry
 // independent recharge rates, so the same engine produces different real-USD
 // channel prices for each. Keeping one converter with a provider parameter
 // prevents the two catalogues from drifting apart.

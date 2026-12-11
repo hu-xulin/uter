@@ -193,7 +193,7 @@ func isUterOwnedCreditChannelType(channelType int) bool {
 	switch channelType {
 	case constant.ChannelTypeUterRoute: // 优特-精选 / Uter-Router
 		return true
-	case constant.ChannelTypeUterAPI: // 优特订阅 / Uter-API
+	case constant.ChannelTypeUterAPI: // Uter-API
 		return true
 	case constant.ChannelTypeUterClaude:
 		return true

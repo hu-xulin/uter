@@ -1372,7 +1372,7 @@ func usesUterCatalogPricingEngine(channel *model.Channel) bool {
 	switch channel.Type {
 	case constant.ChannelTypeUterRoute: // Uter-Router (优特-精选) — dedicated sync path
 		return false
-	case constant.ChannelTypeUterAPI: // Uter-API (优特订阅)
+	case constant.ChannelTypeUterAPI: // Uter-API
 		return true
 	case constant.ChannelTypeUterClaude: // Uter-Claude
 		return true

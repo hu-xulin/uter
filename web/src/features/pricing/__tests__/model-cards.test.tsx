@@ -132,7 +132,7 @@ describe('model cards', () => {
       '$1.25'
     )
     expect(screen.getByText('Image Cache').parentElement).toHaveTextContent(
-      '$0'
+      '$0.00'
     )
   })
   it('cache column shows official strike only from backend cache_read ratio', () => {
@@ -142,7 +142,7 @@ describe('model cards', () => {
     })
 
     const withoutBackend = renderCachedPriceCellWithComparison(model)
-    expect(screen.queryByText('Uter original price')).toBeNull()
+    expect(screen.queryByText('Pricing short original')).toBeNull()
     withoutBackend.unmount()
 
     const { container } = renderCachedPriceCellWithComparison(model, {
@@ -193,14 +193,14 @@ describe('model cards', () => {
     })
     render(<ModelCard model={model} onClick={vi.fn()} tokenUnit='M' />)
     expect(screen.queryByText('Current period price')).not.toBeInTheDocument()
-    expect(screen.getAllByText('$1.5')).toHaveLength(2)
+    expect(screen.getAllByText('$1.50')).toHaveLength(2)
     act(() => vi.advanceTimersByTime(1000))
-    expect(screen.getAllByText('$3')).toHaveLength(2)
+    expect(screen.getAllByText('$3.00')).toHaveLength(2)
     act(() => {
       vi.setSystemTime(new Date('2026-09-07T12:00:00+08:00'))
       fireEvent(document, new Event('visibilitychange'))
     })
-    expect(screen.getAllByText('$1.5')).toHaveLength(2)
+    expect(screen.getAllByText('$1.50')).toHaveLength(2)
   })
 
   it('copies the complete long model name without opening details', async () => {
@@ -405,7 +405,11 @@ describe('model cards', () => {
 
   it('keeps group and recharge pricing correct when changing the token unit, including a free cache price', () => {
     const props = {
-      model: pricingModel({ cache_ratio: 0 }),
+      // 两位小数展示下用更大的分组倍率，保证 K/M 两档仍是可区分的换算值。
+      model: pricingModel({
+        cache_ratio: 0,
+        group_ratio: { default: 1, premium: 30 },
+      }),
       onClick: vi.fn(),
       selectedGroup: 'premium',
       showRechargePrice: true,
@@ -414,11 +418,11 @@ describe('model cards', () => {
     }
     const { rerender } = render(<ModelCard {...props} tokenUnit='M' />)
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Uter sale price\s*\$3\s*\$9\s*\$0\s*Uter original price/
+      /Pricing short sale\s*\$30.00\s*\$90\.00\s*\$0\.00\s*Pricing short original/
     )
     rerender(<ModelCard {...props} tokenUnit='K' />)
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Uter sale price\s*\$0\.003\s*\$0\.009\s*\$0\s*Uter original price/
+      /Pricing short sale\s*\$0\.03\s*\$0\.09\s*\$0\.00\s*Pricing short original/
     )
   })
 
@@ -435,11 +439,11 @@ describe('model cards', () => {
       />
     )
     const pricing = screen.getByRole('group', { name: 'Pricing' })
-    expect(within(pricing).getByText('$0.6')).toBeVisible()
+    expect(within(pricing).getByText('$0.60')).toBeVisible()
     // 按次单位并入徽标行，价格区不再渲染独立的「Per-request」表头。
     expect(pricing.textContent ?? '').toContain('(/ 1 request)')
     expect(within(pricing).queryByText('Per-request')).not.toBeInTheDocument()
-    expect(within(pricing).getByText('$0.2')).toBeVisible()
+    expect(within(pricing).getByText('$0.20')).toBeVisible()
     // 方案 B：主标签与单位后缀同一文本节点，用 textContent 包含校验。
     expect((pricing.textContent ?? '').match(/Request metering/g)).toHaveLength(
       1
@@ -463,7 +467,29 @@ describe('model cards', () => {
       />
     )
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Uter sale price\s*\$0\.0045\s*\$0\.0225\s*Uter original price/
+      /Pricing short sale\s*\$0\.01\s*\$0\.02\s*Pricing short original/
+    )
+  })
+
+  it('keeps equal-width columns and left-aligned headers for even visible gaps', () => {
+    render(
+      <ModelCard
+        model={pricingModel({
+          billing_mode: 'tiered_expr',
+          billing_expr:
+            'tier("standard", p * 5 + c * 10 + cr * 1 + cc * 2 + cc1h * 3)',
+        })}
+        onClick={vi.fn()}
+        tokenUnit='M'
+      />
+    )
+    const grid = screen.getByTestId('card-price-grid')
+    expect(grid.style.gridTemplateColumns).toMatch(
+      /^max-content repeat\(5, minmax\(0(?:px)?, 1fr\)\)$/
+    )
+    const headers = [...grid.children].slice(1, 6) as HTMLElement[]
+    expect(headers.every((node) => node.className.includes('text-left'))).toBe(
+      true
     )
   })
 
@@ -480,8 +506,9 @@ describe('model cards', () => {
       />
     )
     // 单位已移除（卡片标题「(/ 1M Tokens)」已注明），官方行只显示价格。
+    // cr * 0.003 是真实非零价，两位小数展示时抬到最小可见金额 $0.01。
     expect(screen.getByText('Input').parentElement).toHaveTextContent(
-      /Uter original price\s*\$0\.15\s*\$0\.6\s*\$0\.003/
+      /Pricing short original\s*\$0\.15\s*\$0\.60\s*\$0\.01/
     )
   })
 
@@ -520,7 +547,7 @@ describe('model cards', () => {
       />
     )
     expect(screen.getByText('Cache Read').parentElement).toHaveTextContent(
-      /Uter original price\s*\$0\.5/
+      /Pricing short original\s*\$0\.50/
     )
   })
 
@@ -541,9 +568,9 @@ describe('model cards', () => {
       />
     )
     // 多档价逐档展示，不再折叠成区间；优特售价与优特原价两行都列出全部档位。
-    expect(screen.queryByText('$0.4 – $0.8')).not.toBeInTheDocument()
-    expect(screen.getAllByText('$0.8（pro）')).toHaveLength(2)
-    expect(screen.getAllByText('$0.4（std）')).toHaveLength(2)
+    expect(screen.queryByText('$0.40 – $0.80')).not.toBeInTheDocument()
+    expect(screen.getAllByText('$0.80（pro）')).toHaveLength(2)
+    expect(screen.getAllByText('$0.40（std）')).toHaveLength(2)
     // 单维度任务计费：单位只写在计费徽标里，不再重复一列「seconds」表头。
     expect(screen.queryByText('seconds')).not.toBeInTheDocument()
     expect(screen.getByText(/\(\/s video\)|（\/ 1秒 视频）/)).toBeVisible()
@@ -584,9 +611,9 @@ describe('model cards', () => {
         tokenUnit='K'
       />
     )
-    expect(screen.queryByText('$42 – $70')).not.toBeInTheDocument()
-    expect(screen.getAllByText('$70（pro）')).toHaveLength(2)
-    expect(screen.getAllByText('$42（std）')).toHaveLength(2)
+    expect(screen.queryByText('$42.00 – $70.00')).not.toBeInTheDocument()
+    expect(screen.getAllByText('$70.00（pro）')).toHaveLength(2)
+    expect(screen.getAllByText('$42.00（std）')).toHaveLength(2)
     expect(screen.getByText('tokens')).toBeVisible()
     expect(screen.getByText(/480p · 5s ≈/)).toBeVisible()
   })
@@ -624,7 +651,7 @@ describe('model cards', () => {
       screen.queryByText('Special billing expression')
     ).not.toBeInTheDocument()
     expect(screen.queryByText(expression)).not.toBeInTheDocument()
-    expect(screen.getAllByText(/0\.041045/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/0\.04/).length).toBeGreaterThan(0)
   })
 
   it('keeps browsing and missing metric values available after the metrics request fails', async () => {
@@ -906,12 +933,12 @@ describe('model cards', () => {
     expect(screen.getByText('1080p')).toBeVisible()
     expect(screen.getByText('4k')).toBeVisible()
     // Cell prices (per 1M tokens), one per resolution × video-input cell.
-    expect(screen.getAllByText('$24')).toHaveLength(1)
-    expect(screen.getAllByText('$30')).toHaveLength(1)
-    expect(screen.getAllByText('$48')).toHaveLength(1)
-    expect(screen.getAllByText('$60')).toHaveLength(1)
-    expect(screen.getAllByText('$96')).toHaveLength(1)
-    expect(screen.getAllByText('$120')).toHaveLength(1)
+    expect(screen.getAllByText('$24.00')).toHaveLength(1)
+    expect(screen.getAllByText('$30.00')).toHaveLength(1)
+    expect(screen.getAllByText('$48.00')).toHaveLength(1)
+    expect(screen.getAllByText('$60.00')).toHaveLength(1)
+    expect(screen.getAllByText('$96.00')).toHaveLength(1)
+    expect(screen.getAllByText('$120.00')).toHaveLength(1)
     // Per-unit caption is shown.
     expect(screen.getByText(/Prices shown per/)).toBeVisible()
   })

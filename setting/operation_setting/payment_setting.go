@@ -257,7 +257,7 @@ var USDExchangeRate = DefaultUSDExchangeRate
 //
 //	真实渠道价 = 官方价(额度美元面值) × 分组倍率 × 充值成本率 ÷ USD 汇率
 //
-// 该值由后台「系统设置 → 渠道管理 → 优特订阅 → 充值成本率」配置，负数、零与
+// 该值由后台「系统设置 → 渠道管理 → 优特-API → 充值成本率」配置，负数、零与
 // 非有限值一律拒绝（validateOptionValue 守卫），避免把渠道价算成 0 或负数。
 const DefaultUterAPICreditPurchaseCostRate = 1.0304
 
@@ -389,7 +389,7 @@ func SetUterBailianCreditPurchaseCostRate(rate float64) {
 // channel-pricing provider. Uter Route ("uterroute"), Uter-Claude
 // ("uterclaude"), Uter-GPT ("utergpt") and Uter-Bailian ("uterbailian") each
 // use their own slot; every other provider (Uter-API "uterapi", generic
-// "newapi", etc.) uses the 优特订阅 rate. This is the single source of truth so
+// "newapi", etc.) uses the Uter-API rate. This is the single source of truth so
 // the FX conversion and the procurement contract can never disagree on the
 // cost basis.
 func GetCreditPurchaseCostRateForProvider(provider string) float64 {

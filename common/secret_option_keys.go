@@ -90,7 +90,7 @@ var secretOptionKeys = map[string]struct{}{
 	"WaffoPublicCert":        {},
 	"WaffoSandboxPublicCert": {},
 
-	// 系统管理 → 渠道 → 优特精选/优特订阅/优特百炼(68)的登录凭据。
+	// 系统管理 → 渠道 → 优特精选/优特-API/优特百炼(68)的登录凭据。
 	// 后缀兜底已经能掩码 password / api_key，这里显式登记使真源唯一，
 	// 并保证以后修改后缀规则不会把这些上游凭据意外明文下发。
 	"channel_provider.featured.password":             {},

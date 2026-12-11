@@ -32,6 +32,25 @@ import { getConfiguredGroupRatio, getDisplayGroupRatio } from './model-helpers'
 // ----------------------------------------------------------------------------
 
 /**
+ * 定价页前端金额展示精度：四舍五入到两位小数。
+ * 仅影响展示字符串；传入的 USD 数值、后端价格与计费结果保持不变。
+ */
+export const PRICING_DISPLAY_FRACTION_DIGITS = 2
+
+/**
+ * Format a raw price number for display only. Tiny non-zero prices are lifted
+ * to the smallest visible two-decimal amount so a real price never renders
+ * as a free `$0`; this does not change the value used for comparison or billing.
+ */
+export function formatDisplayPriceNumber(value: number): string {
+  if (!Number.isFinite(value)) return '-'
+  const quantum = Math.pow(10, -PRICING_DISPLAY_FRACTION_DIGITS)
+  const rounded =
+    value !== 0 && Math.abs(value) < quantum ? Math.sign(value) * quantum : value
+  return rounded.toFixed(PRICING_DISPLAY_FRACTION_DIGITS)
+}
+
+/**
  * Strip trailing zeros from formatted price string while preserving currency symbols
  */
 export function stripTrailingZeros(formatted: string): string {
@@ -197,8 +216,9 @@ export function formatPrice(
   const price = priceInUSD / TOKEN_UNIT_DIVISORS[tokenUnit]
   return formatBillingCurrencyFromUSD(price, {
     showSymbol: showCurrencySymbol,
-    digitsLarge: 4,
-    digitsSmall: 6,
+    digitsLarge: PRICING_DISPLAY_FRACTION_DIGITS,
+    digitsSmall: PRICING_DISPLAY_FRACTION_DIGITS,
+    fixedFractionDigits: PRICING_DISPLAY_FRACTION_DIGITS,
     abbreviate: false,
   })
 }
@@ -232,8 +252,9 @@ export function formatGroupPrice(
 
   const price = priceInUSD / TOKEN_UNIT_DIVISORS[tokenUnit]
   return formatBillingCurrencyFromUSD(price, {
-    digitsLarge: 4,
-    digitsSmall: 6,
+    digitsLarge: PRICING_DISPLAY_FRACTION_DIGITS,
+    digitsSmall: PRICING_DISPLAY_FRACTION_DIGITS,
+    fixedFractionDigits: PRICING_DISPLAY_FRACTION_DIGITS,
     abbreviate: false,
   })
 }
@@ -264,8 +285,9 @@ export function formatFixedPrice(
   )
 
   return formatBillingCurrencyFromUSD(priceInUSD, {
-    digitsLarge: 4,
-    digitsSmall: 4,
+    digitsLarge: PRICING_DISPLAY_FRACTION_DIGITS,
+    digitsSmall: PRICING_DISPLAY_FRACTION_DIGITS,
+    fixedFractionDigits: PRICING_DISPLAY_FRACTION_DIGITS,
     abbreviate: false,
   })
 }
@@ -298,8 +320,9 @@ export function formatRequestPrice(
 
   return formatBillingCurrencyFromUSD(priceInUSD, {
     showSymbol: showCurrencySymbol,
-    digitsLarge: 4,
-    digitsSmall: 4,
+    digitsLarge: PRICING_DISPLAY_FRACTION_DIGITS,
+    digitsSmall: PRICING_DISPLAY_FRACTION_DIGITS,
+    fixedFractionDigits: PRICING_DISPLAY_FRACTION_DIGITS,
     abbreviate: false,
   })
 }
@@ -334,8 +357,9 @@ export function formatOfficialPrice(
 
   return formatBillingCurrencyFromUSD(price / TOKEN_UNIT_DIVISORS[tokenUnit], {
     showSymbol: showCurrencySymbol,
-    digitsLarge: 4,
-    digitsSmall: 6,
+    digitsLarge: PRICING_DISPLAY_FRACTION_DIGITS,
+    digitsSmall: PRICING_DISPLAY_FRACTION_DIGITS,
+    fixedFractionDigits: PRICING_DISPLAY_FRACTION_DIGITS,
     abbreviate: false,
   })
 }
@@ -365,8 +389,9 @@ export function formatOfficialRequestPrice(
 
   return formatBillingCurrencyFromUSD(price, {
     showSymbol: showCurrencySymbol,
-    digitsLarge: 4,
-    digitsSmall: 4,
+    digitsLarge: PRICING_DISPLAY_FRACTION_DIGITS,
+    digitsSmall: PRICING_DISPLAY_FRACTION_DIGITS,
+    fixedFractionDigits: PRICING_DISPLAY_FRACTION_DIGITS,
     abbreviate: false,
   })
 }
@@ -612,8 +637,9 @@ export function formatUSDTokenPrice(
   )
   return formatBillingCurrencyFromUSD(price / TOKEN_UNIT_DIVISORS[tokenUnit], {
     showSymbol: showCurrencySymbol,
-    digitsLarge: 4,
-    digitsSmall: 6,
+    digitsLarge: PRICING_DISPLAY_FRACTION_DIGITS,
+    digitsSmall: PRICING_DISPLAY_FRACTION_DIGITS,
+    fixedFractionDigits: PRICING_DISPLAY_FRACTION_DIGITS,
     abbreviate: false,
   })
 }
@@ -634,8 +660,9 @@ export function formatUSDRequestPrice(
   )
   return formatBillingCurrencyFromUSD(price, {
     showSymbol: showCurrencySymbol,
-    digitsLarge: 4,
-    digitsSmall: 4,
+    digitsLarge: PRICING_DISPLAY_FRACTION_DIGITS,
+    digitsSmall: PRICING_DISPLAY_FRACTION_DIGITS,
+    fixedFractionDigits: PRICING_DISPLAY_FRACTION_DIGITS,
     abbreviate: false,
   })
 }

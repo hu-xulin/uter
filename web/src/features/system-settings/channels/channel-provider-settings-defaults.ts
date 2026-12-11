@@ -58,7 +58,7 @@ export const defaultChannelProviderSettings: ChannelProviderSettings = {
   'channel_provider.uterbailian.api_url': '',
   'channel_provider.uterbailian.access_key_id': '',
   'channel_provider.uterbailian.access_key_secret': '',
-  // Uter-API 充值成本率：真实渠道价 = 官方价 × 分组倍率 × 该系数 ÷ 实时汇率。
+  // Uter-API 充值成本率：优特进价 = 渠道原价 × 分组倍率 × 该系数 ÷ 实时汇率。
   // 默认值与后端 operation_setting.DefaultUterAPICreditPurchaseCostRate 一致。
   UterAPICreditPurchaseCostRate: DEFAULT_CREDIT_PURCHASE_COST_RATE,
   // Uter-Router 充值成本率：实测充值 ¥68.86 到账 $10 额度美元。

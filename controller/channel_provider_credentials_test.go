@@ -125,7 +125,7 @@ func TestApplyChannelProviderCredentialsFillsConfiguredGroups(t *testing.T) {
 			},
 		},
 		{
-			name:        "Uter Subscription uses the independent API address, not the console login URL",
+			name:        "Uter-API uses the independent API address, not the console login URL",
 			channelType: constant.ChannelTypeUterAPI,
 			wantBaseURL: "https://api.example.com",
 			options: map[string]string{
