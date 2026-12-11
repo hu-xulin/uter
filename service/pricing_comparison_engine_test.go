@@ -95,7 +95,7 @@ func TestComparisonEngineMatrix(t *testing.T) {
 	cases := []struct {
 		name           string
 		official       map[string]string
-		utter          map[string]string
+		uter           map[string]string
 		verified       bool
 		wantBadge      bool
 		wantBadgeRatio string
@@ -128,7 +128,7 @@ func TestComparisonEngineMatrix(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := engine.CompareFromDisplayContract("test-model", tc.official, tc.utter, tc.verified)
+			got := engine.CompareFromDisplayContract("test-model", tc.official, tc.uter, tc.verified)
 			assert.Equal(t, tc.wantBadge, got.Badge.Visible)
 			assert.Equal(t, tc.wantBadgeRatio, got.Badge.Ratio)
 			assert.Equal(t, "test-model", got.Model)
@@ -270,7 +270,7 @@ func TestCompareFromPricingViewUsesDecimalStrings(t *testing.T) {
 	input, ok := result.Dimensions["input"]
 	require.True(t, ok)
 	assert.True(t, CompareDecimal(input.Official, "0.666667"), input.Official)
-	assert.True(t, CompareDecimal(input.Utter, "0.666667"), input.Utter)
+	assert.True(t, CompareDecimal(input.Uter, "0.666667"), input.Uter)
 }
 
 // TestComparisonTierSemanticsAndNotApplicable 锁定 §3.6：首档比较必须显式
@@ -306,7 +306,7 @@ func TestComparisonTierSemanticsAndNotApplicable(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, ComparisonStatusNotApplicable, dimension.Status)
 	assert.Empty(t, dimension.Official)
-	assert.Empty(t, dimension.Utter)
+	assert.Empty(t, dimension.Uter)
 }
 
 // TestValidateDeclaredBasePriceKindWiring 锁定 §6.2 基准声明已进入批量定价生产
@@ -588,7 +588,7 @@ func TestTokenExpressionBadgeUsesUSDPerMillionScale(t *testing.T) {
 			}
 			input, ok := got.Dimensions["input"]
 			require.True(t, ok)
-			assert.Equal(t, tc.wantInputUSD, input.Utter)
+			assert.Equal(t, tc.wantInputUSD, input.Uter)
 			assert.Equal(t, tc.wantOfficialUSD, input.Official)
 		})
 	}
@@ -872,8 +872,8 @@ func TestTieredExprComparisonKeepsEveryTokenDimension(t *testing.T) {
 	for key, want := range cases {
 		dim, ok := result.Dimensions[key]
 		require.True(t, ok, "%s must exist", key)
-		assert.True(t, CompareDecimal(dim.Utter, want),
-			"%s utter=%q want=%q", key, dim.Utter, want)
+		assert.True(t, CompareDecimal(dim.Uter, want),
+			"%s uter=%q want=%q", key, dim.Uter, want)
 		assert.NotEmpty(t, dim.Official, "%s official must exist", key)
 	}
 }
@@ -909,12 +909,12 @@ func TestCardOriginalBadgeUsesStaticFirstTierNotCurrentTimeMultiplier(t *testing
 
 	input := result.Dimensions["input"]
 	require.NotEmpty(t, input.Official)
-	require.NotEmpty(t, input.Utter)
+	require.NotEmpty(t, input.Uter)
 	assert.Equal(t, "0.8000", input.Ratio)
-	assert.True(t, CompareDecimal(input.Utter, "0.035874"), "角标不得使用 Sunday 0.5 乘子后的 0.017937")
+	assert.True(t, CompareDecimal(input.Uter, "0.035874"), "角标不得使用 Sunday 0.5 乘子后的 0.017937")
 	output := result.Dimensions["output"]
 	require.NotEmpty(t, output.Official)
-	require.NotEmpty(t, output.Utter)
+	require.NotEmpty(t, output.Uter)
 	assert.Equal(t, "0.8000", output.Ratio)
 }
 
@@ -969,7 +969,7 @@ func TestComparisonCacheWriteLongTTLDimensions(t *testing.T) {
 	)
 	cases := []struct {
 		key      string
-		utter    string
+		uter     string
 		official string
 		ratio    string
 	}{
@@ -979,9 +979,63 @@ func TestComparisonCacheWriteLongTTLDimensions(t *testing.T) {
 	for _, tc := range cases {
 		dim, ok := result.Dimensions[tc.key]
 		require.True(t, ok, "%s must be produced", tc.key)
-		assert.True(t, CompareDecimal(dim.Utter, tc.utter), "%s utter=%q want=%q", tc.key, dim.Utter, tc.utter)
+		assert.True(t, CompareDecimal(dim.Uter, tc.uter), "%s uter=%q want=%q", tc.key, dim.Uter, tc.uter)
 		assert.True(t, CompareDecimal(dim.Official, tc.official), "%s official=%q want=%q", tc.key, dim.Official, tc.official)
 		assert.Equal(t, string(model.PriceVerificationVerified), dim.Status, "%s status", tc.key)
 		assert.True(t, CompareDecimal(dim.Ratio, tc.ratio), "%s ratio=%q want=%q", tc.key, dim.Ratio, tc.ratio)
 	}
+}
+
+// TestTimeGatedMultiTierBadgeUsesCurrentTier 锁定 gemini-4-carbon / gemini-4-argon
+// 的定价卡片角标缺陷：表达式是按 month() 切换的多档结构，首档 discount 只在
+// 10-11 月生效，当前（12 月）应取 peak 档。②卡片原价比价(preferStaticFirstTier)
+// 此前无条件走 FirstTierDimensionPrices 正则取文本首档 discount 静态系数 2，
+// 与②分母 peak 档 4 错配，角标被算成 0.35（x0.35 / -65%），而卡片售价是
+// 当前档 4×组倍率 0.7 = 2.8，正确角标应为 2.8/4 = 0.7。
+//
+// 单档+外层时段乘子（tier("base",...) * weekday(...)）仍必须走静态首档，
+// 由 TestCardOriginalBadgeUsesStaticFirstTierNotCurrentTimeMultiplier 守卫；
+// 分辨率/长度分档的多 tier 首档是正确展示档，也不受本修复影响。
+func TestTimeGatedMultiTierBadgeUsesCurrentTier(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	// 2026-12-11：peak 档生效（discount 档仅在 10/14-11 月）。
+	at := time.Date(2026, 12, 11, 5, 0, 0, 0, time.UTC)
+	// 真实 pricing API 下发的表达式已把组倍率 0.7 烘焙进系数：peak=p*2.8/c*14/cr*0.14，
+	// discount=p*1.4/c*7/cr*0.07。②卡片原价(分母)仍是未乘倍率的 4/20/0.2。
+	const carbonExpr = `((month("UTC") == 10 && day("UTC") >= 14) || month("UTC") == 11) ? tier("discount", p * 1.4 + c * 7 + cr * 0.07) : tier("peak", p * 2.8 + c * 14 + cr * 0.14)`
+	// ②卡片原价 = peak 档静态值 4/20/0.2 → official model_ratio=2, completion=10, cache=0.05。
+	view := model.Pricing{
+		ModelName:   "gemini-4-carbon",
+		BillingExpr: carbonExpr,
+		CardOriginalPrice: &model.ChannelPricingTier{
+			Unit:                "per_1m_token",
+			InputPerMillionUSD:  model.MoneyFromFloatPtr(ptrFloat64ForTest(4)),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(ptrFloat64ForTest(20)),
+			CachePerMillionUSD:  model.MoneyFromFloatPtr(ptrFloat64ForTest(0.2)),
+		},
+	}
+	official := map[string]float64{
+		"model_ratio":      2,
+		"completion_ratio": 10,
+		"cache_ratio":      0.05,
+	}
+	// displayRatio=1：组倍率已烘焙进表达式系数，比较 API 不再二次乘倍率。
+	// 角标 = 当前档 2.8 / ②原价 4 = 0.7。
+	result := engine.CompareFromPricingViewWithEvidence(
+		&view, official, 1, "", at,
+		ComparisonEvidence{OfficialBasisVerified: true, CardOriginalBasis: true},
+	)
+	require.True(t, result.Badge.Visible)
+	assert.Equal(t, "0.7000", result.Badge.Ratio, "角标必须是当前档 2.8/4=0.7，而非促销首档 1.4/4=0.35")
+
+	input := result.Dimensions["input"]
+	require.NotEmpty(t, input.Uter)
+	assert.True(t, CompareDecimal(input.Uter, "2.800000"), "uter 必须是当前 peak 档含倍率 2.8，而非 discount 首档 1.4")
+	assert.True(t, CompareDecimal(input.Ratio, "0.7000"))
+	output := result.Dimensions["output"]
+	require.NotEmpty(t, output.Uter)
+	assert.True(t, CompareDecimal(output.Uter, "14.000000"))
+	cache := result.Dimensions["cache_read"]
+	require.NotEmpty(t, cache.Uter)
+	assert.True(t, CompareDecimal(cache.Uter, "0.140000"))
 }

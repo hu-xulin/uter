@@ -38,7 +38,7 @@ type PricingComparisonEngine struct{}
 // ComparisonDimension 是单个维度的比较结果。
 type ComparisonDimension struct {
 	Official   string `json:"official"`
-	Utter      string `json:"utter"`
+	Uter       string `json:"uter"`
 	Ratio      string `json:"ratio,omitempty"`
 	Status     string `json:"status"`
 	SourceType string `json:"source_type,omitempty"`
@@ -297,17 +297,17 @@ func BuildComparisonIdentity(
 }
 
 // CompareFromDisplayContract 基于单一显示契约计算比较结果。
-// official/utter 都是十进制字符串；无官方价时角标不可见（H3）。
-func (PricingComparisonEngine) CompareFromDisplayContract(modelName string, official, utter map[string]string, officialVerified bool) PricingComparisonResult {
+// official/uter 都是十进制字符串；无官方价时角标不可见（H3）。
+func (PricingComparisonEngine) CompareFromDisplayContract(modelName string, official, uter map[string]string, officialVerified bool) PricingComparisonResult {
 	result := PricingComparisonResult{
 		Model:              modelName,
 		Dimensions:         make(map[string]ComparisonDimension),
 		VerificationStatus: string(model.PriceVerificationUnverifiedValue),
 		FreshnessStatus:    string(model.PriceFreshnessStale),
 	}
-	for dim, utterVal := range utter {
+	for dim, uterVal := range uter {
 		officialVal, hasOfficial := official[dim]
-		cd := ComparisonDimension{Utter: utterVal}
+		cd := ComparisonDimension{Uter: uterVal}
 		if !hasOfficial || strings.TrimSpace(officialVal) == "" {
 			cd.Status = string(model.PriceVerificationUnverifiedValue)
 			cd.Official = ""
@@ -315,7 +315,7 @@ func (PricingComparisonEngine) CompareFromDisplayContract(modelName string, offi
 			continue
 		}
 		cd.Official = officialVal
-		ratio := model.FormatRatio(utterVal, officialVal)
+		ratio := model.FormatRatio(uterVal, officialVal)
 		if ratio == "" {
 			cd.Status = string(model.PriceVerificationNeedsReview)
 			cd.Ratio = ""
@@ -447,23 +447,23 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 	// 逐维比较必须在同一证据门禁下产出：未验证/过期/待复核的官方价不得
 	// 给任何维度（含 cache/audio/image）发 VERIFIED ratio。
 	dimensionsVerified := publishable
-	put := func(key, officialUSD, utterUSD string) {
+	put := func(key, officialUSD, uterUSD string) {
 		if result.Dimension != "" && result.Dimension != key {
 			return
 		}
 		cd := ComparisonDimension{
 			Official:   officialUSD,
-			Utter:      utterUSD,
+			Uter:       uterUSD,
 			Status:     string(model.PriceVerificationUnverifiedValue),
 			SourceType: sourceType,
 		}
-		if officialUSD == "" && utterUSD == "" {
+		if officialUSD == "" && uterUSD == "" {
 			cd.Status = ComparisonStatusNotApplicable
 			result.Dimensions[key] = cd
 			return
 		}
-		if officialUSD != "" && utterUSD != "" && dimensionsVerified {
-			ratio := model.FormatRatio(utterUSD, officialUSD)
+		if officialUSD != "" && uterUSD != "" && dimensionsVerified {
+			ratio := model.FormatRatio(uterUSD, officialUSD)
 			if ratio != "" {
 				cd.Status = string(model.PriceVerificationVerified)
 				cd.Ratio = ratio
@@ -481,69 +481,69 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 	}
 
 	officialInputUSD := positiveOr(official["model_ratio"], view.ChannelOfficialModelRatio) * 2
-	utterInputUSD := view.ModelRatio * 2
+	uterInputUSD := view.ModelRatio * 2
 	// 输入维度的展示价必须与卡片首档同口径：先用最小 token 向量求值，
 	// 防止 Len=1_000_000 误命中长上下文档。仅在无法独立归因时才回退到
 	// 原动态求值，后者仍只接受纯 token 表达式。
 	if dynamic := displayFirstTierTokenInputUSD(view, at, preferStaticFirstTier); dynamic > 0 {
-		utterInputUSD = dynamic
+		uterInputUSD = dynamic
 	} else if !preferStaticFirstTier {
 		if dynamic := dynamicInputUSD(view, at); dynamic > 0 {
-			utterInputUSD = dynamic
+			uterInputUSD = dynamic
 		}
 	}
-	put("input", decimalString(officialInputUSD), decimalString(utterInputUSD))
+	put("input", decimalString(officialInputUSD), decimalString(uterInputUSD))
 	// output 与 cache 维度在 tiered_expr 行上必须回到表达式求值：这些行的
 	// completion_ratio / cache_ratio 恒为 0 或 nil，按平面倍率相乘会让整维
 	// 变成空值，卡片只剩输入一列、角标也只剩一个维度。
-	utterOutputUSD := utterInputUSD * view.CompletionRatio
+	uterOutputUSD := uterInputUSD * view.CompletionRatio
 	if dynamic := displayFirstTierTokenDimensionUSD(view, at, "output", preferStaticFirstTier); dynamic > 0 {
-		utterOutputUSD = dynamic
+		uterOutputUSD = dynamic
 	}
 	put("output",
 		decimalString(officialInputUSD*positiveOr(official["completion_ratio"], view.ChannelOfficialCompletionRatio)),
-		decimalString(utterOutputUSD))
+		decimalString(uterOutputUSD))
 	officialCacheReadUSD := officialInputUSD * positiveOr(official["cache_ratio"], view.ChannelOfficialCacheRatio)
-	utterCacheReadUSD := 0.0
+	uterCacheReadUSD := 0.0
 	if dynamic := displayFirstTierTokenDimensionUSD(view, at, "cache_read", preferStaticFirstTier); dynamic > 0 {
-		utterCacheReadUSD = dynamic
+		uterCacheReadUSD = dynamic
 	} else if !preferStaticFirstTier && view.CacheRatio != nil {
-		utterCacheReadUSD = utterInputUSD * *view.CacheRatio
+		uterCacheReadUSD = uterInputUSD * *view.CacheRatio
 	}
-	if officialCacheReadUSD > 0 || utterCacheReadUSD > 0 {
-		put("cache_read", decimalString(officialCacheReadUSD), decimalString(utterCacheReadUSD))
+	if officialCacheReadUSD > 0 || uterCacheReadUSD > 0 {
+		put("cache_read", decimalString(officialCacheReadUSD), decimalString(uterCacheReadUSD))
 	}
 	// 审计 P0-4：cache_write / image / image_output / audio_input / audio_output
 	// 在官方价与显示契约里都有独立倍率，必须逐维独立比较；缺维度的官方价
 	// 不参与，绝不拿 input 折扣代替其他维度。
 	officialCacheWriteUSD := officialInputUSD * positiveOr(official["create_cache_ratio"], view.ChannelOfficialCreateCacheRatio)
-	utterCacheWriteUSD := 0.0
+	uterCacheWriteUSD := 0.0
 	if dynamic := displayFirstTierTokenDimensionUSD(view, at, "cache_write", preferStaticFirstTier); dynamic > 0 {
-		utterCacheWriteUSD = dynamic
+		uterCacheWriteUSD = dynamic
 	} else if !preferStaticFirstTier && view.CreateCacheRatio != nil {
-		utterCacheWriteUSD = utterInputUSD * *view.CreateCacheRatio
+		uterCacheWriteUSD = uterInputUSD * *view.CreateCacheRatio
 	}
-	if officialCacheWriteUSD > 0 || utterCacheWriteUSD > 0 {
-		put("cache_write", decimalString(officialCacheWriteUSD), decimalString(utterCacheWriteUSD))
+	if officialCacheWriteUSD > 0 || uterCacheWriteUSD > 0 {
+		put("cache_write", decimalString(officialCacheWriteUSD), decimalString(uterCacheWriteUSD))
 	}
 	// 1h / 12h 缓存写是独立计费维度（cc1h / cc12h），与 5m 缓存写不同价：
 	// 只比较 cache_write 会让定价卡片的「缓存写 (1h)」一列永远没有角标，
 	// 即使优特价与官方价都齐全。官方侧取②卡片原价的同档系数，优特侧必须
 	// 回到表达式按 CC1h / CC12h 单独求值，禁止拿 5m 的比值冒充 1h。
 	officialCacheWrite1hUSD := officialInputUSD * positiveOr(official["create_cache_1h_ratio"], derefFloat(view.ChannelOfficialCreateCache1hRatio))
-	utterCacheWrite1hUSD := displayFirstTierTokenDimensionUSD(view, at, "cache_write_1h", preferStaticFirstTier)
-	if officialCacheWrite1hUSD > 0 || utterCacheWrite1hUSD > 0 {
-		put("cache_write_1h", decimalString(officialCacheWrite1hUSD), decimalString(utterCacheWrite1hUSD))
+	uterCacheWrite1hUSD := displayFirstTierTokenDimensionUSD(view, at, "cache_write_1h", preferStaticFirstTier)
+	if officialCacheWrite1hUSD > 0 || uterCacheWrite1hUSD > 0 {
+		put("cache_write_1h", decimalString(officialCacheWrite1hUSD), decimalString(uterCacheWrite1hUSD))
 	}
 	officialCacheWrite12hUSD := officialInputUSD * positiveOr(official["create_cache_12h_ratio"], derefFloat(view.ChannelOfficialCreateCache12hRatio))
-	utterCacheWrite12hUSD := displayFirstTierTokenDimensionUSD(view, at, "cache_write_12h", preferStaticFirstTier)
-	if officialCacheWrite12hUSD > 0 || utterCacheWrite12hUSD > 0 {
-		put("cache_write_12h", decimalString(officialCacheWrite12hUSD), decimalString(utterCacheWrite12hUSD))
+	uterCacheWrite12hUSD := displayFirstTierTokenDimensionUSD(view, at, "cache_write_12h", preferStaticFirstTier)
+	if officialCacheWrite12hUSD > 0 || uterCacheWrite12hUSD > 0 {
+		put("cache_write_12h", decimalString(officialCacheWrite12hUSD), decimalString(uterCacheWrite12hUSD))
 	}
 	if view.ImageRatio != nil {
 		put("image",
 			decimalString(officialInputUSD*positiveOr(official["image_ratio"], derefFloat(view.ChannelOfficialImageRatio))),
-			decimalString(utterInputUSD**view.ImageRatio))
+			decimalString(uterInputUSD**view.ImageRatio))
 	}
 	if officialImageOutput := positiveOr(official["image_output_ratio"], derefFloat(view.ChannelOfficialImageOutputRatio)); officialImageOutput > 0 {
 		// 官方图像输出倍率相对于 input 基准。显示契约当前没有独立的渠道
@@ -554,12 +554,12 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 	if view.AudioRatio != nil {
 		put("audio_input",
 			decimalString(officialInputUSD*positiveOr(official["audio_ratio"], derefFloat(view.ChannelOfficialAudioRatio))),
-			decimalString(utterInputUSD**view.AudioRatio))
+			decimalString(uterInputUSD**view.AudioRatio))
 	}
 	if view.AudioCompletionRatio != nil {
 		put("audio_output",
 			decimalString(officialInputUSD*positiveOr(official["audio_completion_ratio"], derefFloat(view.ChannelOfficialAudioCompletionRatio))),
-			decimalString(utterInputUSD**view.AudioCompletionRatio))
+			decimalString(uterInputUSD**view.AudioCompletionRatio))
 	}
 	if perSecond := positiveOr(official["official_price_per_second"], view.ChannelOfficialPerSecondUSD); perSecond > 0 {
 		put("per_second", decimalString(perSecond), decimalString(salePerSecondUSD(view)))
@@ -1001,6 +1001,35 @@ func hasExternalTimeMultiplier(expression string) bool {
 	return false
 }
 
+// isTimeGatedMultiTier 判定表达式是否为「按时间条件在多个 tier 间切换」的门控结构，
+// 例如 gemini-4-carbon/argon 的
+//
+//	month("UTC") == 11 ? tier("discount", ...) : tier("peak", ...)
+//
+// 这类表达式的文本首档（正则匹配到的第一个 tier）是某个历史时段（10-11 月促销）
+// 的静态系数，并非当前生效档；②卡片原价比价的静态首档解析必须绕开它，改由 at
+// 注入当前时刻求值选档，否则角标/折扣会拿过期促销首档与②默认档错配比价。
+//
+// 判定严格限定三个条件同时成立，避免误伤其它多档结构：
+//  1. tier 数 >= 2（单档不是门控切换）；
+//  2. 表达式含时间函数（month/hour/minute/weekday/day）；
+//  3. 含三元条件运算符 ?（时间函数位于选择条件中，而非仅作单档外层乘子）。
+//
+// 时间函数若只是单档外层乘子（tier("base",...) * weekday(...)），tier 数=1，
+// 不满足条件 1，仍由 hasExternalTimeMultiplier 走静态首档防二次折价。
+// 分辨率/长度分档的多 tier 不含时间函数，也不满足条件 2，首档静态展示不变。
+func isTimeGatedMultiTier(expression string) bool {
+	if len(billingexpr.ParseAllTiers(expression)) < 2 || !strings.Contains(expression, "?") {
+		return false
+	}
+	for _, name := range []string{"hour(", "minute(", "weekday(", "month(", "day("} {
+		if strings.Contains(expression, name) {
+			return true
+		}
+	}
+	return false
+}
+
 func staticFirstTierTokenUSD(view *model.Pricing, key string) float64 {
 	if view == nil || strings.TrimSpace(view.BillingExpr) == "" {
 		return 0
@@ -1037,7 +1066,10 @@ func displayFirstTierTokenInputUSD(view *model.Pricing, at time.Time, preferStat
 	if expression == "" {
 		return 0
 	}
-	if preferStaticFirstTier || hasExternalTimeMultiplier(expression) {
+	// 时间门控多档（month ? tier(discount) : tier(peak)）的文本首档是过期促销
+	// 静态系数，不能用它当当前展示/比价档；必须走下方 at 求值选当前生效档。
+	// 单档外层时段乘子与其它多档结构的静态首档语义保持不变。
+	if !isTimeGatedMultiTier(expression) && (preferStaticFirstTier || hasExternalTimeMultiplier(expression)) {
 		if price := staticFirstTierTokenUSD(view, "input"); price > 0 {
 			return price
 		}
@@ -1110,7 +1142,9 @@ func displayFirstTierTokenDimensionUSD(view *model.Pricing, at time.Time, key st
 	if expression == "" {
 		return 0
 	}
-	if preferStaticFirstTier || hasExternalTimeMultiplier(expression) {
+	// 时间门控多档的文本首档是过期促销静态系数，必须走下方 at 求值选当前档；
+	// 单档外层时段乘子与其它多档结构的静态首档语义保持不变。
+	if !isTimeGatedMultiTier(expression) && (preferStaticFirstTier || hasExternalTimeMultiplier(expression)) {
 		if price := staticFirstTierTokenUSD(view, key); price > 0 {
 			return price
 		}
