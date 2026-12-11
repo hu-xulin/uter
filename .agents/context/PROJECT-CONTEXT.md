@@ -147,6 +147,7 @@
 - 被替换/无官方价/无渠道价三类标注只适用于对外渠道；内部渠道不标注、不按替换日志取消选中或过滤，禁止自动订正。内部渠道 22 的 `sf-qwen3-8b` 属此豁免，不是缺陷（用户 2026-12-03 明确）。
 
 ## 渠道创建
+- 🔴 **优特自建渠道（优特-Router / 优特-Bailian / 优特-Claude / 优特-GPT / 优特-API）的编辑入口在「系统管理 → 渠道管理 → 渠道设置」下的独立页面**（路由 `/system-settings/channel-settings`，侧栏「渠道管理」展开后直接列出各优特渠道；settings id 从 `ChannelSettingIDBase=2000` 起）。**不要进「管理 → 渠道」**（那是 relay `channels` 表的普通渠道页，路由 `/channels`，只能看到卡片、无法编辑优特自建渠道的六价/模型/同步规则）。2026-12-11 用户反复纠正：每次都进错「管理 → 渠道」。编辑优特-Router 的正确路径：渠道设置页 → 侧栏点「优特-Router」或卡片「打开菜单 → 编辑」→ 六步向导。
 - 先读 `docs-dev/channel/CREATE-CHANNEL-SOP.md`；凭据来自运营 Excel 逐格读取，禁写文档/日志/记忆。关键坑见详情文件。
 - publish 成功必须响应 `success=true` 且复核 `status=1`、草稿清、`pricing_mode=CHANNEL_SCOPED_ACTIVE`、已选模型数=可计费价格行数；HTTP 200 或出现在列表不算。`PRICE_MISSING`/`CHANNEL_DRAFT_PRICING_NOT_BILLABLE` 按返回模型名移除未授权模型，禁手工造价格行。
 

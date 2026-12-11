@@ -61,7 +61,7 @@
 
 ### 步骤 1：连接与模型
 
-1. 进入「系统管理 → 渠道管理 → 渠道设置」，点创建渠道。
+1. 进入「系统管理 → 渠道管理 → 渠道设置」（路由 `/system-settings/channel-settings`），点创建渠道。⚠️ 优特自建渠道（Router/Bailian/Claude/GPT/API）的创建与编辑都在这个独立设置页；**不要进「管理 → 渠道」**（路由 `/channels`，那是 relay `channels` 表的普通渠道页，看不到也编辑不了优特自建渠道的六价/模型/同步规则）。编辑已建渠道：渠道设置页侧栏点对应优特渠道，或卡片「打开菜单 → 编辑」进入六步向导。
 2. 按运营表选择渠道种类；名称必须改掉默认提供商名。
 3. API 密钥从运营表逐格读取；多密钥每行一个。托管凭据可留空，由服务端按分组回退。
 4. 点「从上游获取」获取模型：
@@ -81,6 +81,7 @@
    - ⑥优特售价：基于 `batch_pricing_config` 定价规则计算。
 2. 六价必须字段齐全：同一模型的六列不能出现某一列缺维度或缺金额；待核模型也不能因为 `needs_review` 丢失⑤。
 3. Uter-Router 使用 `UterRoutePricePreviewTable`，并按上游 `enable_groups` 展开全部有有效分组倍率的结算组（无有效 ratio 的组不落库、不可选）；其他 Uter 家族使用 `SixPricePreviewTable`。同模型多组不能只展示默认组或取最低组。
+   - **折扣比例列（2026-12-11 用户要求）**：`UterRoutePricePreviewTable` 必须展示「折扣比例」列，口径 = 渠道售价（④）÷ 渠道原价（②）×10，中文按「X.XX 折」两位小数展示、非中文按百分比一位小数；分母固定取 `official.channel_original_price`，绝不拿官网原价（①）当分母。该列是纯派生列，与「渠道原价 / 渠道售价」共用同一组 tier 解析结果；任一维度缺失或渠道原价为 0/负数时显示 `—`，禁止渲染 `Infinity`/`NaN`。i18n 复用通用 key `Discount rate`（七份语言包齐备）。回归锁：`web/src/features/channel-settings/components/__tests__/fetched-price-preview.test.tsx` 的「Uter-Router 预览表折扣比例」两条用例与表头顺序断言。
 4. 优特售价下拉项文案为「优特售价」，i18n key 为 `Router sale price`；七种语言都必须存在。
 5. 批量定价表单也在本步骤：价格基准、基准价格类型、定价规则、值、维度必须按运营表填写。
 6. 价格规则只由 `batch_pricing_config` 唯一承载；后端创建核心从该配置计算售价，展示层不得二次生成价格。
