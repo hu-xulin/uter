@@ -18,6 +18,7 @@ alwaysApply: true
 ## 强制边界
 
 - 不得把账号私有记忆当作项目事实来源：WorkBuddy 云端 profile、`~/.workbuddy/user-*/MEMORY.md`、`.workbuddy/memory/`、`.workbuddy-ai/memory/`、Qoder Memory（`~/.qoder/memory/`）均只作本机缓存。
+- 项目名只能是 `Uter` / `uter`（U-t-e-r，中间一个 `t`）；严禁在代码、文档、UI 文案、任务描述与提交信息中使用多一个 `t` 的错误拼写。`scripts/check-project-spelling.mjs` 是阻断门禁，不得绕过。
 - 需要登录凭据时，从系统设置服务端揭示链路获取，仅当次使用；禁回显，禁写入日志 / 报告 / 夹具 / 提交信息。
 - 设计系统唯一权威为 UDS 8.0.0（`ACCEPTANCE_READY`、`accepted=false`），见 `AGENTS.md` §1。
 - 项目 skill 唯一真源为 `.agents/skills/`；`.claude/skills/` 是有意的 Claude 运行时适配器，勿双写覆盖。

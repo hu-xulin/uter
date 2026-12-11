@@ -106,6 +106,7 @@ printf '工作区: %s 处未提交改动（本脚本不会修改其中任何内�
 # 原生文档产物校验负责，骨架不覆盖已有产物、也不代表前端构建通过。
 if command -v go >/dev/null 2>&1; then
   step "AI 上下文一致性" '"$ROOT/scripts/verify-ai-context.sh" 2>&1'
+  step "项目名拼写门禁" "bun \"$ROOT/scripts/check-project-spelling.mjs\" 2>&1"
   step "Go embed 前置产物" '"$ROOT/scripts/quality/ensure-go-embed-artifacts.sh" 2>&1'
 fi
 

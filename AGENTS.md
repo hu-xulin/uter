@@ -20,6 +20,7 @@ Before executing engineering tasks, agents MUST:
 - Work in the existing local `main` workspace.
 - Do not create or switch Git branches.
 - Preserve all existing user changes.
+- Use only `Uter` / `uter` for the project name; never introduce the one-extra-`t` misspelling in code, docs, UI copy, task descriptions or commit messages. `scripts/check-project-spelling.mjs` is the blocking guard.
 - Never use destructive Git operations to clean the workspace.
 - Do not claim an operation succeeded without actual tool evidence.
 - Do not mark a task complete without its acceptance checks.

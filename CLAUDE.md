@@ -23,6 +23,7 @@ Before making changes:
 - Do not create branches.
 - Do not switch branches.
 - Preserve uncommitted and untracked user changes.
+- Use only `Uter` / `uter` for the project name; never introduce the one-extra-`t` misspelling in code, docs, UI copy, task descriptions or commit messages. `scripts/check-project-spelling.mjs` is the blocking guard.
 - Do not run destructive Git cleanup commands.
 - Do not overwrite unrelated user work.
 
