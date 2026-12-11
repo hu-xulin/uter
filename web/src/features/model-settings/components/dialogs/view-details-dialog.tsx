@@ -46,7 +46,11 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { Copy, LoaderCircle, RefreshCcw } from '@/components/ui/hugeicon-adapter'
+import {
+  Copy,
+  LoaderCircle,
+  RefreshCcw,
+} from '@/components/ui/hugeicon-adapter'
 import { Separator } from '@/components/ui/separator'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'

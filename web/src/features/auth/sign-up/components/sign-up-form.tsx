@@ -361,7 +361,9 @@ export function SignUpForm({
             !turnstileReady
           }
         >
-          {isLoading ? <LoaderCircle className='h-4.5 w-4.5 animate-spin' /> : null}
+          {isLoading ? (
+            <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
+          ) : null}
           {t('Create account')}
         </Button>
 

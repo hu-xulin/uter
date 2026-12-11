@@ -161,7 +161,11 @@ test('确认区块按 per-unit 模型展示单一倍率折扣', async () => {
               unit: 'per_second',
               per_unit_usd: 1,
             },
-            internal: { mode: 'per_second', per_second_usd: 3.75, updated_at: 2 },
+            internal: {
+              mode: 'per_second',
+              per_second_usd: 3.75,
+              updated_at: 2,
+            },
           },
         ],
       },

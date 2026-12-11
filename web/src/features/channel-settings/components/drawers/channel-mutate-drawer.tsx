@@ -2861,8 +2861,9 @@ export function ChannelMutateDrawer({
     // 旧门槛 configurationSection === 'pricing_fetch' 让 price-preview 从未被调用，
     // 创建态六价表恒只有表头。在「连接与模型」选完模型即后台加载六价，切到
     // 价格步骤立即看到数据；signature 去重保证同一组参数只请求一次。
-    if (!shouldFetchCreatePricePreview(configurationSection, models.length > 0))
+    if (!shouldFetchCreatePricePreview(configurationSection, models.length > 0)) {
       return
+    }
     if (models.length === 0) {
       // oxlint-disable-next-line react/set-state-in-effect -- wizard state-machine reset on open/provider change; React Compiler lint advisory only, no runtime behavior change
       setPricePreview({ status: 'idle', items: [] })

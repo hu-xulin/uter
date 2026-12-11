@@ -34,28 +34,28 @@ For commercial licensing, please contact support@uter.ai
 
 /** 卡片计费种类的稳定标识，与后端 `model.CardBillingKind` 对应。 */
 export type CardBillingKind =
-  | "token_single"
-  | "token_context"
-  | "token_time_gated"
-  | "token_ratio"
-  | "image_token"
-  | "image_call"
-  | "image_second"
-  | "video_second"
-  | "video_call"
-  | "audio_second"
-  | "audio_call"
-  | "token_call";
+  | 'token_single'
+  | 'token_context'
+  | 'token_time_gated'
+  | 'token_ratio'
+  | 'image_token'
+  | 'image_call'
+  | 'image_second'
+  | 'video_second'
+  | 'video_call'
+  | 'audio_second'
+  | 'audio_call'
+  | 'token_call'
 
 /** 计量单位族，与形态维度正交，供侧栏聚合筛选使用。 */
-export type CardMetering = "token" | "request" | "image" | "second";
+export type CardMetering = 'token' | 'request' | 'image' | 'second'
 
 export type CardBillingKindInfo = {
-  kind: CardBillingKind;
+  kind: CardBillingKind
   /** i18n 键（key 即英文原文）。 */
-  labelKey: string;
-  metering: CardMetering;
-};
+  labelKey: string
+  metering: CardMetering
+}
 
 /**
  * 计费种类真源表：与后端 `model.CardBillingKindCatalog()` 保持一致。
@@ -64,66 +64,66 @@ export type CardBillingKindInfo = {
  */
 export const CARD_BILLING_KINDS: readonly CardBillingKindInfo[] = [
   {
-    kind: "token_single",
-    labelKey: "Token metering",
-    metering: "token",
+    kind: 'token_single',
+    labelKey: 'Token metering',
+    metering: 'token',
   },
   {
-    kind: "token_context",
-    labelKey: "Tiered metering",
-    metering: "token",
+    kind: 'token_context',
+    labelKey: 'Tiered metering',
+    metering: 'token',
   },
   {
-    kind: "token_time_gated",
-    labelKey: "Time-tiered",
-    metering: "token",
+    kind: 'token_time_gated',
+    labelKey: 'Time-tiered',
+    metering: 'token',
   },
   {
-    kind: "token_ratio",
-    labelKey: "Group metering",
-    metering: "token",
+    kind: 'token_ratio',
+    labelKey: 'Group metering',
+    metering: 'token',
   },
   {
-    kind: "image_token",
-    labelKey: "Image billing",
-    metering: "token",
+    kind: 'image_token',
+    labelKey: 'Image billing',
+    metering: 'token',
   },
   {
-    kind: "image_call",
-    labelKey: "Image metering",
-    metering: "image",
+    kind: 'image_call',
+    labelKey: 'Image metering',
+    metering: 'image',
   },
   {
-    kind: "image_second",
-    labelKey: "Second metering",
-    metering: "second",
+    kind: 'image_second',
+    labelKey: 'Second metering',
+    metering: 'second',
   },
   {
-    kind: "video_second",
-    labelKey: "Second metering",
-    metering: "second",
+    kind: 'video_second',
+    labelKey: 'Second metering',
+    metering: 'second',
   },
   {
-    kind: "video_call",
-    labelKey: "Request metering",
-    metering: "request",
+    kind: 'video_call',
+    labelKey: 'Request metering',
+    metering: 'request',
   },
   {
-    kind: "audio_second",
-    labelKey: "Second metering",
-    metering: "second",
+    kind: 'audio_second',
+    labelKey: 'Second metering',
+    metering: 'second',
   },
   {
-    kind: "audio_call",
-    labelKey: "Request metering",
-    metering: "request",
+    kind: 'audio_call',
+    labelKey: 'Request metering',
+    metering: 'request',
   },
   {
-    kind: "token_call",
-    labelKey: "Task metering",
-    metering: "request",
+    kind: 'token_call',
+    labelKey: 'Task metering',
+    metering: 'request',
   },
-];
+]
 
 /**
  * 同名计费种类合并后的侧栏显示组（2026-12-11 用户决策）。
@@ -136,12 +136,12 @@ export const CARD_BILLING_KINDS: readonly CardBillingKindInfo[] = [
  */
 export type CardBillingGroup = {
   /** 组代表 kind：侧栏筛选值与 URL 值。 */
-  representative: CardBillingKind;
+  representative: CardBillingKind
   /** 组内所有同名种类共享的展示文案键。 */
-  labelKey: string;
+  labelKey: string
   /** 组内全部计费种类。 */
-  members: readonly CardBillingKind[];
-};
+  members: readonly CardBillingKind[]
+}
 
 function buildCardBillingGroups(): readonly CardBillingGroup[] {
   const groups: CardBillingGroup[] = []

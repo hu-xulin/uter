@@ -3369,7 +3369,10 @@ export function ChannelMutateDrawer({
                         )
                       }
                     >
-                      <SlidersHorizontal className='h-4 w-4' aria-hidden='true' />
+                      <SlidersHorizontal
+                        className='h-4 w-4'
+                        aria-hidden='true'
+                      />
                       {t('Configure Models')}
                     </Button>
                   </div>
@@ -5328,7 +5331,9 @@ export function ChannelMutateDrawer({
                   (isEditing && !channelData?.data)
                 }
               >
-                {isSubmitting && <LoaderCircle className='h-4 w-4 animate-spin' />}
+                {isSubmitting && (
+                  <LoaderCircle className='h-4 w-4 animate-spin' />
+                )}
                 {submitLabel}
               </Button>
             )}

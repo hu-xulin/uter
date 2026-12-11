@@ -141,6 +141,20 @@ func TestPreviewRecordToPricingRowProviderFollowsRecord(t *testing.T) {
 	assert.Equal(t, "uterapi:/api/pricing", fallback.PricingSource)
 }
 
+// 只读预览必须原样投影权威 record 的⑤采购成本契约，不能在转换行形状时
+// 丢字段；needs_review 只阻断⑥计费，不得让⑤在六价表里显示「未配置」。
+func TestPreviewRecordToPricingRowKeepsPurchaseContract(t *testing.T) {
+	purchase := `{"verified":false,"pricing":{"mode":"per_1m_token","input":0.5}}`
+	row := PreviewRecordToPricingRow(model.ChannelOfficialPricingRecord{
+		ModelName:         "review-model",
+		NormalizedPricing: `{"needs_review":true}`,
+		InternalPricing:   "",
+		PurchasePricing:   purchase,
+	})
+	assert.Equal(t, model.ChannelPricingStatusNeedsReview, row.PricingStatus)
+	assert.Equal(t, purchase, row.PurchasePricing)
+}
+
 // Generic create preview must resolve channel aliases to upstream catalogue
 // names, then return rows keyed by the alias the relay will bill against.
 func TestPreviewChannelPriceRowsResolvesGenericModelMapping(t *testing.T) {

@@ -36,10 +36,7 @@ test.each([
 
 test('逐维倍率按 input/output 分别计算', () => {
   expect(
-    multiplierLabel(
-      { input: 6, output: 25 },
-      { input: 10, output: 50 }
-    )
+    multiplierLabel({ input: 6, output: 25 }, { input: 10, output: 50 })
   ).toBe('x0.6 / x0.5')
 })
 

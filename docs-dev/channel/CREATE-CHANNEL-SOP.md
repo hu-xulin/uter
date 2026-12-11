@@ -509,9 +509,22 @@ npx vitest run src/features/channel-settings src/features/pricing src/features/c
 - 自动更新：`POST /api/channel-setting/2001/model_pricing/schedule/run` 多次触发 `success=true / written=183 / repriced=0 / reviews=0 / changes=21~28`；**纯价格语义哈希（②③④ + tiers + 表达式，剔除 mirror/fetched_at 元数据）更新前后恒为 `5f09a632…`，六价零漂移**；`changes` 非零来自 mirror 元数据指纹抖动（已知）。边界：间隔填 999999（>上限 525600）时「暂存更新节奏」按钮 disabled、不写库；测试后 DB schedule 保持 10/10/10、upstream、enabled=true。
 - 间歇性 `channel 2001 is not an Uter Route channel`：连续触发中第 3/4 次出现、第 5/6 次又成功，与并发会话跑全量 vitest 期间共享 option（`UterRouteUpstreamHost`）被覆盖的时段吻合，属 §7.4 并发 option 风险，非本次代码缺陷；如实登记，未在并发环境下强行复现。
 
-### 11.5 待办（重建后完成）
+### 11.5 重建与浏览器复验结论（2026-12-12）
 
-1. `./rebuild-all.sh --no-cs` 重建（等并发 vitest 结束后）→ 浏览器复验创建态选模型即显示六价预览、gemini-nano-banana-3 等 3 模型描述补齐且无「暂无描述」。
-2. 复验通过后恢复 `ModelDescriptionGenerateEnabled` 原值。
-3. 定价页逐页视觉复核卡片原价（优特原价）/优特（优特售价）/角标/详情抽屉分组·时段·档位与上游对齐。
-4. 本轮 UAP 状态按 `PARTIALLY_VERIFIED` 管理，未跑全量编排链不报最终成功。
+1. **重建结果**：第二次 `./rebuild-all.sh --no-cs` 脚本在「重启 Uter」阶段返回 `REBUILD_EXIT=1`，日志尾部只有旧实例 `received signal: terminated, shutting down...`；实际 `curl http://localhost:3000/` = `200`，`lsof` 显示新 `uter-bin` PID `70433` 监听 3000，`GET /api/status` 的 `version=v1.12.12` 与 `VERSION` 文件一致。浏览器复验确实加载了修复后的创建态/编辑态预览逻辑，因此脚本退出码属于重启等待误判，非服务未就绪。
+2. **BUG#1 浏览器复验通过**：在 3000 创建向导中填入 Excel 的 3 把密钥、点「从上游获取」并「选择所有模型」（87 个）后，网络记录出现 `POST /api/channel-setting/price-preview` `200`，无需再点旧「获取价格」步骤；切到「价格与定价」立即看到完整六价表头和数据行（183 行，含多分组）。编辑态进入「价格与定价」也触发 `POST /api/channel-setting/2001/price-preview` `200`，表内规则回显为价格基准=渠道售价、基准价格类型=渠道售价、折扣加点 0.1，旧保存链路未被破坏。
+3. **BUG#2 浏览器复验通过**：定价页 87 张卡片全文检索「暂无描述」= 0。`gemini-nano-banana-3` 描述已由继承/目录链补齐；`gemini-4-neon` 与 `muse-ember-1.0` 均显示完整中文描述。复验通过后已把临时开启的 `ModelDescriptionGenerateEnabled` 从 `true` 恢复为 `false`，`PUT /api/option/` 返回 `success=true`，复查 option 当前值为 `false`。
+4. **卡片逐项复核**：`gemini-nano-banana-3` 卡片「原价」=$1.50/$7.50/$30（对应 `official.card_original_price`），「优特」=$0.75/$3.75/$15（对应 `internal_pricing.billing_expr`），角标 `x0.5`=优特售价÷优特原价；六维口径齐全，未出现公式列或官网原价被当作角标分母的情况。
+5. **详情抽屉复核**：
+   - 分组：`gemini-4-neon` 详情显示 default 组输入 $2.10 / 输出 $10.50 / 缓存读 $0.11 / 缓存写 $2.63，与上游 channel sale 及 `card_original_price` $3/$15/$0.15/$3.75 逐项对齐。`claude-fable-5` 上游 4 个模型组（ccmax 0.55、claude 0.6、claude-aws 0.9、claude-aws-bai 0.9）的 channel sale 加 `0.1×官网原价基准` 后，落库优特售价分别为 0.65、0.70、1.00、1.00 倍，详情页展示当前组 base 档 $6.50/$32.50/$0.65/$8.125/$13.00，与落库契约一致。
+   - 时段/档位：`gemini-4-carbon` 上游 discount/peak 两档 channel sale 为 $1.20/$6.00/$0.06 与 $2.40/$12.00/$0.12，加 10 个百分点后落库为 $1.40/$7.00/$0.07 与 $2.80/$14.00/$0.14；详情抽屉逐档展示完全相同，条件表达式与落库 `internal_pricing.billing_expr` 一致。
+6. **门禁**：`npx vitest run`（3 个定向文件）87/87 通过，`EXIT=0`；`npx tsgo -b --force` `EXIT=0`；`bun run i18n:check` `EXIT=0`（7 份语言包齐全）；`go build ./service/` + `go test ./service/ -run TestUterRouteSyncInvokesPostSyncHook -count=1 -v` PASS，`EXIT=0`。
+7. **状态**：全部用户指定复验项已用 3000 端口真实浏览器/接口证据完成；本轮未跑 UAP 全量编排链，按治理口径仍登记 `PARTIALLY_VERIFIED`，不报最终成功。
+
+### 11.6 BUG#3 根因修复：只读六价预览丢失⑤优特进价（2026-12-12）
+
+- **现象**：BUG#1 修复后创建态/编辑态预览表虽已出数据，但「优特进价」列恒显示「未配置」；这不满足用户要求的六维完整展示。
+- **根因链**：`service/upstream_uterroute.go` 的唯一构造点 `uterRoutePurchasePricing` 已在权威 record 上生成 `PurchasePricing`；但只读预览把 record 投影成 `model.ChannelModelPricing` 时，`service/uterapi_price_preview.go#PreviewRecordToPricingRow` 只拷了 `InternalPricing`、漏拷 `PurchasePricing`，导致展示层 `channelModelPricingToView` 解析到空采购契约。同类影响覆盖创建态 `PreviewChannelPrices` 与编辑态 `PreviewSavedChannelPrices` 两条路径。
+- **源头修复**：`PreviewRecordToPricingRow` 原样透传 `record.PurchasePricing`，预览链路不重新推导、不写库；`needs_review` 仍只清空⑥计费表达式，不清空⑤。回归锁 `service/channel_price_preview_test.go#TestPreviewRecordToPricingRowKeepsPurchaseContract` 覆盖 needs_review 行仍保留采购契约，`go test ./service/ -run TestPreviewRecordToPricingRow -count=1 -v` 3/3 PASS，`EXIT=0`。
+- **重建**：`./rebuild-all.sh --no-cs` 本次 `REBUILD_EXIT=0`，`GET /api/status` 版本 `v1.12.13`，`VERSION=v1.12.13`，新 PID `84863` 监听 3000，HTTP 200。
+- **浏览器复验**：创建态与编辑态预览表⑤均已显示真实值：MiniMax-H3 `$0.0384/秒`、MiniMax-M2.5 `$0.2933/$1.1734`、claude-fable-5 多组 `$5.6611/$28.3057`、`$6.1758/$30.8789` 等，与「④×充值成本率÷USD汇率」一致；创建过程未提交，未产生重复渠道。

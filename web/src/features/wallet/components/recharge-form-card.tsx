@@ -41,7 +41,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { LoaderCircle, Receipt, WalletCards } from '@/components/ui/hugeicon-adapter'
+import {
+  LoaderCircle,
+  Receipt,
+  WalletCards,
+} from '@/components/ui/hugeicon-adapter'
 import {
   InputGroup,
   InputGroupAddon,

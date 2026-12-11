@@ -34,12 +34,16 @@ describe('主题入口图标一致性', () => {
   const adminTheme = readSource('components/config-drawer.tsx')
 
   it('首页顶部主题切换使用 Sun', () => {
-    expect(publicTheme).toMatch(/import\s*\{[^}]*\bSun\b[^}]*\}\s*from\s*['"]@\/components\/ui\/hugeicon-adapter['"]/)
+    expect(publicTheme).toMatch(
+      /import\s*\{[^}]*\bSun\b[^}]*\}\s*from\s*['"]@\/components\/ui\/hugeicon-adapter['"]/
+    )
     expect(publicTheme).toMatch(/<Sun\b/)
   })
 
   it('管理页主题设置使用 Sun，不再使用 Palette', () => {
-    expect(adminTheme).toMatch(/import\s*\{[^}]*\bSun\b[^}]*\}\s*from\s*['"]@\/components\/ui\/hugeicon-adapter['"]/)
+    expect(adminTheme).toMatch(
+      /import\s*\{[^}]*\bSun\b[^}]*\}\s*from\s*['"]@\/components\/ui\/hugeicon-adapter['"]/
+    )
     expect(adminTheme).toMatch(/<Sun\b/)
     expect(adminTheme).not.toMatch(/\bPalette\b/)
   })

@@ -24,7 +24,11 @@ import { Dialog } from '@/components/dialog'
 import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { Button } from '@/components/ui/button'
-import { ArrowRight, LoaderCircle, Undo2 } from '@/components/ui/hugeicon-adapter'
+import {
+  ArrowRight,
+  LoaderCircle,
+  Undo2,
+} from '@/components/ui/hugeicon-adapter'
 import { createServerError } from '@/lib/server-error-message'
 
 import { modelsQueryKeys, vendorsQueryKeys } from '../../lib'

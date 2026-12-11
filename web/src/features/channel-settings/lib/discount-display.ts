@@ -149,9 +149,7 @@ export function amountsFromInternal(
   const parsed = resolveInternalExpressionDisplay(internal)
   if (parsed.status === 'executable') {
     const input = parsed.dimensions.find((item) => item.label === 'input')
-    const output = parsed.dimensions.find(
-      (item) => item.label === 'completion'
-    )
+    const output = parsed.dimensions.find((item) => item.label === 'completion')
     if (input || output) {
       return {
         unit: 'per_1m_token',
@@ -172,13 +170,9 @@ export function multiplierLabel(
   denominator: DiscountAmounts
 ): string {
   if (numerator.perUnit !== undefined || denominator.perUnit !== undefined) {
-    return formatMultiplier(
-      ratioValue(numerator.perUnit, denominator.perUnit)
-    )
+    return formatMultiplier(ratioValue(numerator.perUnit, denominator.perUnit))
   }
-  const input = formatMultiplier(
-    ratioValue(numerator.input, denominator.input)
-  )
+  const input = formatMultiplier(ratioValue(numerator.input, denominator.input))
   const output = formatMultiplier(
     ratioValue(numerator.output, denominator.output)
   )

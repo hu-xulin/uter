@@ -83,7 +83,9 @@ export function CreemConfirmDialog({
             {t('Cancel')}
           </Button>
           <Button onClick={onConfirm} disabled={processing}>
-            {processing && <LoaderCircle className='h-4.5 w-4.5 animate-spin' />}
+            {processing && (
+              <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
+            )}
             {t('Confirm Payment')}
           </Button>
         </>

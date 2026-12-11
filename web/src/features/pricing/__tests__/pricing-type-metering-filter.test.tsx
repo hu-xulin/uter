@@ -20,12 +20,12 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { PricingSidebar } from '../components/pricing-sidebar'
+import { CARD_BILLING_GROUPS } from '../lib/card-billing-kinds'
 import {
   filterByQuotaType,
   matchesQuotaType,
   normalizeQuotaType,
 } from '../lib/filters'
-import { CARD_BILLING_GROUPS } from '../lib/card-billing-kinds'
 import type { PricingFacetModels, PricingModel } from '../types'
 
 function facetsOf(models: PricingModel[]): PricingFacetModels {
@@ -188,7 +188,9 @@ describe('pricing type filter follows the 9 merged billing groups', () => {
   })
 
   it('filters by a concrete card billing kind', () => {
-    expect(filterByQuotaType(models, 'image_call').map((m) => m.id)).toEqual([3])
+    expect(filterByQuotaType(models, 'image_call').map((m) => m.id)).toEqual([
+      3,
+    ])
     expect(filterByQuotaType(models, 'video_second').map((m) => m.id)).toEqual([
       4,
     ])
@@ -196,12 +198,16 @@ describe('pricing type filter follows the 9 merged billing groups', () => {
       5,
     ])
     // 分时模型只归入 token_time_gated，不再计入 token_ratio（互斥回归）。
-    expect(filterByQuotaType(models, 'token_time_gated').map((m) => m.id)).toEqual(
-      [6]
-    )
-    expect(filterByQuotaType(models, 'token_ratio').map((m) => m.id)).toEqual([1])
+    expect(
+      filterByQuotaType(models, 'token_time_gated').map((m) => m.id)
+    ).toEqual([6])
+    expect(filterByQuotaType(models, 'token_ratio').map((m) => m.id)).toEqual([
+      1,
+    ])
     expect(filterByQuotaType(models, 'token_single')).toHaveLength(0)
-    expect(filterByQuotaType(models, 'token_call').map((m) => m.id)).toEqual([2])
+    expect(filterByQuotaType(models, 'token_call').map((m) => m.id)).toEqual([
+      2,
+    ])
   })
 
   it('同名合并：组代表值命中组内全部计费种类', () => {

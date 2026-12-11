@@ -126,7 +126,11 @@ export function ForgotPasswordForm({
           {isActive
             ? t('Resend ({{seconds}}s)', { seconds: secondsLeft })
             : t('Send reset email')}
-          {isLoading ? <LoaderCircle className='animate-spin' /> : <ArrowRight />}
+          {isLoading ? (
+            <LoaderCircle className='animate-spin' />
+          ) : (
+            <ArrowRight />
+          )}
         </Button>
 
         {isTurnstileEnabled && (

@@ -166,16 +166,13 @@ test.each<PreviewCase>([
     savedWant: false,
     note: '其他与确认步骤不触发',
   },
-])(
-  '预览触发判定：$note',
-  ({ input, hasModels, createWant, savedWant }) => {
-    expect(
-      shouldFetchCreatePricePreview(input, hasModels),
-      `create@${input}/models=${hasModels}`
-    ).toBe(createWant)
-    expect(
-      shouldFetchSavedPricePreview(input),
-      `saved@${input}/models=${hasModels}`
-    ).toBe(savedWant)
-  }
-)
+])('预览触发判定：$note', ({ input, hasModels, createWant, savedWant }) => {
+  expect(
+    shouldFetchCreatePricePreview(input, hasModels),
+    `create@${input}/models=${hasModels}`
+  ).toBe(createWant)
+  expect(
+    shouldFetchSavedPricePreview(input),
+    `saved@${input}/models=${hasModels}`
+  ).toBe(savedWant)
+})

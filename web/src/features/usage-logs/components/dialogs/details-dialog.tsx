@@ -781,7 +781,10 @@ export function DetailsDialog(props: DetailsDialogProps) {
               label={t('IP Address')}
               value={
                 <span className='flex items-center gap-1'>
-                  <Languages className='text-warning size-4' aria-hidden='true' />
+                  <Languages
+                    className='text-warning size-4'
+                    aria-hidden='true'
+                  />
                   {props.log.ip}
                 </span>
               }

@@ -127,7 +127,9 @@ export function TransferDialog({
             onClick={handleConfirm}
             disabled={transferring || !canTransfer}
           >
-            {transferring && <LoaderCircle className='h-4.5 w-4.5 animate-spin' />}
+            {transferring && (
+              <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
+            )}
             {t('Transfer')}
           </Button>
         </>

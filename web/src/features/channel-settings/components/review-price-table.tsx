@@ -53,7 +53,10 @@ function formatUsd(value: number | undefined): string {
   return `$${value.toFixed(value > 0 && value < 0.01 ? 6 : 4)}`
 }
 
-function unitLabel(unit: string | undefined, t: (key: string) => string): string {
+function unitLabel(
+  unit: string | undefined,
+  t: (key: string) => string
+): string {
   switch (unit) {
     case 'per_call':
       return t('Per call')
@@ -73,10 +76,7 @@ function unitLabel(unit: string | undefined, t: (key: string) => string): string
 
 /** 与原价 / 售价列共用的金额格式：per-unit 单值，token 模型 input / output。 */
 function amountLabel(
-  tier:
-    | ChannelOfficialPricingTier
-    | ChannelUpstreamQuoteView
-    | undefined,
+  tier: ChannelOfficialPricingTier | ChannelUpstreamQuoteView | undefined,
   t: (key: string) => string
 ): string {
   if (!tier) return t('Not available')
@@ -147,7 +147,9 @@ export function ReviewPriceTable(props: ReviewPriceTableProps) {
         {items.length === 0 ? (
           <p className='text-muted-foreground px-3 py-4 text-sm'>
             {props.channelId > 0
-              ? t('No channel pricing records yet. Sync the channel catalog first.')
+              ? t(
+                  'No channel pricing records yet. Sync the channel catalog first.'
+                )
               : t('Create a draft channel to fetch prices.')}
           </p>
         ) : (

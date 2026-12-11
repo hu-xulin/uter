@@ -16,15 +16,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import type { PricingModel } from "../types";
-import { parseTiersFromExpr } from "./billing-expr";
-import { getBillingMetering, type BillingMetering } from "./billing-mode";
+import type { PricingModel } from '../types'
+import { parseTiersFromExpr } from './billing-expr'
+import { getBillingMetering, type BillingMetering } from './billing-mode'
 import {
   CARD_BILLING_KINDS,
   type CardBillingKind,
   type CardBillingKindInfo,
   type CardMetering,
-} from "./card-billing-kinds";
+} from './card-billing-kinds'
 
 /**
  * 卡片计费种类（前端镜像）。
@@ -40,24 +40,24 @@ import {
  * 旧徽标只表达计量单位，导致「按 token 计费的图像模型」与「按 token 计费的
  * 文本模型」在卡片上完全一样。新体系用 `<形态>_<单位>` 的标识同时承载两者。
  */
-export type { CardBillingKind, CardBillingKindInfo, CardMetering };
-export { CARD_BILLING_KINDS };
+export type { CardBillingKind, CardBillingKindInfo, CardMetering }
+export { CARD_BILLING_KINDS }
 
 const CARD_BILLING_KIND_BY_ID = new Map<CardBillingKind, CardBillingKindInfo>(
-  CARD_BILLING_KINDS.map((info) => [info.kind, info]),
-);
+  CARD_BILLING_KINDS.map((info) => [info.kind, info])
+)
 
 export function cardBillingKindInfo(
-  kind: CardBillingKind,
+  kind: CardBillingKind
 ): CardBillingKindInfo | undefined {
-  return CARD_BILLING_KIND_BY_ID.get(kind);
+  return CARD_BILLING_KIND_BY_ID.get(kind)
 }
 
 export function isCardBillingKind(value: unknown): value is CardBillingKind {
   return (
-    typeof value === "string" &&
+    typeof value === 'string' &&
     CARD_BILLING_KIND_BY_ID.has(value as CardBillingKind)
-  );
+  )
 }
 
 /**
@@ -67,20 +67,20 @@ export function isCardBillingKind(value: unknown): value is CardBillingKind {
  * 「按量 / 按次 / 按张 / 按秒 / 分时」逻辑继续复用，无需两套判定。
  */
 export type CardBilling = {
-  kind: CardBillingKind;
-  metering: BillingMetering;
+  kind: CardBillingKind
+  metering: BillingMetering
   /** 后端是否给出了权威判定结果。 */
-  fromBackend: boolean;
-};
+  fromBackend: boolean
+}
 
 /**
  * 后端下发的计费种类（后端权威，前端不重复推导）。
  */
 export function backendCardBillingKind(
-  model: PricingModel,
+  model: PricingModel
 ): CardBillingKind | undefined {
-  const raw = (model as { card_billing_kind?: string }).card_billing_kind;
-  return isCardBillingKind(raw) ? raw : undefined;
+  const raw = (model as { card_billing_kind?: string }).card_billing_kind
+  return isCardBillingKind(raw) ? raw : undefined
 }
 
 /**
@@ -97,53 +97,53 @@ export function backendCardBillingKind(
  *   8. 无表达式 → token_ratio
  */
 export function deriveCardBillingKind(model: PricingModel): CardBillingKind {
-  const expr = model.billing_expr ?? "";
+  const expr = model.billing_expr ?? ''
   const variantExprs = (model.billing_plugin_variants ?? [])
-    .map((variant) => variant.billing_expr ?? "")
-    .filter((value) => value.trim().length > 0);
+    .map((variant) => variant.billing_expr ?? '')
+    .filter((value) => value.trim().length > 0)
 
   if (exprHasImageDimension(expr) || variantExprs.some(exprHasImageDimension)) {
-    return "image_token";
+    return 'image_token'
   }
 
   if (model.quota_type === 1) {
-    if (isImageFamily(model)) return "image_call";
-    if (isVideoFamily(model)) return "video_call";
-    if (isAudioFamily(model)) return "audio_call";
-    return "token_call";
+    if (isImageFamily(model)) return 'image_call'
+    if (isVideoFamily(model)) return 'video_call'
+    if (isAudioFamily(model)) return 'audio_call'
+    return 'token_call'
   }
 
   if ((model.channel_internal_per_second_usd ?? 0) > 0) {
-    if (isImageFamily(model)) return "image_second";
-    if (isAudioModel(model)) return "audio_second";
-    return "video_second";
+    if (isImageFamily(model)) return 'image_second'
+    if (isAudioModel(model)) return 'audio_second'
+    return 'video_second'
   }
 
   // 图像族 + schema 按件计量 → 按张计费（上游「图片生成单价」）。
-  if (isImageFamily(model) && hasCountUnit(model)) return "image_call";
+  if (isImageFamily(model) && hasCountUnit(model)) return 'image_call'
   // 表达式按图片张数计价 → 按张计费（wan2.2-s2v-detect 无 schema，
   // 只有 u("image_count") 能证明它按张计费）。
   if (
     exprHasImageCountUsage(expr) ||
     variantExprs.some(exprHasImageCountUsage)
   ) {
-    return "image_call";
+    return 'image_call'
   }
 
-  if (!expr.trim()) return "token_ratio";
+  if (!expr.trim()) return 'token_ratio'
 
-  if (exprHasTimeFunction(expr)) return "token_time_gated";
+  if (exprHasTimeFunction(expr)) return 'token_time_gated'
 
-  if (exprHasContextBranch(expr)) return "token_context";
+  if (exprHasContextBranch(expr)) return 'token_context'
 
   if (exprHasTaskBranch(expr)) {
     // 任务分支按用量键分流：token 维度仍是单档 token 计价，
     // 只有按秒（seconds/duration）或按张（image_count）才是任务形态。
-    if (exprHasTokenUsage(expr)) return "token_single";
-    return isImageFamily(model) ? "image_second" : "video_second";
+    if (exprHasTokenUsage(expr)) return 'token_single'
+    return isImageFamily(model) ? 'image_second' : 'video_second'
   }
 
-  return "token_single";
+  return 'token_single'
 }
 
 /**
@@ -153,28 +153,28 @@ export function deriveCardBillingKind(model: PricingModel): CardBillingKind {
  * 保证任何来源的模型都有确定的标签。
  */
 export function getCardBilling(model: PricingModel): CardBilling {
-  const backend = backendCardBillingKind(model);
-  const metering = getBillingMetering(model);
+  const backend = backendCardBillingKind(model)
+  const metering = getBillingMetering(model)
   if (backend) {
-    return { kind: backend, metering, fromBackend: true };
+    return { kind: backend, metering, fromBackend: true }
   }
   return {
     kind: deriveCardBillingKind(model),
     metering,
     fromBackend: false,
-  };
+  }
 }
 
 /** 表达式是否引用图像维度变量 img / img_o。 */
 export function exprHasImageDimension(expr: string): boolean {
-  if (!expr.trim()) return false;
-  return /\bimg_o\b/.test(expr) || /\bimg\b/.test(expr);
+  if (!expr.trim()) return false
+  return /\bimg_o\b/.test(expr) || /\bimg\b/.test(expr)
 }
 
 /** 表达式是否引用时间函数（hour/minute/weekday/month/day）。 */
 export function exprHasTimeFunction(expr: string): boolean {
-  if (!expr.trim()) return false;
-  return /\b(hour|minute|weekday|month|day)\s*\(/.test(expr);
+  if (!expr.trim()) return false
+  return /\b(hour|minute|weekday|month|day)\s*\(/.test(expr)
 }
 
 /**
@@ -184,12 +184,12 @@ export function exprHasTimeFunction(expr: string): boolean {
  * p（输入 token），变量存在不足以证明分档。
  */
 export function exprHasContextBranch(expr: string): boolean {
-  if (!expr.trim()) return false;
-  const tiers = parseTiersFromExpr(expr);
-  if (tiers.length < 2) return false;
-  const hasLengthVar = /\blen\b/.test(expr) || /\bp\b/.test(expr);
-  if (!hasLengthVar) return false;
-  return /<=|>=|<|>/.test(expr);
+  if (!expr.trim()) return false
+  const tiers = parseTiersFromExpr(expr)
+  if (tiers.length < 2) return false
+  const hasLengthVar = /\blen\b/.test(expr) || /\bp\b/.test(expr)
+  if (!hasLengthVar) return false
+  return /<=|>=|<|>/.test(expr)
 }
 
 /**
@@ -202,8 +202,8 @@ export function exprHasContextBranch(expr: string): boolean {
  * `has(lower(param(...)))` 这类内联任务分支不产出条目，故此处以函数引用为准。
  */
 export function exprHasTaskBranch(expr: string): boolean {
-  if (!expr.trim()) return false;
-  return /\b(param|header|u)\s*\(/.test(expr);
+  if (!expr.trim()) return false
+  return /\b(param|header|u)\s*\(/.test(expr)
 }
 
 /**
@@ -214,14 +214,14 @@ export function exprHasTaskBranch(expr: string): boolean {
  * `tier("official-image", u("image_count") * 0.00048)`。
  */
 const IMAGE_COUNT_USAGE_PATTERN =
-  /image.*count|count.*image|image_num|image_size/i;
+  /image.*count|count.*image|image_num|image_size/i
 
 export function exprHasImageCountUsage(expr: string): boolean {
-  if (!expr.trim()) return false;
+  if (!expr.trim()) return false
   for (const key of exprUsageKeys(expr)) {
-    if (IMAGE_COUNT_USAGE_PATTERN.test(key)) return true;
+    if (IMAGE_COUNT_USAGE_PATTERN.test(key)) return true
   }
-  return false;
+  return false
 }
 
 /**
@@ -232,38 +232,38 @@ export function exprHasImageCountUsage(expr: string): boolean {
  * 按秒的任务模型。
  */
 export function exprHasTokenUsage(expr: string): boolean {
-  if (!expr.trim()) return false;
-  return exprUsageKeys(expr).some((key) => key.toLowerCase().includes("token"));
+  if (!expr.trim()) return false
+  return exprUsageKeys(expr).some((key) => key.toLowerCase().includes('token'))
 }
 
 /** 提取表达式中 `u("...")` 引用的用量键。 */
 function exprUsageKeys(expr: string): string[] {
-  const usagePattern = /\bu\(\s*["']([^"']+)["']\s*\)/g;
-  const keys: string[] = [];
+  const usagePattern = /\bu\(\s*["']([^"']+)["']\s*\)/g
+  const keys: string[] = []
   for (const match of expr.matchAll(usagePattern)) {
-    if (match[1]) keys.push(match[1]);
+    if (match[1]) keys.push(match[1])
   }
-  return keys;
+  return keys
 }
 
 function categoryFamily(model: PricingModel): string {
-  return (model.category ?? "").trim().toLowerCase();
+  return (model.category ?? '').trim().toLowerCase()
 }
 
 export function isImageFamily(model: PricingModel): boolean {
-  return ["image", "image-generation", "image_generation"].includes(
-    categoryFamily(model),
-  );
+  return ['image', 'image-generation', 'image_generation'].includes(
+    categoryFamily(model)
+  )
 }
 
 export function isVideoFamily(model: PricingModel): boolean {
-  return ["video", "video-generation", "video_generation"].includes(
-    categoryFamily(model),
-  );
+  return ['video', 'video-generation', 'video_generation'].includes(
+    categoryFamily(model)
+  )
 }
 
 export function isAudioFamily(model: PricingModel): boolean {
-  return ["audio", "realtime", "speech", "asr"].includes(categoryFamily(model));
+  return ['audio', 'realtime', 'speech', 'asr'].includes(categoryFamily(model))
 }
 
 /**
@@ -273,7 +273,7 @@ export function isAudioFamily(model: PricingModel): boolean {
  * 只看 category 无法识别它们属于音频族；这类模型按**音频秒**计费，
  * 判成视频按秒会在卡片上显示错误单位。
  */
-const AUDIO_MODEL_PATTERN = /asr|audio|speech|voice|transcribe|paraformer/i;
+const AUDIO_MODEL_PATTERN = /asr|audio|speech|voice|transcribe|paraformer/i
 
 /**
  * 模型是否属于音频族。
@@ -281,8 +281,8 @@ const AUDIO_MODEL_PATTERN = /asr|audio|speech|voice|transcribe|paraformer/i;
  * 类别命中即成立；chat 类别下的语音模型靠命名特征补齐。
  */
 export function isAudioModel(model: PricingModel): boolean {
-  if (isAudioFamily(model)) return true;
-  return AUDIO_MODEL_PATTERN.test(model.model_name ?? "");
+  if (isAudioFamily(model)) return true
+  return AUDIO_MODEL_PATTERN.test(model.model_name ?? '')
 }
 
 /**
@@ -295,19 +295,19 @@ export function hasCountUnit(model: PricingModel): boolean {
   const schemas = [
     model.billing_usage_schema ?? {},
     ...(model.billing_plugin_variants ?? []).map(
-      (variant) => variant.billing_usage_schema ?? {},
+      (variant) => variant.billing_usage_schema ?? {}
     ),
-  ];
+  ]
   for (const schema of schemas) {
     for (const field of Object.values(schema)) {
-      if (field.type !== "number") continue;
+      if (field.type !== 'number') continue
       // 后端 wire 层 unit 是 string，枚举集合比前端 BillingUsageUnit 更宽
       // （image/credit 由后端判据消费）。此处按字符串比对，避免窄类型误伤。
-      const unit: string | undefined = field.unit;
-      if (unit === "count" || unit === "image" || unit === "credit") {
-        return true;
+      const unit: string | undefined = field.unit
+      if (unit === 'count' || unit === 'image' || unit === 'credit') {
+        return true
       }
     }
   }
-  return false;
+  return false
 }

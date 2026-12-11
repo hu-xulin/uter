@@ -242,7 +242,9 @@ export function EditTagDialog({ open, onOpenChange }: EditTagDialogProps) {
             {t('Cancel')}
           </Button>
           <Button onClick={handleSubmit} disabled={isSubmitting}>
-            {isSubmitting && <LoaderCircle className='h-4.5 w-4.5 animate-spin' />}
+            {isSubmitting && (
+              <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
+            )}
             {t('Save Changes')}
           </Button>
         </>

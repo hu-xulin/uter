@@ -463,7 +463,11 @@ export function UserAuthForm({
               className='mt-2 h-(--ds-control-height-md) w-full justify-center gap-2 rounded-(--ds-radius-lg)'
               disabled={isLoading}
             >
-              {isLoading ? <LoaderCircle className='animate-spin' /> : <PowerOff />}
+              {isLoading ? (
+                <LoaderCircle className='animate-spin' />
+              ) : (
+                <PowerOff />
+              )}
               {t('Sign in')}
             </Button>
 
@@ -542,7 +546,9 @@ export function UserAuthForm({
                 >
                   {(() => {
                     if (isSendingCode) {
-                      return <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
+                      return (
+                        <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
+                      )
                     }
                     if (codeResendSeconds > 0) {
                       return t('Resend in {{seconds}}s', {

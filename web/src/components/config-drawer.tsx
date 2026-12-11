@@ -38,11 +38,7 @@ import {
   sideDrawerHeaderClassName,
 } from '@/components/drawer-layout'
 import { Button } from '@/components/ui/button'
-import {
-  CircleCheck,
-  Sun,
-  RotateCcw,
-} from '@/components/ui/hugeicon-adapter'
+import { CircleCheck, Sun, RotateCcw } from '@/components/ui/hugeicon-adapter'
 import {
   Sheet,
   SheetContent,

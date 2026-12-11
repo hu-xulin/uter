@@ -184,7 +184,9 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                 disabled={props.searchLoading}
                 aria-busy={props.searchLoading}
               >
-                {props.searchLoading && <LoaderCircle className='animate-spin' />}
+                {props.searchLoading && (
+                  <LoaderCircle className='animate-spin' />
+                )}
                 {t('Search')}
               </Button>
               {props.actionEnd}
@@ -237,7 +239,9 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
                 onClick={handleMobileSearch}
                 disabled={props.searchLoading}
               >
-                {props.searchLoading && <LoaderCircle className='animate-spin' />}
+                {props.searchLoading && (
+                  <LoaderCircle className='animate-spin' />
+                )}
                 {t('Search')}
               </Button>
             </DrawerFooter>

@@ -177,7 +177,11 @@ func PreviewRecordToPricingRow(record model.ChannelOfficialPricingRecord) model.
 		Currency: "USD", OfficialPricing: record.OfficialPricing,
 		NormalizedPricing: record.NormalizedPricing,
 		InternalPricing:   internalPricing,
-		PricingSource:     pricingSource, PricingStatus: pricingStatus,
+		// ⑤优特进价与④/⑥一样来自权威快照的同一个 record。此处只做
+		// 只读投影，禁止预览链路重新推导采购成本；漏拷会让创建态和
+		// 编辑态的六价表恒显示「未配置」，与已落库价格不一致。
+		PurchasePricing: record.PurchasePricing,
+		PricingSource:   pricingSource, PricingStatus: pricingStatus,
 		FetchedAt: record.FetchedAt,
 	}
 }

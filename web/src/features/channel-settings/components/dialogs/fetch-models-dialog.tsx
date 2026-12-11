@@ -288,7 +288,9 @@ export function FetchModelsDialog({
               {t('Cancel')}
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
-              {isSaving && <LoaderCircle className='h-4.5 w-4.5 animate-spin' />}
+              {isSaving && (
+                <LoaderCircle className='h-4.5 w-4.5 animate-spin' />
+              )}
               {isSaving ? t('Saving...') : t('Save Models')}
             </Button>
           </>
