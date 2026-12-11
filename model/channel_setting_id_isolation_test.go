@@ -1,6 +1,7 @@
 package model
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -46,26 +47,132 @@ func TestCreateChannelSettingUsesIsolatedIDRange(t *testing.T) {
 	assert.Greater(t, second.Id, first.Id, "ids keep increasing inside the range")
 }
 
-// The base ID belongs to migrated rows; allocation on a fresh table must start
-// strictly above it so a newly created settings channel never shares a bare ID
-// with an already migrated one.
-func TestNextChannelSettingIDStartsAboveBase(t *testing.T) {
+// The first id handed out on a fresh table is the base itself: id 2000 is
+// displayed as UD 2000. V6 shows migrated rows starting at the same number, so
+// the durable counter must start one below it and hand out 2000 first.
+func TestNextChannelSettingIDStartsAtBase(t *testing.T) {
 	withChannelSettingTestDB(t)
 
 	first, err := nextChannelSettingID()
 	require.NoError(t, err)
-	assert.Equal(t, ChannelSettingIDBase+1, first)
+	assert.Equal(t, ChannelSettingIDBase, first, "id 2000 must display as UD 2000")
 
 	row := NewChannelSetting()
 	row.Name = "occupies-base"
 	row.Key = "occupies-base-key"
-	row.Id = ChannelSettingIDBase
+	row.Id = first
 	require.NoError(t, CreateChannelSetting(row))
 
 	second, err := nextChannelSettingID()
 	require.NoError(t, err)
 	assert.Equal(t, ChannelSettingIDBase+1, second,
-		"the base row is already taken, so the next free id is unchanged")
+		"the base row is already taken, so the next id moves up")
+}
+
+// Deleting a settings channel must never put its id back into circulation:
+// shared per-channel rows (pricing, sync, invoices) are keyed by this bare id.
+func TestNextChannelSettingIDNeverReusesDeletedIDs(t *testing.T) {
+	db := withChannelSettingTestDB(t)
+
+	first, err := nextChannelSettingID()
+	require.NoError(t, err)
+	assert.Equal(t, ChannelSettingIDBase, first)
+	second, err := nextChannelSettingID()
+	require.NoError(t, err)
+	third, err := nextChannelSettingID()
+	require.NoError(t, err)
+	assert.Equal(t, []int{ChannelSettingIDBase, ChannelSettingIDBase + 1, ChannelSettingIDBase + 2},
+		[]int{first, second, third})
+
+	// Remove the highest id and the middle id: neither may be handed out again.
+	require.NoError(t, db.Where("id = ?", third).Delete(&ChannelSetting{}).Error)
+	require.NoError(t, db.Where("id = ?", second).Delete(&ChannelSetting{}).Error)
+
+	afterDelete, err := nextChannelSettingID()
+	require.NoError(t, err)
+	assert.Equal(t, third+1, afterDelete,
+		"the counter is durable, so deleting rows cannot rewind allocation")
+	assert.NotContains(t, []int{second, third}, afterDelete)
+}
+
+// An upgrade onto a database that already has settings rows but no counter
+// must seed the counter at (at least) the largest existing id, so the next
+// creation cannot collide with a row or inherited shared configuration.
+func TestNextChannelSettingIDSeededFromExistingRows(t *testing.T) {
+	withChannelSettingTestDB(t)
+
+	const highest = ChannelSettingIDBase + 9
+	row := NewChannelSetting()
+	row.Name = "pre-existing"
+	row.Key = "pre-existing-key"
+	row.Id = highest
+	require.NoError(t, CreateChannelSetting(row))
+
+	next, err := nextChannelSettingID()
+	require.NoError(t, err)
+	assert.Equal(t, highest+1, next,
+		"a database upgraded from the old allocator must not reuse an existing id")
+}
+
+// Concurrent allocation must hand out unique ids. The process mutex serialises
+// callers; the CAS guard additionally protects against other instances.
+func TestNextChannelSettingIDConcurrentAllocationIsUnique(t *testing.T) {
+	withChannelSettingTestDB(t)
+
+	const goroutines = 12
+	ids := make(chan int, goroutines)
+	errs := make(chan error, goroutines)
+	var wg sync.WaitGroup
+	for i := 0; i < goroutines; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			id, err := nextChannelSettingID()
+			if err != nil {
+				errs <- err
+				return
+			}
+			ids <- id
+		}()
+	}
+	wg.Wait()
+	close(ids)
+	close(errs)
+
+	for err := range errs {
+		require.NoError(t, err)
+	}
+	seen := make(map[int]bool, goroutines)
+	for id := range ids {
+		assert.False(t, seen[id], "id %d was handed out twice", id)
+		seen[id] = true
+	}
+	assert.Len(t, seen, goroutines)
+	for id := range seen {
+		assert.GreaterOrEqual(t, id, ChannelSettingIDBase)
+		assert.Less(t, id, ChannelSettingIDBase+goroutines+1)
+	}
+}
+
+// The counter must not be rewound by a late-arriving lower floor: once ids
+// have advanced, re-ensuring against a table with fewer rows keeps the value.
+func TestEnsureChannelSettingIDCounterDoesNotRewind(t *testing.T) {
+	db := withChannelSettingTestDB(t)
+
+	for i := 0; i < 3; i++ {
+		_, err := nextChannelSettingID()
+		require.NoError(t, err)
+	}
+	var before ChannelSettingIDCounter
+	require.NoError(t, db.First(&before, channelSettingIDCounterRowID).Error)
+	require.Equal(t, ChannelSettingIDBase+2, before.LastID)
+
+	require.NoError(t, db.Where("id >= ?", ChannelSettingIDBase).Delete(&ChannelSetting{}).Error)
+	require.NoError(t, ensureChannelSettingIDCounter(db))
+
+	var after ChannelSettingIDCounter
+	require.NoError(t, db.First(&after, channelSettingIDCounterRowID).Error)
+	assert.Equal(t, before.LastID, after.LastID, "an empty table must not rewind the counter")
 }
 
 // V5 rebases settings rows that still sit in the relay range into the legacy
