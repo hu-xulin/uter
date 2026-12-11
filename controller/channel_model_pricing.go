@@ -374,7 +374,17 @@ func channelModelPricingToViewWithStaleAfter(row model.ChannelModelPricing, stal
 func channelUpstreamQuote(row model.ChannelModelPricing, official *model.ChannelOfficialPricing) *channelUpstreamQuoteView {
 	if official != nil {
 		if len(official.ChannelPriceTiers) > 0 {
-			quote := quoteFromTier(official.ChannelPriceTiers[0], "CHANNEL_CATALOG", official.Source, nil)
+			// 顶层代表值必须是当前生效档，不能固定取 tiers[0]。时间门控
+			// 表达式（gemini-4-carbon / gemini-4-argon）的首档是 10-11 月
+			// discount 促销档，而同行的 ChannelPrice 才是权威的当前档价；
+			// 用促销首档当④渠道售价会与②渠道原价（peak 默认档）档位错配，
+			// 折扣比例被算成 3折而非 6折。Tiers 数组仍完整保留全部档位，
+			// 只替换顶层展示/比价代表值。缺 ChannelPrice 时维持旧回退。
+			topTier := official.ChannelPriceTiers[0]
+			if official.ChannelPrice != nil {
+				topTier = *official.ChannelPrice
+			}
+			quote := quoteFromTier(topTier, "CHANNEL_CATALOG", official.Source, nil)
 			quote.Tiers = make([]channelUpstreamQuoteTier, 0, len(official.ChannelPriceTiers))
 			for _, tier := range official.ChannelPriceTiers {
 				quote.Tiers = append(quote.Tiers, quoteTierFromTier(tier))

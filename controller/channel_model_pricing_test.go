@@ -265,6 +265,106 @@ func TestChannelUpstreamQuoteKeepsUterRouteDerivedIdentity(t *testing.T) {
 	require.InDelta(t, 5.0, quote.InputPerMillionUSD.Float64(), 1e-9)
 }
 
+// 时间门控促销表达式（gemini-4-carbon / gemini-4-argon）的首档是过期的
+// discount 促销档，权威的 ChannelPrice 才是当前生效档。upstream_quote 的
+// 顶层展示值必须取 ChannelPrice，否则②渠道原价（peak 默认档）与④渠道售价
+// （discount 促销档）档位错配，折扣比例被算成 3折而非 6折。
+// Tiers 数组仍须保留全部档位供详情页展示，只换顶层代表值。
+func TestChannelUpstreamQuoteTimeGatedUsesChannelPriceAsTopTier(t *testing.T) {
+	cases := []struct {
+		name        string
+		channelPrice float64
+		firstTier    float64
+		original     float64
+	}{
+		{name: "gemini-4-carbon", channelPrice: 2.4, firstTier: 1.2, original: 4},
+		{name: "gemini-4-argon-gemini", channelPrice: 2.4, firstTier: 1.2, original: 4},
+		{name: "gemini-4-argon-gemini-uc", channelPrice: 3.0, firstTier: 1.5, original: 4},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			official := &model.ChannelOfficialPricing{
+				Currency: "USD", Unit: "expression", Source: "uterroute-expression",
+				// ④渠道售价：当前生效档（peak），权威值。
+				ChannelPrice: &model.ChannelPricingTier{
+					Unit: "per_1m_token", RangeName: "channel",
+					InputPerMillionUSD: model.MoneyFromFloatPtr(floatPtr(tc.channelPrice)),
+				},
+				// 多档真值：首档是 10-11 月 discount 促销档，当前已过期。
+				ChannelPriceTiers: []model.ChannelPricingTier{
+					{
+						Unit: "per_1m_token", RangeName: "discount",
+						InputPerMillionUSD: model.MoneyFromFloatPtr(floatPtr(tc.firstTier)),
+					},
+					{
+						Unit: "per_1m_token", RangeName: "peak",
+						InputPerMillionUSD: model.MoneyFromFloatPtr(floatPtr(tc.channelPrice)),
+					},
+				},
+				// ②渠道原价 / ③优特原价：官方默认档 peak=4，不随促销档缩放。
+				CardOriginalPrice: &model.ChannelPricingTier{
+					Unit: "per_1m_token", RangeName: "card_original",
+					InputPerMillionUSD: model.MoneyFromFloatPtr(floatPtr(tc.original)),
+				},
+				ChannelOriginalPrice: &model.ChannelPricingTier{
+					Unit: "per_1m_token", RangeName: "card_original",
+					InputPerMillionUSD: model.MoneyFromFloatPtr(floatPtr(tc.original)),
+				},
+			}
+			quote := channelUpstreamQuote(model.ChannelModelPricing{
+				Provider: "uterroute", ModelName: tc.name,
+			}, official)
+			require.NotNil(t, quote)
+			require.NotNil(t, quote.InputPerMillionUSD)
+			assert.InDelta(t, tc.channelPrice, quote.InputPerMillionUSD.Float64(), 1e-9,
+				"顶层渠道售价须为当前生效档 ChannelPrice，不能取过期促销首档")
+			// tiers 数组仍保留全部档位供详情页展示。
+			require.Len(t, quote.Tiers, 2)
+			assert.InDelta(t, tc.firstTier, quote.Tiers[0].InputPerMillionUSD.Float64(), 1e-9)
+			assert.InDelta(t, tc.channelPrice, quote.Tiers[1].InputPerMillionUSD.Float64(), 1e-9)
+		})
+	}
+}
+
+// gemini-3.1-flash-lite 的存量行里 channel_price_tiers[0].cache 被旧的
+// cache_storage 覆盖 bug 污染成 0.375，而权威 ChannelPrice.cache 是正确的
+// 0.01875（= 官网 0.025 × 分组 0.75）。upstream_quote 顶层必须取 ChannelPrice，
+// 使④渠道售价与 cache 维度折扣正确，不被存量脏 tiers 拖累。
+func TestChannelUpstreamQuoteGemini31FlashLiteIgnoresStaleDirtyTier(t *testing.T) {
+	official := &model.ChannelOfficialPricing{
+		Currency: "USD", Unit: "per_1m_token", Source: "uterroute-expression",
+		ChannelPrice: &model.ChannelPricingTier{
+			Unit: "per_1m_token", RangeName: "base",
+			InputPerMillionUSD:  model.MoneyFromFloatPtr(floatPtr(0.1875)),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(floatPtr(1.125)),
+			CachePerMillionUSD:  model.MoneyFromFloatPtr(floatPtr(0.01875)),
+		},
+		ChannelPriceTiers: []model.ChannelPricingTier{
+			{
+				Unit: "per_1m_token", RangeName: "mirror_group",
+				InputPerMillionUSD:  model.MoneyFromFloatPtr(floatPtr(0.1875)),
+				OutputPerMillionUSD: model.MoneyFromFloatPtr(floatPtr(1.125)),
+				// 存量脏数据：cache_storage 0.5×0.75 覆盖了 cache_read。
+				CachePerMillionUSD: model.MoneyFromFloatPtr(floatPtr(0.375)),
+			},
+		},
+		CardOriginalPrice: &model.ChannelPricingTier{
+			Unit: "per_1m_token", RangeName: "card_original",
+			InputPerMillionUSD:  model.MoneyFromFloatPtr(floatPtr(0.25)),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(floatPtr(1.5)),
+			CachePerMillionUSD:  model.MoneyFromFloatPtr(floatPtr(0.025)),
+		},
+	}
+	quote := channelUpstreamQuote(model.ChannelModelPricing{
+		Provider: "uterroute", ModelName: "gemini-3.1-flash-lite",
+	}, official)
+	require.NotNil(t, quote)
+	require.NotNil(t, quote.CachePerMillionUSD)
+	assert.InDelta(t, 0.01875, quote.CachePerMillionUSD.Float64(), 1e-9,
+		"④渠道售价 cache 必须取权威 ChannelPrice，不能被存量脏 tiers[0] 的 0.375 污染")
+	assert.InDelta(t, 0.1875, quote.InputPerMillionUSD.Float64(), 1e-9)
+}
+
 // 上游分组可设置/清除，用于把供应商分组倍率折算成采购成本。
 func TestGenericUpstreamBillingGroupHandlers(t *testing.T) {
 	db := setupModelListControllerTestDB(t)

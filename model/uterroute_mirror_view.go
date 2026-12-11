@@ -135,8 +135,12 @@ func (v *UterRouteMirrorPriceView) CardTier() *ChannelPricingTier {
 			tier.AudioInputPerMillionUSD = MoneyFromFloatPtr(&dim.Value)
 		case "audio_output":
 			tier.AudioOutputPerMillionUSD = MoneyFromFloatPtr(&dim.Value)
+		// cache_storage（缓存存储价）是独立计费维度，不能写进缓存读取价：
+		// 维度按字母序时 cache_storage 排在 cache_read 之后，写入会覆盖已解析
+		// 的 cache_read，把 gemini-3.1-flash-lite 的②从 0.025 污染成 0.5。
+		// ChannelPricingTier 无独立存储价字段，这里 fail-closed 不落字段。
 		case "cache_storage":
-			tier.CachePerMillionUSD = MoneyFromFloatPtr(&dim.Value)
+			// 独立维度，忽略；禁止覆盖 CachePerMillionUSD。
 		case "per_second", "per_image", "per_call":
 			tier.Unit = dim.Key
 			tier.PerUnitUSD = MoneyFromFloatPtr(&dim.Value)
@@ -309,8 +313,11 @@ func mirrorDimsToTier(dims []UterRouteMirrorViewDimension) *ChannelPricingTier {
 			tier.AudioInputPerMillionUSD = MoneyFromFloatPtr(&dim.Value)
 		case "audio_output":
 			tier.AudioOutputPerMillionUSD = MoneyFromFloatPtr(&dim.Value)
+		// 同 CardTier：cache_storage 是独立计费维度，禁止覆盖缓存读取价。
+		// gemini-3.1-flash-lite 的④渠道售价曾因此从 0.01875 变成 0.375，
+		// 折扣比例被算成 20 倍。无独立字段时忽略，不放进 CachePerMillionUSD。
 		case "cache_storage":
-			tier.CachePerMillionUSD = MoneyFromFloatPtr(&dim.Value)
+			// 独立维度，忽略；禁止覆盖 CachePerMillionUSD。
 		case "per_second", "per_image", "per_call":
 			tier.Unit = dim.Key
 			tier.PerUnitUSD = MoneyFromFloatPtr(&dim.Value)
