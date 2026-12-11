@@ -878,6 +878,68 @@ func TestTieredExprComparisonKeepsEveryTokenDimension(t *testing.T) {
 	}
 }
 
+// TestCardOriginalBadgeUsesStaticFirstTierNotCurrentTimeMultiplier 锁定截图缺陷：
+// Uter-Router 上游已降价 30%（7 折），折扣加点 0.1 后应为 8 折。表达式外层的
+// weekday 低谷乘子只能影响当前计费，不能进入②卡片原价的角标比较；否则
+// 8 折会被再次折半成 4 折。普通官方价渠道的动态时间档契约保持不变。
+func TestCardOriginalBadgeUsesStaticFirstTierNotCurrentTimeMultiplier(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	// 2026-12-06 18:00 Asia/Shanghai 为周日低谷，外部乘子实际取 0.5。
+	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	cardInput := 0.3 / 6.69
+	cardOutput := 1.5 / 6.69
+	view := model.Pricing{
+		ModelName: "deepseek-v4-pro",
+		BillingExpr: `(tier("base", p * 0.0358739542 + c * 0.179369771)) * ` +
+			`(weekday("Asia/Shanghai") == 0 ? 0.5 : 1)`,
+		CardOriginalPrice: &model.ChannelPricingTier{
+			Unit:                "per_1m_token",
+			InputPerMillionUSD:  model.MoneyFromFloatPtr(ptrFloat64ForTest(cardInput)),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(ptrFloat64ForTest(cardOutput)),
+		},
+	}
+	result := engine.CompareFromPricingViewWithEvidence(
+		&view, nil, 1, "", at,
+		ComparisonEvidence{OfficialBasisVerified: true, CardOriginalBasis: true},
+	)
+	require.True(t, result.Badge.Visible)
+	assert.Equal(t, "0.8000", result.Badge.Ratio)
+	assert.Equal(t, "TOKEN_TIER", result.Badge.Basis)
+	assert.True(t, result.VerificationStatus == string(model.PriceVerificationVerified))
+
+	input := result.Dimensions["input"]
+	require.NotEmpty(t, input.Official)
+	require.NotEmpty(t, input.Utter)
+	assert.Equal(t, "0.8000", input.Ratio)
+	assert.True(t, CompareDecimal(input.Utter, "0.035874"), "角标不得使用 Sunday 0.5 乘子后的 0.017937")
+	output := result.Dimensions["output"]
+	require.NotEmpty(t, output.Official)
+	require.NotEmpty(t, output.Utter)
+	assert.Equal(t, "0.8000", output.Ratio)
+}
+
+// TestExternalTimeMultiplierUsesStaticFirstTierForAllProviders 锁定同类渠道：
+// 只要表达式是单一首档 + 外层时段乘子，任何 provider 的角标都不能把当前
+// 低谷乘子二次计入首档比较；真正的多档时间条件仍走按 at 选档的既有契约。
+func TestExternalTimeMultiplierUsesStaticFirstTierForAllProviders(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	at := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	officialInput := 0.3 / 6.69
+	view := model.Pricing{
+		ModelName: "other-provider-time-multiplier",
+		BillingExpr: `(tier("base", p * 0.0358739542 + c * 0.179369771)) * ` +
+			`(weekday("Asia/Shanghai") == 0 ? 0.5 : 1)`,
+		ChannelOfficialVerificationStatus: string(model.PriceVerificationVerified),
+		ChannelOfficialFreshnessState:     string(model.PriceFreshnessCurrentVerified),
+	}
+	result := engine.CompareFromPricingView(
+		&view, map[string]float64{"model_ratio": officialInput / 2}, 1, "", at,
+	)
+	require.True(t, result.Badge.Visible)
+	assert.Equal(t, "0.8000", result.Badge.Ratio)
+	assert.Equal(t, "0.8000", result.Dimensions["input"].Ratio)
+}
+
 // TestComparisonCacheWriteLongTTLDimensions 锁定 cc1h / cc12h 两个长缓存写
 // 维度必须像 5m 缓存写一样参与逐维角标比较。历史实现只在表达式求值映射里
 // 认识 cache_write_1h，却从未在比较主流程里 put 出来，导致定价卡片明明有

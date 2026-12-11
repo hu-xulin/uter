@@ -97,6 +97,48 @@ func ParseFirstTier(expression string) FirstTier {
 	return FirstTier{Label: label, Body: body, UnitAmount: amount, UnitVar: unitVar, OK: true}
 }
 
+// FirstTierDimensionPrices 返回第一个 tier(...) 分支体内各计价变量的静态单价。
+//
+// 它只解析表达式结构中的首档系数，不注入 hour/weekday 等当前时刻乘子。
+// 供卡片首档展示与角标比较共用，避免 Uter-Router 这类
+// `(tier("base", ...)) * (weekday(...) ? 0.5 : 1)` 表达式在比较时被外部
+// 时段乘子二次折价。同一变量出现冲突系数或解析失败时返回 nil，调用方必须
+// fail-closed 回退，不能猜一个价格继续比较。
+func FirstTierDimensionPrices(expression string) map[string]float64 {
+	first := ParseFirstTier(expression)
+	if !first.OK || strings.TrimSpace(first.Body) == "" {
+		return nil
+	}
+	prices := make(map[string]float64)
+	for _, unit := range firstTierUnitPattern.FindAllStringSubmatch(first.Body, -1) {
+		if len(unit) < 4 {
+			return nil
+		}
+		key := strings.ToLower(strings.TrimSpace(unit[1]))
+		if key == "" {
+			key = strings.ToLower(strings.TrimSpace(unit[2]))
+		}
+		if key == "" && strings.HasPrefix(strings.ToLower(strings.TrimSpace(unit[0])), "duration") {
+			key = "duration"
+		}
+		if key == "" {
+			return nil
+		}
+		value, err := strconv.ParseFloat(unit[3], 64)
+		if err != nil || value <= 0 {
+			return nil
+		}
+		if existing, ok := prices[key]; ok && existing != value {
+			return nil
+		}
+		prices[key] = value
+	}
+	if len(prices) == 0 {
+		return nil
+	}
+	return prices
+}
+
 // FirstTierConditions 返回表达式在第一个 tier 调用之前出现的条件字面量。
 // 它们用于把销售档位匹配到同条件的官方档，而不是按数组下标对齐。
 func FirstTierConditions(expression string) []string {

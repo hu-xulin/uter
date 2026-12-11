@@ -75,3 +75,57 @@ func TestFirstTierConditions(t *testing.T) {
 	assert.Empty(t, FirstTierConditions(`tier("base", duration * 0.5)`))
 	assert.Empty(t, FirstTierConditions(""))
 }
+
+// TestFirstTierDimensionPrices 覆盖首档静态单价提取：外部时段乘子不得混入
+// 首档系数；同一变量多系数、无 tier、无计价项一律 fail-closed。
+func TestFirstTierDimensionPrices(t *testing.T) {
+	cases := []struct {
+		name       string
+		expression string
+		want       map[string]float64
+	}{
+		{
+			name:       "多维度首档",
+			expression: `(tier("base", p * 0.035874 + c * 0.17937 + cr * 0.0035874)) * (weekday("Asia/Shanghai") == 0 ? 0.5 : 1)`,
+			want:       map[string]float64{"p": 0.035874, "c": 0.17937, "cr": 0.0035874},
+		},
+		{
+			name:       "时间条件选择首档",
+			expression: `month("UTC") == 11 ? tier("discount", p * 1.4 + c * 7) : tier("peak", p * 2.8 + c * 14)`,
+			want:       map[string]float64{"p": 1.4, "c": 7},
+		},
+		{
+			name:       "按秒单价",
+			expression: `tier("base", duration * 0.07)`,
+			want:       map[string]float64{"duration": 0.07},
+		},
+		{
+			name:       "同一变量冲突系数",
+			expression: `tier("base", p * 0.3 + p * 0.5)`,
+			want:       nil,
+		},
+		{
+			name:       "无 tier 调用",
+			expression: `p * 0.3`,
+			want:       nil,
+		},
+		{
+			name:       "无计价项",
+			expression: `tier("base", fixed(0.02))`,
+			want:       nil,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := FirstTierDimensionPrices(tc.expression)
+			if tc.want == nil {
+				assert.Nil(t, got)
+				return
+			}
+			require.Len(t, got, len(tc.want))
+			for key, value := range tc.want {
+				assert.InDelta(t, value, got[key], 1e-12, "变量 %s", key)
+			}
+		})
+	}
+}

@@ -124,6 +124,116 @@ func TestComputePricingComparisonUsesCatalogBasisForBothViews(t *testing.T) {
 	}
 }
 
+// TestComputePricingComparisonUsesRealUSDCardOriginalBasis 锁定 Uter-Router
+// 角标币种口径：②卡片原价在显示契约里已由原始 credit dollars 统一换算成
+// 真实美元，比较 API 只能消费该显示值，拿 $4/6.69 做分母得到 x0.7；不得
+// 再回到 normalized_pricing 的原始系数 $4 自行换算或二次计算折扣。
+func TestComputePricingComparisonUsesRealUSDCardOriginalBasis(t *testing.T) {
+	c, _ := comparisonContext("")
+	cardInput := 4.0 / 6.69
+	saleInput := 0.418535127
+	channelRow := model.PricingChannelPrice{
+		ChannelID: 2001,
+		Name:      "优特-Router",
+		Status:    string(model.ChannelPricingStatusConfigured),
+		CardOriginalPrice: &model.ChannelPricingTier{
+			RangeName:          "card_original",
+			Unit:               "per_1m_token",
+			InputPerMillionUSD: model.MoneyFromFloatPtr(&cardInput),
+		},
+		BillingExpr: `tier("base", p * 0.418535127 + c * 2.0926756353)`,
+	}
+	view := model.Pricing{
+		ModelName:         "claude-opus-5-5",
+		ChannelIDs:        []int{2001},
+		BillingExpr:       channelRow.BillingExpr,
+		CardOriginalPrice: channelRow.CardOriginalPrice,
+		ChannelPricesByID: map[string]model.PricingChannelPrice{
+			"2001": channelRow,
+		},
+	}
+	data := pricingComparisonDataset{
+		Pricing:        []model.Pricing{view},
+		OfficialPrices: map[string]map[string]float64{},
+	}
+	got := computePricingComparison(c, pricingComparisonInput{
+		ModelName: "claude-opus-5-5",
+		ChannelID: 2001,
+		Group:     "missing-group",
+		At:        time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC),
+	}, data)
+	require.True(t, got.Badge.Visible)
+	assert.Equal(t, "0.7000", got.Badge.Ratio)
+	assert.Equal(t, "card_original", got.Dimensions["input"].SourceType)
+	assert.Equal(t, "VERIFIED", got.Dimensions["input"].Status)
+	assert.InDelta(t, saleInput/cardInput, 0.7, 1e-9)
+}
+
+// TestComputePricingComparisonCardOriginalIgnoresExternalTimeMultiplier
+// 锁定用户截图缺陷：上游 7 折 + 折扣加点 0.1 后应为 8 折；周日低谷表达式
+// 外层的 0.5 乘子只能影响结算，不能再把角标和逐维折扣压成 4 折。
+func TestComputePricingComparisonCardOriginalIgnoresExternalTimeMultiplier(t *testing.T) {
+	c, _ := comparisonContext("")
+	cardInput := 0.3 / 6.69
+	cardOutput := 1.5 / 6.69
+	channelRow := model.PricingChannelPrice{
+		ChannelID: 2001,
+		Name:      "优特-Router",
+		Status:    string(model.ChannelPricingStatusConfigured),
+		CardOriginalPrice: &model.ChannelPricingTier{
+			RangeName:           "base",
+			Unit:                "per_1m_token",
+			InputPerMillionUSD:  model.MoneyFromFloatPtr(float64PtrForTest(cardInput)),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(float64PtrForTest(cardOutput)),
+		},
+		CardOriginalTiers: []model.PricingOfficialTier{{Label: "base", USD: cardInput}},
+		BillingExpr: `(tier("base", p * 0.0358739542 + c * 0.179369771)) * ` +
+			`(weekday("Asia/Shanghai") == 0 ? 0.5 : 1)`,
+	}
+	view := model.Pricing{
+		ModelName:         "deepseek-v4-pro",
+		ChannelIDs:        []int{2001},
+		BillingExpr:       channelRow.BillingExpr,
+		CardOriginalPrice: channelRow.CardOriginalPrice,
+		ChannelPricesByID: map[string]model.PricingChannelPrice{"2001": channelRow},
+	}
+	data := pricingComparisonDataset{
+		Pricing:        []model.Pricing{view},
+		OfficialPrices: map[string]map[string]float64{},
+	}
+	got := computePricingComparison(c, pricingComparisonInput{
+		ModelName: "deepseek-v4-pro",
+		ChannelID: 2001,
+		Group:     "missing-group",
+		At:        time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC),
+	}, data)
+	require.True(t, got.Badge.Visible)
+	assert.Equal(t, "0.8000", got.Badge.Ratio)
+	assert.Equal(t, "TOKEN_TIER", got.Badge.Basis)
+	require.NotEmpty(t, got.Dimensions["input"].Utter)
+	assert.Equal(t, "0.8000", got.Dimensions["input"].Ratio)
+	assert.Equal(t, "0.8000", got.Dimensions["output"].Ratio)
+}
+
+// TestApplyComparisonChannelPriceSwitchesCardOriginalTiers 锁定②档位跟随
+// 当前渠道行，不能把上一渠道的首档官方价带入另一渠道角标。
+func TestApplyComparisonChannelPriceSwitchesCardOriginalTiers(t *testing.T) {
+	view := &model.Pricing{}
+	applyComparisonChannelPrice(view, model.PricingChannelPrice{
+		ChannelID:         2001,
+		CardOriginalTiers: []model.PricingOfficialTier{{Label: "base", USD: 4}},
+	}, "test-model")
+	require.Len(t, view.CardOriginalTiers, 1)
+	assert.Equal(t, 4.0, view.CardOriginalTiers[0].USD)
+
+	applyComparisonChannelPrice(view, model.PricingChannelPrice{
+		ChannelID: 2002,
+	}, "test-model")
+	assert.Empty(t, view.CardOriginalTiers, "下一渠道无②档位时必须清空残留")
+}
+
+func float64PtrForTest(value float64) *float64 { return &value }
+
 // TestOfficialEntryContractsMatch 锁定主接口与比较 API 共用同一份官方价映射，
 // 防止影子比对因为第二套字段翻译产生系统性差异。
 func TestOfficialEntryContractsMatch(t *testing.T) {

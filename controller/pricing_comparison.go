@@ -375,6 +375,9 @@ func applyComparisonChannelPrice(view *model.Pricing, row model.PricingChannelPr
 	// /api/pricing 的显示契约逐字段同源。
 	view.CardOriginalPrice = row.CardOriginalPrice
 	view.ChannelOriginalPrice = row.ChannelOriginalPrice
+	// ②完整档位也必须跟随当前渠道行：多档卡片与首档角标都只能消费本行
+	// 快照，nil 同时清掉上一渠道的残留，禁止跨渠道借档位比价。
+	view.CardOriginalTiers = row.CardOriginalTiers
 	// 未验证的渠道行不得提供任务档位/按秒官方分母。清零而不是沿用 matched
 	// 视图里的旧基准，避免切换渠道后残留上一行的官方价。
 	view.ChannelOfficialVerified = false
