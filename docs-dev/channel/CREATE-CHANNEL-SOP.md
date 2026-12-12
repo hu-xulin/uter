@@ -17,6 +17,19 @@
 5. 修改源码后本地 `:3000` 不会自动生效；使用 `./rebuild-all.sh --no-cs`，不要手动 kill launchd 托管的 3000/3200/6379。
 6. 渠道 id 分两套：`channels` 为普通渠道；`channel_settings` 当前从 `model.ChannelSettingIDBase = 2000` 起（旧资料中的 `100000000` 是迁移前口径，已作废）。价格、同步状态按裸 id 存储，凡是定价/自动更新共用路径必须调用 `model.GetChannelByIDForPricing(...)` 或对应页面专用 handler；禁止用裸 `model.GetChannelById` 处理设置页 id。
 
+## 0.1 浏览器操作正确步骤（2026-12-12，用户裁决，强制）
+
+> 用户在操作过程中明确要求：①右侧「操作电脑」画面必须实时反映浏览器操作；②只开一个浏览器窗口，不要多窗口。本节是满足这两点的唯一正确路径。
+
+1. **单窗口、桌面浏览器**：整个创建/编辑作业只在**一个**桌面 Google Chrome 窗口完成（computer-use 的 app 窗口目标）。**禁止**在作业中途再启动 `agent-browser` 的独立实例或 `--headed` 窗口——那些窗口不在桌面窗口枚举里，右侧画面不会更新，且造成多窗口。若已误开，`agent-browser close` 关闭独立实例，只留桌面 Chrome 一个窗口（用 `osascript -e 'tell application "Google Chrome" to count windows'` 应为 1）。
+2. **凭据输入**：账号可用无敏感标注的桌面输入；Root 密码**只从本机未跟踪记忆 `.workbuddy/memory/MEMORY.md` 的 `Root=` 行当次读取**，用脚本在 shell 变量/osascript 内注入，**禁止**把密码写进工具可见文本、对话输出、日志、报告、夹具、提交、记忆。任何形式的明文回显一律禁止，只回显长度用于校验（`len(user)=7 len(pass)=13`）。
+3. **AX 树不暴露登录表单时的诊断**：登录页 `get_app_state` 的 `ax_text` 常只显示「登录」标题、不列出输入框，且连续多次 `image_base64_len` 完全相同（渲染/辅助树未同步）。此时**不要**用视觉决策给出的坐标（可能给出 y=0 的边缘无效坐标）。正确做法：用 `screencapture -l <window_id> /tmp/xxx.png` 截取窗口，读图确认真实渲染，再按真实布局定位；表单通常是正常渲染的，只是 AX 未暴露。
+4. **Chrome 渲染进程崩溃（错误代码 5）**：窗口标题出现「已崩溃」或 `get_app_state` 报「无可见窗口」时，用 `osascript` 让 Chrome `make new window` 并导航到目标 URL 恢复；**不要** kill launchd 托管的浏览器/3000/3200/6379 服务。恢复后重新登录。
+5. **键盘后台投递不可靠**：`press_key` 的 cmd+r / Escape 在无前台时返回 `effect=unverifiable`，可能未生效；优先用 `click` 点击界面控件（AX 通道更可靠），或用 `osascript` System Events 定向投递。
+6. **输入法候选栏**：中文输入法会在输入英文账号/密码时弹出候选栏（`AXDisclosureTriangle title=候选字栏`），用 `osascript -e 'tell application "System Events" to key code 53'`（Escape）关闭后再继续；凭据注入优先走脚本通道避免触发。
+7. **渠道密钥只验证、不重输（2026-12-12 用户裁决）**：创建渠道时浏览器已自动填充的控制台登录凭据（地址/用户名/密码）与 API Key **只验证有效性**（通过「从上游获取」「获取并交叉核对」确认能拉到模型/价格），**禁止**重新输入或覆盖。默认已填凭据 + 「连接与模型 就绪」状态即视为必填项完成，不为「填密钥」重复操作。
+8. **浏览器仅用于实时可视，操作不必逐截图（2026-12-12 用户裁决）**：浏览器窗口的唯一作用是让用户实时看到进展；**不是**每一步都必须走 `get_app_state` + 读图截图。具体操作可用任何更快的方式（DOM 脚本、osascript 定向注入、接口调用等），只要结果反映到这个可见窗口即可。禁止为「每步截图」拖慢进度，也禁止关掉可见窗口改用看不见的独立实例。
+
 ---
 
 ## 1. 当前创建架构
@@ -528,6 +541,15 @@ npx vitest run src/features/channel-settings src/features/pricing src/features/c
 - **源头修复**：`PreviewRecordToPricingRow` 原样透传 `record.PurchasePricing`，预览链路不重新推导、不写库；`needs_review` 仍只清空⑥计费表达式，不清空⑤。回归锁 `service/channel_price_preview_test.go#TestPreviewRecordToPricingRowKeepsPurchaseContract` 覆盖 needs_review 行仍保留采购契约，`go test ./service/ -run TestPreviewRecordToPricingRow -count=1 -v` 3/3 PASS，`EXIT=0`。
 - **重建**：`./rebuild-all.sh --no-cs` 本次 `REBUILD_EXIT=0`，`GET /api/status` 版本 `v1.12.13`，`VERSION=v1.12.13`，新 PID `84863` 监听 3000，HTTP 200。
 - **浏览器复验**：创建态与编辑态预览表⑤均已显示真实值：MiniMax-H3 `$0.0384/秒`、MiniMax-M2.5 `$0.2933/$1.1734`、claude-fable-5 多组 `$5.6611/$28.3057`、`$6.1758/$30.8789` 等，与「④×充值成本率÷USD汇率」一致；创建过程未提交，未产生重复渠道。
+
+### 11.7 BUG#4 根因修复：创建态默认计费分组只写槽位、价格预览仍拿到空 group（2026-12-12）
+
+- **现象**：创建「Claude-Basic / 优特-Claude」时，「连接与模型」已显示默认分组 `Claude Code · 经济（不稳定）` 且已选 19 个模型，但「价格与定价」两块六价预览均提示「选择一个计费分组以预览价格。」/ `billing group is required`，无价格行。此时 API 密钥输入框为空是**设计行为**（密钥明文不自动揭示，由服务端按系统设置凭据回退），不是缺凭据。
+- **根因链**：自动回显 effect 把第一个合法上游分组写入 `credentialSlots[0].groupName`，却用无关的用户分组字段 `values.group?.length` 判断是否同步 `uterapiGroupName`；用户分组已默认选中 `default`，导致 `uterapiGroupName` 一直为空。价格预览读取的 `selectedUterapiGroupKey` 又只由 `uterapiGroupName` 映射得到，于是请求 group 为空：目录预览组件不发请求，`previewChannelPrices` 后端 fail-closed 报 `billing group is required`。
+- **同类全实例清单**：①优特-API(1001)：命中，默认分组只进槽位；②优特-Claude(1003)：命中，本次截图实例；③优特-GPT(1004)：命中，同一 `kind:'uterapi'` 分支；④优特-Router(1002)：不命中，创建向导无该计费分组选择器，后端按 `UterRouteDiscountGroupDefault` 兜底；⑤优特-Bailian(1005)：不命中，走百炼目录而非 Uter billing-group 预览。三条命中渠道统一修，不按单个渠道打补丁。
+- **源头修复**：`web/src/features/channel-settings/lib/channel-utils.ts` 新增纯函数 `resolveUterapiPreviewGroup(activeGroupName, credentialSlots, groupSlots)`：显式选择优先，否则回退第一凭证槽位，且只接受当前品牌分组目录里存在的非空 group key。抽屉两处 `selectedUterapiGroupKey` 与自动回显 effect 统一走该函数/同语义修正；用户分组字段不再参与上游计费分组同步。未改任何密钥揭示链路，未新增 UI 文案与 i18n 键。
+- **回归锁**：新增 `components/__tests__/create-price-preview-group.test.tsx`，`test.each` 覆盖 1001/1003/1004 三条命中渠道：修复前 3/3 失败（请求数为 0），修复后 3/3 通过；`lib/__tests__/uterapi-group-sorting.test.ts` 增加 5 组边界矩阵（显式优先、空 active 回退、失效 active 回退、首槽位空 fail-closed、无槽位 fail-closed）。`npx vitest run src/features/channel-settings` 全量 108 文件 / 1183 用例通过，`EXIT=0`；`bun run typecheck` `EXIT=0`；本次改动 4 个文件 oxlint `0 warnings / 0 errors`，`EXIT=0`。
+- **浏览器复验**：未执行。本地 `:3000` 仍运行旧构建产物；按项目红线未擅自重建/重启 3000/3200/6379。需在用户授权重建后，再回到创建向导确认两块预览表出价、随后继续创建与逐页复核；在此之前该缺陷状态为 `IMPLEMENTED_NOT_VERIFIED`。
 
 ## 12. 2026-12-12 优特-Router（2001）编辑渠道 UAT 记录
 

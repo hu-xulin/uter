@@ -84,6 +84,7 @@ import {
   Route,
   SlidersHorizontal,
   Wand2,
+  Workflow,
 } from '@/components/ui/hugeicon-adapter'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
@@ -232,6 +233,7 @@ import {
   normalizeModelName,
   sortUterapiGroupSlots,
   filterUterapiGroupSlotsForChannelType,
+  resolveUterapiPreviewGroup,
   mergeModelMappingPairs,
   type ModelMappingPair,
   extractRedirectModels,
@@ -268,7 +270,7 @@ import {
 import {
   channelProviderGroupForTarget,
   channelProviderSecretOptionKey,
-  findProviderAPIKeySourceForGroup,
+  findSavedKeySourceForGroupWithFallback,
   readChannelProviderConnection,
   resolveProviderAPIKeySources,
   shouldUseProviderLoginURLAsBaseURL,
@@ -1140,10 +1142,11 @@ export function ChannelMutateDrawer({
     credentialSlots,
     isEditing,
   ])
-  const selectedUterapiGroup = uterapiGroupSlots.find(
-    (slot) => slot.name === uterapiGroupName
+  const selectedUterapiGroupKey = resolveUterapiPreviewGroup(
+    uterapiGroupName,
+    credentialSlots,
+    uterapiGroupSlots
   )
-  const selectedUterapiGroupKey = selectedUterapiGroup?.group ?? ''
   // 编辑态的上游分组独立存储：创建态用 slot.name（Uter-API-<key>），编辑态
   // 直接保存 group key，二者互斥。用户改过之后不再被异步读取结果覆盖。
   const [editingBillingGroup, setEditingBillingGroup] = useState('')
@@ -2423,7 +2426,6 @@ export function ChannelMutateDrawer({
       providerGroup,
       isUterApiTarget ? uterapiGroupSlots : []
     )
-    const values = form.getValues()
     const firstDefault = defaults.groups[0]
     if (!firstDefault) return
     const firstGroupKey = isUterApiTarget
@@ -2449,9 +2451,13 @@ export function ChannelMutateDrawer({
             : row
         )
       })
+      // 用户分组（values.group）与上游计费分组（uterapiGroupName）是两个完全
+      // 独立的字段；旧条件用前者是否为空来决定是否同步后者，导致默认分组只写
+      // 进凭证槽位、预览仍拿到空 group。只要当前选择为空或已不在本品牌列表，
+      // 就必须同步到第一个合法默认分组。
       if (
-        !values.group?.length ||
-        (uterapiGroupName && !allowedGroupNames.has(uterapiGroupName))
+        !uterapiGroupName.trim() ||
+        !allowedGroupNames.has(uterapiGroupName)
       ) {
         // oxlint-disable-next-line react/set-state-in-effect -- provider defaults are applied once per open/provider key
         setUterapiGroupName(firstDefault.groupName)
@@ -3580,10 +3586,14 @@ export function ChannelMutateDrawer({
             uterapiGroupSlots.find(
               (candidate) => candidate.name === groupName
             ) ?? null,
-          // 兜底密钥按分组精确匹配：别的分组存了密钥不能给本行放行。
+          // 与后端已存密钥回退契约一致：优先分组槽位；若系统设置只存了
+          // 顶层旧密钥，则允许留空由后端按当前分组回退。存在其他分组槽位
+          // 时仍 fail-closed，绝不拿别的分组密钥放行。
           (group) =>
-            findProviderAPIKeySourceForGroup(providerKeySources, group) !==
-            null,
+            findSavedKeySourceForGroupWithFallback(
+              providerKeySources,
+              group
+            ) !== null,
           operatorName
         )
         // A row with no key may still fall back to the saved server key. Only
@@ -6927,7 +6937,7 @@ export function ChannelMutateDrawer({
                       // 该分组在系统设置里保存的密钥掩码。逐行掩码直接作为输入框
                       // placeholder 回显，不再在框下另起带序号的列表。
                       const savedKeyMaskLines =
-                        findProviderAPIKeySourceForGroup(
+                        findSavedKeySourceForGroupWithFallback(
                           providerKeySources,
                           uterapiGroupSlots.find(
                             (candidate) => candidate.name === slot.groupName
@@ -7945,6 +7955,7 @@ export function ChannelMutateDrawer({
               : parseModelsString(reviewModels || '')
           }
           modelMapping={reviewMapping}
+          previewItems={pricePreview.items}
         />
       ) : null}
     </div>
@@ -8098,7 +8109,7 @@ export function ChannelMutateDrawer({
               <CardHeading
                 status={configuration.blocks.requestProcessing}
                 title={t('Request processing')}
-                icon={<SlidersHorizontal className='size-4' />}
+                icon={<Workflow className='size-4' />}
               />
               <fieldset
                 disabled={sensitiveLocked}

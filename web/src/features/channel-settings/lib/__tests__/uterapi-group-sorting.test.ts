@@ -26,6 +26,7 @@ import {
 } from '../../constants'
 import {
   filterUterapiGroupSlotsForChannelType,
+  resolveUterapiPreviewGroup,
   sortUterapiGroupSlots,
 } from '../channel-utils'
 
@@ -187,5 +188,54 @@ describe('filterUterapiGroupSlotsForChannelType', () => {
     const input = [...slots]
     filterUterapiGroupSlotsForChannelType(input, CHANNEL_TYPE_UTER_GPT)
     expect(input).toHaveLength(slots.length)
+  })
+})
+
+describe('resolveUterapiPreviewGroup', () => {
+  const groupSlots = [
+    { name: 'Uter-API-Claude-kiro', group: 'Claude-kiro' },
+    { name: 'Uter-API-Codex-标准', group: 'Codex-标准' },
+  ]
+
+  type Case = {
+    active: string
+    slots: Array<{ groupName?: string }>
+    expected: string
+    note: string
+  }
+
+  test.each<Case>([
+    {
+      active: 'Uter-API-Codex-标准',
+      slots: [{ groupName: 'Uter-API-Claude-kiro' }],
+      expected: 'Codex-标准',
+      note: '用户显式选择优先于自动默认值',
+    },
+    {
+      active: '',
+      slots: [{ groupName: 'Uter-API-Claude-kiro' }],
+      expected: 'Claude-kiro',
+      note: '根因：自动默认值只写入凭证槽位时仍能被预览消费',
+    },
+    {
+      active: 'Uter-API-Removed',
+      slots: [{ groupName: 'Uter-API-Claude-kiro' }],
+      expected: 'Claude-kiro',
+      note: '上一品牌残留的失效选择不阻断默认分组',
+    },
+    {
+      active: '',
+      slots: [{ groupName: '  ' }, { groupName: 'Uter-API-Codex-标准' }],
+      expected: '',
+      note: '第一槽位为空时 fail-closed，不猜测其他槽位',
+    },
+    {
+      active: '',
+      slots: [],
+      expected: '',
+      note: '没有凭证槽位时不臆造分组',
+    },
+  ])('$note', ({ active, slots, expected }) => {
+    expect(resolveUterapiPreviewGroup(active, slots, groupSlots)).toBe(expected)
   })
 })

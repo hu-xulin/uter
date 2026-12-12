@@ -34,11 +34,11 @@ import {
   filterPricingRowsToSelectedModels,
   remapPricingRowsForPreview,
 } from '../lib/model-mapping-validation'
-import { reviewPricingRow } from '../lib/price-review'
 import {
   isPerUnitTier,
   resolveDisplayPerUnitUSD,
 } from '../lib/official-price-display'
+import { reviewPricingRow } from '../lib/price-review'
 import type {
   ChannelModelPricingRecord,
   ChannelOfficialPricingTier,
@@ -49,6 +49,13 @@ type ReviewPriceTableProps = {
   channelId: number
   models?: string[]
   modelMapping?: string
+  /**
+   * Create-mode read-only catalogue rows. Uter-Claude/GPT do not auto-provision
+   * a draft channel, so the saved-channel endpoint has no id to query; the
+   * confirmation review must consume the same preview rows shown in the
+   * pricing step instead of appearing empty.
+   */
+  previewItems?: ChannelModelPricingRecord[]
 }
 
 function formatUsd(value: number | undefined): string {
@@ -96,9 +103,11 @@ function amountLabel(
  * 优特折扣、复核状态。折扣统一用 x0.5 倍率口径：
  *   渠道折扣 = 渠道售价 ÷ 渠道原价
  *   优特折扣 = 优特售价 ÷ 优特原价
- * 复核状态由 lib/price-review 做只读自洽判定：渠道价来源不可信、任一折扣
- * 非正 / 非有限即错误；缺维度 fail-closed；倍率 ≥1 是合法加价（折扣加点 /
- * 高倍率分组），不判错。表头在任何数据状态下都渲染；
+ * 两列折扣都只展示首个倍率：同一分组的 input/output 倍率相同，重复显示
+ * `x0.15 / x0.15` 是冗余；只收敛展示口径，复核判定仍逐维进行。
+ * 复核状态优先消费后端 self_check_state：Uter-Router 行的卡片原价、渠道
+ * 原价、渠道售价、优特售价逐维算术一致性由后端统一裁定；没有后端结论时
+ * 才回退到 lib/price-review 的本地只读判定。表头在任何数据状态下都渲染；
  * 没有同步到价格时只显示空表头与提示。
  */
 export function ReviewPriceTable(props: ReviewPriceTableProps) {
@@ -120,13 +129,23 @@ export function ReviewPriceTable(props: ReviewPriceTableProps) {
     meta: { errorToast: false },
   })
   const items = useMemo(() => {
+    const sourceRows =
+      props.channelId > 0
+        ? (query.data?.data?.items ?? [])
+        : (props.previewItems ?? [])
     const remapped = remapPricingRowsForPreview(
-      query.data?.data?.items ?? [],
+      sourceRows,
       props.modelMapping ?? '',
       props.models ?? []
     )
     return filterPricingRowsToSelectedModels(remapped, props.models ?? [])
-  }, [query.data?.data?.items, props.modelMapping, props.models])
+  }, [
+    props.channelId,
+    props.previewItems,
+    query.data?.data?.items,
+    props.modelMapping,
+    props.models,
+  ])
 
   const columns =
     'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,0.7fr)]'
@@ -168,13 +187,15 @@ export function ReviewPriceTable(props: ReviewPriceTableProps) {
             const channelDiscount = channelSaleVisible
               ? multiplierLabel(
                   channelAmounts,
-                  amountsFromTier(channelOriginal)
+                  amountsFromTier(channelOriginal),
+                  true
                 )
               : '—'
             const uterAmounts = amountsFromInternal(item.internal)
             const uterDiscount = multiplierLabel(
               uterAmounts,
-              amountsFromTier(uterOriginal)
+              amountsFromTier(uterOriginal),
+              true
             )
             const review = reviewPricingRow(item)
             return (
@@ -234,10 +255,9 @@ function reviewReasonText(
     channelDiscountInvalid: t(
       'Channel discount must be a positive finite number'
     ),
-    uterDiscountInvalid: t(
-      'Uter discount must be a positive finite number'
-    ),
+    uterDiscountInvalid: t('Uter discount must be a positive finite number'),
     missingDimension: t('Required price dimension is missing'),
+    backendSelfCheckFailed: t('Backend pricing self-check failed'),
   }
   return codes.map((code) => labels[code] ?? code).join(' · ')
 }

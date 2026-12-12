@@ -675,6 +675,30 @@ export function filterUterapiGroupSlotsForChannelType<
 }
 
 /**
+ * Resolve the billing-group key used by the create-wizard price preview.
+ *
+ * The group selector displays slot labels, while the preview endpoint needs
+ * the upstream group key. Auto-fill writes the default into the first
+ * credential slot; the separate wizard state may still be empty because the
+ * operator never touched the selector. Reading only that state made every
+ * Uter-API-family channel request a preview with an empty group and show
+ * "billing group is required" even though the selector already had a default.
+ * Explicit operator selection wins; the first slot is the canonical fallback.
+ */
+export function resolveUterapiPreviewGroup(
+  activeGroupName: string,
+  credentialSlots: readonly { groupName?: string }[],
+  groupSlots: readonly { name: string; group?: string }[]
+): string {
+  const candidates = [activeGroupName, credentialSlots[0]?.groupName]
+  for (const candidate of candidates) {
+    const key = groupSlots.find((slot) => slot.name === candidate)?.group?.trim()
+    if (key) return key
+  }
+  return ''
+}
+
+/**
  * Sort Uter-API billing groups by model family so every variant of the same
  * model stays together. The family is the text before `·`; labels without the
  * separator are treated as a family of their own. Within Claude Code and Codex

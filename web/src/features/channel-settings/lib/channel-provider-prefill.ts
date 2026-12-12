@@ -231,3 +231,21 @@ export function findProviderAPIKeySourceForGroup(
   if (!group) return null
   return sources.find((source) => source.group === group) ?? null
 }
+
+/**
+ * 判断「留空复用已存密钥」是否可放行时使用的来源解析。
+ *
+ * 后端 UterAPIFamilyChannelProviderCredentials 在没有任何分组槽位时会把
+ * 顶层 api_key 当作所有分组的兜底来源；前端校验必须与该契约一致，否则
+ * 明明有已存密钥却被误判缺密钥。只要存在任何带分组的槽位，就只按分组
+ * 精确匹配，绝不拿其他分组或顶层旧密钥兜底。
+ */
+export function findSavedKeySourceForGroupWithFallback(
+  sources: ProviderAPIKeySource[],
+  group: string
+): ProviderAPIKeySource | null {
+  const exact = findProviderAPIKeySourceForGroup(sources, group)
+  if (exact) return exact
+  if (!group || sources.some((source) => Boolean(source.group))) return null
+  return sources.find((source) => !source.group) ?? null
+}

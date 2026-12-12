@@ -31,6 +31,7 @@ import {
   channelProviderGroupForTarget,
   channelProviderSecretOptionKey,
   findProviderAPIKeySourceForGroup,
+  findSavedKeySourceForGroupWithFallback,
   readChannelProviderConnection,
   shouldUseProviderLoginURLAsBaseURL,
   resolveProviderAPIKeySource,
@@ -279,5 +280,56 @@ describe('findProviderAPIKeySourceForGroup', () => {
 
   test('没有匹配的分组时返回 null，不回退到顶层旧密钥', () => {
     expect(findProviderAPIKeySourceForGroup(sources, 'unknown')).toBeNull()
+  })
+})
+
+describe('findSavedKeySourceForGroupWithFallback', () => {
+  test('存在分组槽位时只按分组精确匹配，不用其他分组或顶层密钥兜底', () => {
+    const sources = [
+      {
+        optionKey: 'slot-kiro',
+        maskLines: ['kiro****1'],
+        group: 'Claude-kiro',
+        mode: 'single',
+      },
+      {
+        optionKey: 'legacy',
+        maskLines: ['legacy****1'],
+        group: '',
+        mode: '',
+      },
+    ]
+
+    expect(
+      findSavedKeySourceForGroupWithFallback(sources, 'Claude-max')?.optionKey
+    ).toBeUndefined()
+  })
+
+  test('没有任何分组槽位时回退到顶层旧密钥', () => {
+    const sources = [
+      {
+        optionKey: 'legacy',
+        maskLines: ['legacy****1'],
+        group: '',
+        mode: '',
+      },
+    ]
+
+    expect(
+      findSavedKeySourceForGroupWithFallback(sources, 'Claude-max')?.optionKey
+    ).toBe('legacy')
+  })
+
+  test('空分组 key 仍返回 null', () => {
+    const sources = [
+      {
+        optionKey: 'legacy',
+        maskLines: ['legacy****1'],
+        group: '',
+        mode: '',
+      },
+    ]
+
+    expect(findSavedKeySourceForGroupWithFallback(sources, '')).toBeNull()
   })
 })

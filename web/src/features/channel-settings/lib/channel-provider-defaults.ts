@@ -20,6 +20,7 @@ import type { SystemOption } from '@/features/system-settings/types'
 
 import {
   findProviderAPIKeySourceForGroup,
+  findSavedKeySourceForGroupWithFallback,
   readChannelProviderConnection,
   resolveProviderAPIKeySources,
   type ChannelProviderGroup,
@@ -111,17 +112,14 @@ export function computeProviderDefaults(
   const groups: ProviderCredentialGroupDefault[] = []
   if (billingGroups.length > 0) {
     // 顶层旧 key 没有分组归属，但后端本来就把它当作所有分组的兜底来源；
-    // 只有在没有任何分组槽位密钥时才可以回退到它。有槽位时仍按 group 精确匹配，
-    // 绝不拿别的分组密钥填当前分组。
-    const legacySource = sources.find((source) => !source.group)
+    // 与提交校验共用同一个解析函数，避免默认值和放行判定口径分叉。
     for (const candidate of billingGroups) {
       groups.push({
         groupName: candidate.name,
-        keySource:
-          findProviderAPIKeySourceForGroup(sources, candidate.group) ??
-          (sources.some((source) => Boolean(source.group))
-            ? null
-            : (legacySource ?? null)),
+        keySource: findSavedKeySourceForGroupWithFallback(
+          sources,
+          candidate.group
+        ),
       })
     }
   } else {
