@@ -625,6 +625,14 @@
 - 已知越界路径与修复：`controller/bailian_catalog.go` 的目录合并/发现（曾把手工 31 个扩成目录全量 278 个）、`controller/channel_upstream_update.go` 的 auto-sync 追加；均已改为只暂存待确认模型。
 - `service/upstream_uterroute.go` 的 `pruneHiddenUterRouteModels` 已改为只把手工选中的隐藏模型标记为 `needs_review` 并清自动售价，不再修改 `channel.Models` 或删除价格行。
 
+## 五渠道完全隔离（2026-12-12 用户裁决，最高优先级）
+- 优特-Router（1002 / `uterroute`）、优特-Claude（1003 / `uterclaude`）、优特-GPT（1004 / `utergpt`）、优特-API（1001 / `uterapi`）、优特-Bailian（1005 / `uterbailian`）各为一个独立渠道，代码、数据、公式、凭据、价格行、分组目录、预览规则、核验器与测试证据完全隔开。
+- 三份独立价格真源：`docs-dev/pricing/UTER-CLAUDE-PRICING-SYSTEM-ANALYSIS-20261211.md`、`UTER-GPT-PRICING-SYSTEM-ANALYSIS-20261211.md`、`UTER-API-PRICING-SYSTEM-ANALYSIS-20261211.md`。旧合并分析文档已删除，禁止重建、引用或作为现行依据。
+- 六价公式只在本渠道内成立：官网原价=官网直接价；面值原价=`billing_expr` 首档系数原值；优特原价=面值原价；渠道售价=面值原价×`group_ratio`÷USD汇率（不含成本率）；优特进价=渠道售价×本渠道充值成本率（成本率全链路仅一次）；优特售价=本渠道定价规则产物。
+- 折扣加点的分母是本渠道真实渠道折扣，不是 `group_ratio`。优特-Claude 0.13 折扣 + 0.07 加点必须得到 0.20；0.15 为缺陷。
+- 禁止 `UterAPIFamily*` 价格/凭据/预览入口、共享 provider scope、共享验证器和“通用兜底”。按渠道独立入口分派，未知 provider fail-closed。
+- 浏览器复验必须逐渠道进行；另一渠道通过、截图、冻结批次或测试结论不能替代本渠道证据。
+
 ## 渠道创建复用流程（2026-12-01 实测，最高优先级）
 - 下次需要用浏览器创建渠道时，先读 `docs-dev/channel/CREATE-CHANNEL-SOP.md`，按其六步向导字段映射与「关键坑」执行；可复用脚本 `docs-dev/channel/create-channel.sh`（Uter-API）。不要凭记忆或截图手工转录凭据。
 - 凭据来自运营 Excel，用表格读取能力逐格读取；禁止把真实密钥/管理员密码写进文档、报告、日志、记忆。

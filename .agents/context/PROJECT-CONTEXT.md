@@ -171,6 +171,16 @@
     - 🔴 **优特-Router 价格预览表列口径（2026-12-11 用户最终裁决，仅限优特-Router，覆盖早先「四品牌统一 / 五价 / 含优特售价 / 含计费表达式」表述）**：`SixPricePreviewTable` 只对优特-Router（1002 / `uterroute`）展示六列——①官网原价（从大模型官网直接获取的官方价）、②渠道原价、③优特原价、④渠道售价、⑤优特进价、折扣比例（④÷②×10，中文按「折」）；**不展示⑥优特售价，也不展示计费表达式**。其他渠道各有自己的一套价格计算逻辑与列口径，禁止套用本规则。⑥优特售价仍由 `internal_pricing` 承载定价规则与计费契约，`needs_review` 行由 `pricing_status` 阻断自动计费，禁止靠清空价格字段实现展示口径。🔴 根因修复：生成器 `service/upstream_uterroute.go`、落库 `UpsertChannelOfficialPricingInTx`、启动闸 `EnforcePricingReviewGate` 三层均不得清空⑥优特售价；唯一计费门禁是 `ChannelPricingBillableReason`。`gemini-3.1-flash-lite` 分组行回归=`TestUterRouteGemini31FlashLiteReviewGroupKeepsSaleContract`。
     - 🔴 **官网原价展示化（2026-12-11 用户裁决，仅限优特-Router，覆盖早先所有多渠道统一/参考价/交叉校验门禁表述）**：官网原价只用于展示，**不参与任何对比、审核判断或计费门禁**；倍率推导/历史快照来源只保留 provenance，不得写 `needs_review`、`REFERENCE_PRICE_BILLING_NOT_AUTHORIZED` 或清空⑥优特售价。唯一计费门禁仍是 `ChannelPricingBillableReason` + `pricing_status`。实现收敛在 `model.officialPricingNeedsReview`、`model.applyOfficialCrossCheck`、`service.recordUterRouteReferencePriceProvenance` 与 `service.genericOfficialPricing`。定价详情页「基础价格」是未乘分组倍率的计费链基础价（优特-Router 六价口径中的渠道原价，`card_original_price`），文案不得再称其为官网原价。
 - 🔴 优特-Router 完全镜像 Dreamrouter 的唯一规范：`docs-dev/pricing/UTER-ROUTER-DREAMROUTER-FULL-MIRROR-SPEC.md`，仅适用 `provider == "uterroute"`（渠道类型 1002）。六价唯一标准术语：官网原价 / 渠道原价 / 优特原价 / 渠道售价 / 优特进价 / 优特售价；此前命名作废。金标准样例为 `claude-fable-5/ccmax`：渠道售价 `$5.5 / $27.5`、折扣展示 `-45%`、优特售价 `$6.5 / $32.5`。禁止本地取最低 `group_ratio` 代替上游卡片分组，禁止把其他渠道公式套用到优特-Router。
+- 🔴 **五渠道完全隔离（2026-12-12 用户裁决，覆盖此前“三渠道共用/家族共用”表述）**：
+  - 优特-Router（1002 / `uterroute`）独立 Dreamrouter 计价规则与文档。
+  - 优特-Claude（1003 / `uterclaude`）独立计价规则，唯一真源 `docs-dev/pricing/UTER-CLAUDE-PRICING-SYSTEM-ANALYSIS-20261211.md`。
+  - 优特-GPT（1004 / `utergpt`）独立计价规则，唯一真源 `docs-dev/pricing/UTER-GPT-PRICING-SYSTEM-ANALYSIS-20261211.md`。
+  - 优特-API（1001 / `uterapi`）独立计价规则，唯一真源 `docs-dev/pricing/UTER-API-PRICING-SYSTEM-ANALYSIS-20261211.md`。
+  - 优特-Bailian（1005 / `uterbailian`）独立计价规则与凭据，禁止并入优特-API 或任何其他渠道。
+  - 旧合并分析文档已按用户裁决删除，禁止重建或引用；任何渠道不得从其他渠道文档推导价格。
+  - 禁止跨渠道共用价格公式、折扣加点分母、汇率/成本率来源、provider scope、凭据槽位、分组目录、价格预览规则、核验器、测试夹具、浏览器证据；不存在“通用兜底”。未知渠道或 provider 一律 fail-closed。
+  - 代码入口按渠道独立命名：`ResolveUterAPISlotForGroup` / `ResolveUterClaudeSlotForGroup` / `ResolveUterGPTSlotForGroup` / `ResolveUterRouteSlotForGroup` / `ResolveUterBailianSlotForGroup`；`batchDiscountPlusExpressionFactorForUterAPI` / `ForUterClaude` / `ForUterGPT` / `ForUterRoute` 分别实现。
+  - 优特-Claude 折扣加点必须加到**真实渠道折扣**（示例 0.13 + 0.07 = 0.20），不得加到 `group_ratio=0.9` 得 0.15；优特售价随折扣一并重算。
 - 先读 `docs-dev/channel/CREATE-CHANNEL-SOP.md`；凭据来自运营 Excel 逐格读取，禁写文档/日志/记忆。关键坑见详情文件。
 - publish 成功必须响应 `success=true` 且复核 `status=1`、草稿清、`pricing_mode=CHANNEL_SCOPED_ACTIVE`、已选模型数=可计费价格行数；HTTP 200 或出现在列表不算。`PRICE_MISSING`/`CHANNEL_DRAFT_PRICING_NOT_BILLABLE` 按返回模型名移除未授权模型，禁手工造价格行。
 

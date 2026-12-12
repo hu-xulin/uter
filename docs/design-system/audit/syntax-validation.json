@@ -1,6 +1,6 @@
 {
   "schema": "UDS8-SYNTAX-VALIDATION/1.0",
-  "generated_at": "2026-12-11T16:24:11.700Z",
+  "generated_at": "2026-12-12T13:02:11.423Z",
   "engine": {
     "name": "shiki",
     "version": "4.3.0",
@@ -3011,7 +3011,6 @@
               "source.css.scss",
               "meta.property-list.scss",
               "meta.property-name.scss",
-              "meta.property-name.css",
               "support.type.property-name.css"
             ]
           },
@@ -3099,7 +3098,6 @@
               "meta.property-list.scss",
               "meta.property-list.scss",
               "meta.property-name.scss",
-              "meta.property-name.css",
               "support.type.property-name.css"
             ]
           },

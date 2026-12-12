@@ -6,6 +6,8 @@
 > 状态：Uter-Router 浏览器端到端创建、六价核验、定价页卡片/模型详情页视觉复核、人工触发自动更新均已完成，并在包含修复的运行二进制上复验；自动更新 id 空间缺陷与待核模型⑤缺字段缺陷已修复并通过 Go 回归。2026-12-11 用户再次修正⑤为「④×充值成本率÷USD汇率」后，实现与回归锁已同步，存量价格行仍需重新同步回填后复核。UAP 总体状态仍按 `PARTIALLY_VERIFIED` 管理。
 > 2026-12-11 从零重建作业：清空 2000/2001/2002 后按 `优特-Router.xlsx` 重新创建 2001（type 1002，86 模型，多密钥×3，镜像开启，折扣加点 0.1，interval 10/10/10，同步 upstream）。创建时发现并根治「多分组价格行在落库前二次验证被误判重复身份而整批拒绝」缺陷（详见 §8）；修复后 184/184 行全部通过验证、86/86 模型落价。渠道 `pricing_mode=CHANNEL_SCOPED_PENDING` 是唯一未激活项，根因为 `gemini-3.1-flash-lite/gemini-uc` 的 `needs_review` 分组按 §1.1 步骤 8 计费门禁拒绝发布，属设计预期（放宽会突破计费安全红线），需运营确认后单独处理。详见 §8。
 
+> 🔴 **五渠道完全隔离（2026-12-12 用户裁决，强制）**：优特-Router（1002 / `uterroute`）、优特-Claude（1003 / `uterclaude`）、优特-GPT（1004 / `utergpt`）、优特-API（1001 / `uterapi`）、优特-Bailian（1005 / `uterbailian`）各自独立，代码、数据、公式、凭据、价格行、分组目录、预览规则、核验器、测试夹具和浏览器证据不得共用；不存在“家族”“通用兜底”或共享文件。旧合并分析文档已按用户裁决删除，禁止重建或引用。三份独立价格真源见 `.agents/context/PROJECT-CONTEXT.md`。优特-Claude 六价与折扣示例以 `docs-dev/pricing/UTER-CLAUDE-PRICING-SYSTEM-ANALYSIS-20261211.md` 为唯一口径：折扣加点加到真实渠道折扣（0.13 + 0.07 = 0.20），不得加到 `group_ratio` 得出 0.15。
+
 ---
 
 ## 0. 安全与纪律
@@ -45,7 +47,7 @@
 
 1. 解析渠道类型：1001 Uter-API、1002 Uter-Router、1003 Uter-Claude、1004 Uter-GPT；未知类型 fail-closed。
 2. 解析密钥槽位：浏览器掩码输入为空时，从系统设置凭据按分组回退；显式输入优先。
-3. 获取权威上游快照：Uter-API 家族走订阅 `/api/pricing` 快照；Uter-Router 走 DreamRouter `/api/pricing` 快照。
+3. 获取权威上游快照：优特-API(1001/`uterapi`) 走自己的订阅 `/api/pricing` 快照，优特-Claude(1003/`uterclaude`) 走自己的订阅快照，优特-GPT(1004/`utergpt`) 走自己的订阅快照，优特-Router(1002/`uterroute`) 走 Dreamrouter `/api/pricing` 快照，优特-Bailian(1005/`uterbailian`) 走百炼目录；五个渠道各自读取与解析，禁止共用家族入口。
 4. 模型授权：只能使用快照中当前密钥和计费分组可见的模型；向导传入的模型名必须落在授权集合内，映射别名只能指向授权上游模型。
 5. 以禁用状态插入真实渠道：`model.InsertChannelsForUter(batch, settingsMode)` 选择 relay/settings 表。
 6. 按渠道类型分派价格写入器：Uter-API、Uter-Claude、Uter-GPT 各写自己的 provider 身份；Uter-Router 走 bootstrap 同步入口。
@@ -80,8 +82,9 @@
 2. 按运营表选择渠道种类；名称必须改掉默认提供商名。
 3. API 密钥从运营表逐格读取；多密钥每行一个。托管凭据可留空，由服务端按分组回退。
 4. 点「从上游获取」获取模型：
-   - Uter-API 家族只展示当前密钥与计费分组授权的模型；
-   - Uter-Router 使用定价目录全集，不能串入其他供应商模型；
+   - 优特-API / 优特-Claude / 优特-GPT 只展示本渠道当前密钥与计费分组授权的模型，三者分别按自己的凭据组、分组目录和 provider 过滤；
+   - 优特-Router 使用 Dreamrouter 定价目录全集，不能串入其他供应商模型；
+   - 优特-Bailian 使用百炼目录，不能串入 Uter-API 系分组目录；
    - 选择“全部”时，提交前仍要确认所有模型都在授权快照与价格表中。
 5. 连接状态指示必须显示成功；失败时要看到明确原因，不允许空列表直接提交。
 
@@ -96,7 +99,7 @@
    - 折扣比例：④ ÷ ② × 10，纯派生列，不是第六类价格。
 2. ⑥优特售价是 `batch_pricing_config` 定价规则产物与中继扣费唯一契约，后端必须生成并落库，但**不进入上述预览表**；`needs_review` 行保留⑥，`pricing_status` 是自动计费唯一门禁，不靠隐藏或清空价格字段实现。根因修复覆盖三层：`service/upstream_uterroute.go`（生成器）、`model/channel_model_pricing.go#UpsertChannelOfficialPricingInTx`（落库）与 `EnforcePricingReviewGate`（启动闸）；回归锁为 `TestUterRouteGemini31FlashLiteReviewGroupKeepsSaleContract`、`TestReviewGateKeepsBatchPriceAndParksAutoPrice` 与 `TestChannelPricingBillableReasonGate`。
 3. 六价字段必须齐全：同一模型的①—⑥不能出现某一列缺维度或缺金额；待核模型也不能因为 `needs_review` 丢失⑤。
-4. Uter-Router 使用 `UterRoutePricePreviewTable`，并按上游 `enable_groups` 展开全部有有效分组倍率的结算组（无有效 ratio 的组不落库、不可选）；其他 Uter 家族使用 `SixPricePreviewTable`。同模型多组不能只展示默认组或取最低组。
+4. 优特-Router 使用 `UterRoutePricePreviewTable`，并按上游 `enable_groups` 展开全部有有效分组倍率的结算组（无有效 ratio 的组不落库、不可选）；优特-API / 优特-Claude / 优特-GPT 各自使用本渠道 `SixPricePreviewTable` 实例与独立预览规则，优特-Bailian 使用百炼预览表。同模型多组不能只展示默认组或取最低组。
    - **折扣比例列（2026-12-11 用户最终口径）**：`UterRoutePricePreviewTable` 必须展示「折扣比例」列，口径 = 渠道售价（④）÷ 渠道原价（②）×10，中文按「X.XX 折」两位小数展示、非中文按百分比一位小数；分母固定取 `official.channel_original_price`，绝不拿官网原价（①）当分母。该列是纯派生列，与「渠道原价 / 渠道售价」共用同一组 tier 解析结果；任一维度缺失或渠道原价为 0/负数时显示 `—`，禁止渲染 `Infinity`/`NaN`。i18n 复用通用 key `Discount rate`（七份语言包齐备）。回归锁：`web/src/features/channel-settings/components/__tests__/fetched-price-preview.test.tsx` 的「Uter-Router 预览表折扣比例」两条用例与表头顺序断言。
 5. 优特售价下拉项文案为「优特售价」，i18n key 为 `Router sale price`；七种语言都必须存在。
 6. 批量定价表单也在本步骤：价格基准、基准价格类型、定价规则、值、维度必须按运营表填写。
@@ -131,7 +134,7 @@
    - `data.created > 0`
    - 每个渠道有 `channel_id`
    - Uter-Router 应有 `pricing_verified=true`
-   - 其他 Uter 家族如存在 `pricing_error` 必须视为失败项
+   - 优特-API / 优特-Claude / 优特-GPT / 优特-Bailian 如存在 `pricing_error` 必须按各自渠道视为失败项
 3. 创建失败但已插入禁用渠道时，不要重复点击造成重复渠道；按错误码收敛模型或修复规则后，用同一幂等键重试。
 
 ---

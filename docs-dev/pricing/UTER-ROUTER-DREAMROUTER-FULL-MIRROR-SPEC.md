@@ -87,6 +87,43 @@
 
 五路全部一致才允许通过；任一路不一致即 fail-closed，标 `needs_review` 或 `BLOCKED`，并写明原因码。
 
+### 3.4 交叉验证的已落地实现（代码即契约）
+
+§3.3 的五路不是口头约定。每一路都有唯一执行载体、明确的判定规则与 fail-closed 语义；规范与实现不一致时，先修实现再同步本文，禁止只改文档。
+
+| 路 | 执行载体 | 锁定内容 | 失败语义 |
+|---|---|---|---|
+| API | `TestDreamrouterPricingChainFixture`（`service/pricing_chain_crosscheck_test.go` + `service/testdata/dreamrouter-pricing-chain.json`） | 上游 `billing_mode` / `billing_expr` 与落库 `normalized_pricing` 逐字相等，且该行通过生产自洽核验器 | 任一模型不一致即测试失败，整批不得发布 |
+| 数据库 | `VerifyChannelPricingRecordSelfConsistency`（`service/channel_pricing_selfcheck.go`） | ②=③；渠道折扣为有限正数；④=当前生效档渠道原价×折扣；⑥=渠道原价×(折扣+0.1)；时间档用 `now` 求值 | `INCORRECT` + 原因码；无法证明公式的行 `NOT_APPLICABLE`，不得冒充通过 |
+| 算术 | `TestDreamrouterClaudeFable5GoldenStandard`、`TestDreamrouterClaudeFable5FinalSalePrice`、`TestDreamrouterFable5LevelRatios` | §5.3/§5.4/§5.5 全分组逐维六价精确值；⑥ 端到端 `6.5 / 32.5`；等级倍率矩阵 | 任一维不等即测试失败 |
+| 展示层 | `TestComparisonDimensionsCoverVisibleDiscountRows`（`service/pricing_comparison_engine_test.go`） | 卡片上每个有③与⑥的维度都必须给出同口径 `VERIFIED` ratio，含 `image_output` / `image_cache` / `tier:*` | 角标与逐维折扣不一致即测试失败 |
+| 前端 DOM | `web/src/features/pricing/__tests__/display-crosscheck-discount-rows.test.tsx` | 角标 `x0.5` / `x0.6` 与每条可见折扣行同源渲染 | 漏行或口径不一致即测试失败 |
+| 浏览器 | `web/e2e/visual/pricing-chain.spec.ts` | 真实登录态逐模型核对角标、折扣行数量与截图 | 无凭据显式 `SKIPPED`（`NO_CREDENTIALS_NO_FAKE_PASS`）；不一致 `BLOCKED` |
+| 截图 | 报告字段 `ScreenshotPath` + 用户 golden 截图哈希 | 截图必须与冻结 `pricing_version` 同批 | 缺证据 `EXTERNAL_EVIDENCE_REQUIRED` |
+| 编排 | `scripts/verify-pricing-chain.sh` | 只读串起上述链路；`--browser` 启用浏览器路 | 退出码 `0` 通过 / `1` 失败 / `2` 参数错误 |
+
+报告层判定式（`BuildDreamrouterFiveWayReport`，`service/uterroute_dreamrouter_mirror.go`）：
+
+```text
+COHERENT_VERIFIED =
+  versionOK
+  ∧ APIPath.Passed ∧ DatabasePath.Passed ∧ ArithmeticPath.Passed
+  ∧ BrowserPath.Passed ∧ ScreenshotPath.Passed
+  ∧ len(NeedsReview) == 0 ∧ len(Blocked) == 0
+  ∧ !SourceDriftDetected
+```
+
+冻结记录（`DreamrouterFreezeFromSnapshot`）的指纹与 `raw_payload` 哈希都由 L0 原文现算，不信任快照里可能过期的元数据；`pricing_version`、行数、指纹任一变化即 `source_drift_detected=true`，整批作废重跑。
+
+执行命令：
+
+```bash
+./scripts/verify-pricing-chain.sh            # 只读交叉验证（浏览器路未执行）
+./scripts/verify-pricing-chain.sh --browser  # 追加真实登录态浏览器复核
+```
+
+**当前基线（诚实状态）**：86 个模型中仅 `claude-fable-5` 具备已核验卡片证据，其余 85 个 `needs_review`；浏览器与截图两路缺外部证据 `blocked`。因此当前报告恒为 `COHERENT_VERIFIED=false`，这是设计上的 fail-closed，不是缺陷。补齐证据前不得对外宣称「完全镜像成功」。
+
 ---
 
 ## 4. 分组倍率、价格行身份与展示分组
@@ -367,6 +404,8 @@ claude_or/claude-official|lvip: 渠道售价 7 / 35，优特售价 8 / 40，折�
 6. 禁止用未登录、标准视图或错误 DOM 层级代替用户实际卡片视图。
 7. 禁止把其他渠道的公式、列口径或折扣规则套用到优特-Router。
 8. 禁止在证据批次运行期间改写上游快照、价格行或汇率配置。
+9. 禁止跳过 `scripts/verify-pricing-chain.sh` 的真实执行，用局部单测或口头结论代替五路交叉验证。
+10. 禁止把浏览器/截图两路的缺证据状态改写成通过；`EXTERNAL_EVIDENCE_REQUIRED` 必须原样保留在报告中。
 
 ---
 
@@ -387,5 +426,6 @@ claude_or/claude-official|lvip: 渠道售价 7 / 35，优特售价 8 / 40，折�
   - 纯倍率推导：`gemini-3.5-flash-lite`
 - `claude-fable-5` 全分组金标准样例全项通过。
 - API、浏览器、截图、数据库、算术五路一致。
+- 五路必须由 `./scripts/verify-pricing-chain.sh` 真实执行，并附退出码；浏览器路需 `--browser` 且凭据齐备。
 - 报告标记 `COHERENT_VERIFIED` 且 `source_drift_detected=false`。
 - 任一路不一致、存在 `needs_review` 或 `BLOCKED` 时，不得宣称完全镜像成功。

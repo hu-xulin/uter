@@ -25,6 +25,7 @@
 10. 业务规则不得只存在于前端。
 11. 后端必须执行关键业务约束。
 12. 关键规则必须有正向、反向、边界和并发测试。
+13. 优特-Router、优特-Claude、优特-GPT、优特-API、优特-Bailian 五个渠道必须完全独立：各自拥有独立的计价规则、provider 身份、凭据组、价格行、模型/分组范围、预览规则、核验器和测试口径；不存在“通用兜底”或跨渠道家族共用实现。
 
 ## Uter 落地细则
 - 规则集中登记于 `docs/product/registry/requirement-registry.yaml`（`total: 124`），每条需求带 `business_rule_ids`（如 `BR-AUTH-001-01-01`、`BR-AUTH-001-01-02`、`BR-AUTH-001-01-03`）并关联 `prototype_page_ids`、`component_ids`、`acceptance_ids`、`test_case_ids`，实现规则→代码→API→数据库→测试绑定。
@@ -37,6 +38,7 @@
 - 三方言数据库兼容（`AGENTS.md` 的 Database compatibility）：`model/main.go`（`commonGroupCol`/`commonKeyCol`/`commonTrueVal`/`commonFalseVal`/`lockForUpdate(tx)`）、`model/migration_dialector.go`、`common/database.go`（`common.UsingMainDatabase` / `common.UsingLogDatabase`）；迁移须在 SQLite/MySQL/PostgreSQL 真实实例与隔离测试库验证，禁止静默删除生产数据。
 - API 契约与输入验证：`router/api-router.go`、`controller/`、`relay/helper/valid_request.go`、`common/validate.go`；`AGENTS.md` 的 Authentication Security (OWASP Mandatory) 要求服务端强制鉴权与校验。
 - 任务插件计费规则：`plugins/tasks/*/plugin.js`（`plugins/tasks/kling/plugin.js` 等）经 `pkg/jsplugin/` 由 Sobek 执行，`usageSchema` / `usageProfiles[].schema` 的数值字段 `description` 必须标注「计费主体 + 单价」，约束见 `docs-dev/plugin-api/v1.md` 与 `v1.schema.json` / `v1.d.ts`。
+- 五渠道隔离硬约束（2026-12-12 用户裁决）：`UTER-CLAUDE-PRICING-SYSTEM-ANALYSIS-20261211.md`、`UTER-GPT-PRICING-SYSTEM-ANALYSIS-20261211.md`、`UTER-API-PRICING-SYSTEM-ANALYSIS-20261211.md` 分别是三个渠道的唯一价格真源；优特-Router 与优特-Bailian 各有独立规范。代码中禁止出现跨渠道共用的 `Family` 价格/凭据/预览入口、共享 provider scope、共享 discount_plus 公式或共享回归夹具；任何新增规则先判定渠道身份，未知身份 fail-closed。
 - 规则影响分析与验证命令：`./scripts/verify-all.sh [--quick]`、`gofmt -l .`、`GOWORK=off go vet ./...`、`make test`；`cd web && bun run typecheck|lint|test|lint:design:strict|format:check|build:check`；CI 见 `.github/workflows/ci.yml` 与 `release-gate.yml`；模拟支付验证由 `.uap/config/workflow-registry.yaml` 的 `uap-financial-verification`（`environment: simulated_only`）承载，`real_payment` / `real_refund` 权限为 deny。
 
 ## 执行流程
