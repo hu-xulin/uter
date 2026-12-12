@@ -206,16 +206,59 @@ export function resolveBillingExpressionDisplay(
   }
 }
 
+/**
+ * 按秒计费表达式的首档系数。视频/音频生成模型用 `duration * 系数` 计价，
+ * 常见两种形态：裸 `duration * 0.0746` 与钳位 `(duration > 0 ? duration : 5)
+ * * 0.1074`。与后端 billingexpr.firstTier 的 duration 规则同口径：取首档
+ * （按出现顺序）系数作为展示单价，不参与任何计费，只用于把已配置的销售价
+ * 表达式还原成表格可显示的金额。
+ */
+const DURATION_COEFFICIENT_PATTERN =
+  /(?:\(([^()]*\bduration\b[^()]*)\)|\bduration\b)\s*\*\s*(\d+(?:\.\d+)?)/i
+
+/**
+ * 计费表达式最外层的分组/规则乘子，例如 `(tier(...)) * 0.9`。
+ * 展示层必须把该乘子折进每个维度系数，否则会把 $0.5381 错显示成 $0.5979，
+ * 折扣从 x0.13 被错显示成 x0.15。只读展示，不改写表达式或计费字段。
+ */
+function expressionOuterMultiplier(expression: string): number {
+  const match = expression.match(/\)\s*\*\s*(\d+(?:\.\d+)?)\s*$/)
+  if (!match) return 1
+  const value = Number(match[1])
+  return Number.isFinite(value) && value >= 0 ? value : 1
+}
+
+export function firstDurationCoefficient(
+  expression: string
+): number | undefined {
+  const match = expression.match(DURATION_COEFFICIENT_PATTERN)
+  if (!match) return undefined
+  const value = Number(match[2]) * expressionOuterMultiplier(expression)
+  return Number.isFinite(value) && value > 0 ? value : undefined
+}
+
 function parseExpressionDimensions(
   expression: string
 ): ExpressionDimensionDisplay[] {
   const dimensions: ExpressionDimensionDisplay[] = []
+  const outerMultiplier = expressionOuterMultiplier(expression)
   for (const [pattern, label] of EXPRESSION_DIMENSION_LABELS) {
     const match = expression.match(
       new RegExp(`${pattern.source}\\s*\\*\\s*(\\d+(?:\\.\\d+)?)`, 'i')
     )
     if (match) {
-      dimensions.push({ label, coefficient: Number(match[1]) })
+      const coefficient = Number(match[1]) * outerMultiplier
+      if (Number.isFinite(coefficient) && coefficient > 0) {
+        dimensions.push({ label, coefficient })
+      }
+    }
+  }
+  // 纯按秒表达式没有任何 token 维度。补一个 Duration 维度，label 复用
+  // 七语言既有 key，避免这类模型的优特售价因维度为空被误显示「未配置」。
+  if (dimensions.length === 0) {
+    const duration = firstDurationCoefficient(expression)
+    if (duration !== undefined) {
+      dimensions.push({ label: 'Duration', coefficient: duration })
     }
   }
   return dimensions

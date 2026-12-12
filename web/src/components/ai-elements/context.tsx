@@ -137,7 +137,7 @@ export const ContextTrigger = ({ children, ...props }: ContextTriggerProps) => {
       delay={0}
       closeDelay={0}
       render={
-        <Button type='button' variant='ghost'{...props}>
+        <Button type='button' variant='ghost' {...props}>
           {children ?? (
             <>
               <span className='text-muted-foreground font-medium'>

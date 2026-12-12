@@ -21,10 +21,7 @@ import { describe, expect, it } from 'vitest'
 import zh from '@/i18n/locales/zh.json'
 
 import { CHANNEL_TYPES as MANAGED_CHANNEL_TYPES } from '../../channels/constants'
-import {
-  CHANNEL_TYPE_OPTIONS,
-  CHANNEL_TYPES,
-} from '../constants'
+import { CHANNEL_TYPE_OPTIONS, CHANNEL_TYPES } from '../constants'
 import { CHANNEL_TYPE_CONFIGS } from '../lib/channel-type-config'
 
 const FIVE_UTER_TYPES = [1001, 1002, 1003, 1004, 1005] as const
@@ -44,18 +41,20 @@ describe('渠道设置仅暴露五个优特渠道', () => {
       1004: 'Uter-GPT',
       1005: 'Uter-Bailian',
     })
-    expect(Object.keys(CHANNEL_TYPE_CONFIGS).map(Number).sort((a, b) => a - b)).toEqual([
-      ...FIVE_UTER_TYPES,
-    ])
+    expect(
+      Object.keys(CHANNEL_TYPE_CONFIGS)
+        .map(Number)
+        .sort((a, b) => a - b)
+    ).toEqual([...FIVE_UTER_TYPES])
   })
 
   it('旧编号 64-68 与管理-渠道的类型编号都不再被优特渠道占用', () => {
-    const managedTypes = new Set(
-      Object.keys(MANAGED_CHANNEL_TYPES).map(Number)
-    )
+    const managedTypes = new Set(Object.keys(MANAGED_CHANNEL_TYPES).map(Number))
     for (const legacyType of [64, 65, 66, 67, 68]) {
       expect(managedTypes.has(legacyType)).toBe(false)
-      expect(CHANNEL_TYPES[legacyType as keyof typeof CHANNEL_TYPES]).toBeUndefined()
+      expect(
+        CHANNEL_TYPES[legacyType as keyof typeof CHANNEL_TYPES]
+      ).toBeUndefined()
       expect(CHANNEL_TYPE_CONFIGS[legacyType]).toBeUndefined()
     }
     for (const type of FIVE_UTER_TYPES) {
@@ -64,8 +63,12 @@ describe('渠道设置仅暴露五个优特渠道', () => {
   })
 
   it('非优特渠道编号不再存在于类型映射、选项和配置中', () => {
-    for (const removedType of [0, 1, 2, 3, 14, 17, 24, 41, 43, 60, 61, 62, 63]) {
-      expect(CHANNEL_TYPES[removedType as keyof typeof CHANNEL_TYPES]).toBeUndefined()
+    for (const removedType of [
+      0, 1, 2, 3, 14, 17, 24, 41, 43, 60, 61, 62, 63,
+    ]) {
+      expect(
+        CHANNEL_TYPES[removedType as keyof typeof CHANNEL_TYPES]
+      ).toBeUndefined()
       expect(CHANNEL_TYPE_CONFIGS[removedType]).toBeUndefined()
       expect(
         CHANNEL_TYPE_OPTIONS.some((option) => option.value === removedType)
@@ -76,11 +79,15 @@ describe('渠道设置仅暴露五个优特渠道', () => {
   it('中文描述与中文标题使用同一品牌名称', () => {
     expect(zh.translation['Uter-API']).toBe('优特-API')
     expect(
-      zh.translation['Uter-API gateway: pick one group per channel and paste its key']
+      zh.translation[
+        'Uter-API gateway: pick one group per channel and paste its key'
+      ]
     ).toContain('优特-API')
     expect(zh.translation['Uter-Claude']).toBe('优特-Claude')
     expect(
-      zh.translation['Uter-Claude gateway: pick one group per channel and paste its key']
+      zh.translation[
+        'Uter-Claude gateway: pick one group per channel and paste its key'
+      ]
     ).toContain('优特-Claude')
   })
 })

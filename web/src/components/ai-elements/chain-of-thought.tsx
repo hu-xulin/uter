@@ -19,12 +19,6 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import {
-  BrainIcon,
-  ChevronDownIcon,
-  DotIcon,
-  type LucideIcon,
-} from '@/components/ui/hugeicon-adapter'
-import {
   type ComponentProps,
   createContext,
   memo,
@@ -38,6 +32,12 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import {
+  BrainIcon,
+  ChevronDownIcon,
+  DotIcon,
+  type LucideIcon,
+} from '@/components/ui/hugeicon-adapter'
 import { useControllableState } from '@/lib/use-controllable-state'
 import { cn } from '@/lib/utils'
 

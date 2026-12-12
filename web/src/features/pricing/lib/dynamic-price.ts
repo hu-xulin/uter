@@ -39,8 +39,8 @@ import {
 import { compileBillingExpression } from './billing-expression/parser'
 import { getCachePriceLabels, getCachePricingMode } from './cache-pricing'
 import { getDisplayGroupRatio } from './model-helpers'
-import { PRICING_DISPLAY_FRACTION_DIGITS } from './price'
 import { withPluginPricing } from './plugin-pricing'
+import { PRICING_DISPLAY_FRACTION_DIGITS } from './price'
 import {
   evaluateTaskVisualConfig,
   getTaskNumberFields,

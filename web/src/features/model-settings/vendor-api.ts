@@ -105,7 +105,10 @@ export async function invalidateVendorData(client: QueryClient) {
 export async function previewVendorOperation(
   operation: VendorOperation
 ): Promise<VendorOperationPreview> {
-  const response = await api.post('/api/model-setting/vendors/operations/preview', operation)
+  const response = await api.post(
+    '/api/model-setting/vendors/operations/preview',
+    operation
+  )
   if (!response.data.success) {
     throw createServerError(
       response.data,
@@ -117,7 +120,10 @@ export async function previewVendorOperation(
 export async function applyVendorOperation(
   operation: VendorOperation
 ): Promise<VendorOperationResult> {
-  const response = await api.post('/api/model-setting/vendors/operations', operation)
+  const response = await api.post(
+    '/api/model-setting/vendors/operations',
+    operation
+  )
   if (!response.data.success) {
     throw createServerError(response.data, t('Failed to apply vendor changes'))
   }

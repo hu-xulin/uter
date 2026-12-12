@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -44,6 +43,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -209,7 +209,9 @@ export function PrefillGroupFormDrawer({
           >
             <SideDrawerSection>
               <div className='flex flex-col gap-1'>
-                <h3 className='text-base font-semibold font-semibold'>{t('Group details')}</h3>
+                <h3 className='text-base font-semibold'>
+                  {t('Group details')}
+                </h3>
                 <p className='text-muted-foreground text-sm'>
                   {t(
                     'Give the group a recognizable name and optional description.'
@@ -265,7 +267,9 @@ export function PrefillGroupFormDrawer({
 
             <SideDrawerSection>
               <div className='flex flex-col gap-1'>
-                <h3 className='text-base font-semibold font-semibold'>{t('Configuration')}</h3>
+                <h3 className='text-base font-semibold'>
+                  {t('Configuration')}
+                </h3>
                 <p className='text-muted-foreground text-sm'>
                   {t('Choose the bundle type and define the items inside it.')}
                 </p>
@@ -333,7 +337,9 @@ export function PrefillGroupFormDrawer({
 
               <div className='border-border/60 flex flex-col gap-3 border-y py-4'>
                 <div className='flex items-center gap-2'>
-                  <h4 className='text-base font-semibold font-medium'>{t('Project')}</h4>
+                  <h4 className='text-base font-medium font-semibold'>
+                    {t('Project')}
+                  </h4>
                   <StatusBadge
                     label={meta.label}
                     variant={meta.badge}

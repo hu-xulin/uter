@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { ColumnDef, RowSelectionState } from '@tanstack/react-table'
-import { Search } from '@/components/ui/hugeicon-adapter'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -30,6 +29,7 @@ import { Dialog } from '@/components/dialog'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Search } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import {
   Select,

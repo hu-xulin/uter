@@ -34,9 +34,7 @@ vi.mock('@/features/channel-settings/lib/bailian-v2-mirror', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, params?: Record<string, unknown>) =>
-      params
-        ? `${key}:${Object.values(params).join('/')}`
-        : key,
+      params ? `${key}:${Object.values(params).join('/')}` : key,
   }),
 }))
 

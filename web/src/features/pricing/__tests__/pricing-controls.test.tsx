@@ -156,9 +156,7 @@ describe('pricing controls', () => {
     expect(screen.queryByRole('button', { name: /^Vendor B\s*1$/ })).toBeNull()
     expect(screen.getByRole('button', { name: /^Chat\s*1$/i })).toBeVisible()
     expect(screen.queryByRole('button', { name: /^Video/ })).toBeNull()
-    expect(
-      screen.queryByRole('button', { name: /^Group metering/ })
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Group metering/ })).toBeNull()
     expect(
       screen.getByRole('button', { name: /^Task metering\s*1$/ })
     ).toBeVisible()
@@ -324,7 +322,10 @@ describe('pricing controls', () => {
       name: 'Name A to Z',
     })
     expect(ascendingActive).toHaveAttribute('aria-pressed', 'true')
-    expect(ascendingActive.querySelector('svg')).toHaveAttribute('data-icon', 'ArrowUp')
+    expect(ascendingActive.querySelector('svg')).toHaveAttribute(
+      'data-icon',
+      'ArrowUp'
+    )
     await user.click(ascendingActive)
     expect(props.onSortChange).toHaveBeenLastCalledWith('name-desc')
 
@@ -334,7 +335,8 @@ describe('pricing controls', () => {
     })
     expect(descendingActive).toHaveAttribute('aria-pressed', 'true')
     expect(descendingActive.querySelector('svg')).toHaveAttribute(
-      'data-icon', 'ArrowDown'
+      'data-icon',
+      'ArrowDown'
     )
     await user.click(descendingActive)
     expect(props.onSortChange).toHaveBeenLastCalledWith('name')

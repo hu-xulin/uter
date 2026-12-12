@@ -49,7 +49,9 @@ import { UpdateConfigDialog } from './dialogs/update-config-dialog'
 import { ViewDetailsDialog } from './dialogs/view-details-dialog'
 import { ViewLogsDialog } from './dialogs/view-logs-dialog'
 
-const route = getRouteApi('/_authenticated/system-settings/model-settings/$section')
+const route = getRouteApi(
+  '/_authenticated/system-settings/model-settings/$section'
+)
 
 export function DeploymentsTable() {
   const { t } = useTranslation()

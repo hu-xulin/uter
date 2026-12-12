@@ -53,7 +53,10 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 const FILES = walk(SRC).map((abs) => ({
-  rel: abs.slice(SRC.length + 1).split('\\').join('/'),
+  rel: abs
+    .slice(SRC.length + 1)
+    .split('\\')
+    .join('/'),
   text: readFileSync(abs, 'utf8'),
 }))
 
@@ -75,7 +78,8 @@ function collectIconMarginHits(): Hit[] {
     let block
     while ((block = buttons.exec(file.text))) {
       const blockStart = block.index
-      const tags = /<([A-Za-z][\w.]*)\b[^>]*?\bclassName=(['"])([\s\S]*?)\2[^>]*>/g
+      const tags =
+        /<([A-Za-z][\w.]*)\b[^>]*?\bclassName=(['"])([\s\S]*?)\2[^>]*>/g
       let tag
       while ((tag = tags.exec(block[0]))) {
         if (NON_ICON_TAGS.has(tag[1])) continue

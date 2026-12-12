@@ -828,7 +828,9 @@ export function SyncWizardDialog(props: {
                 id: 'model',
                 header: t('Model'),
                 cell: (item) => (
-                  <span className='text-mono-base font-mono'>{item.model_name}</span>
+                  <span className='text-mono-base font-mono'>
+                    {item.model_name}
+                  </span>
                 ),
               },
               {

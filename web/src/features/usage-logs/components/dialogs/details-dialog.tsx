@@ -53,7 +53,7 @@ import {
   ShieldCheck,
   UserCog,
   Info,
-  PowerOff,
+  SignInIcon,
 } from '@/components/ui/hugeicon-adapter'
 import { Label } from '@/components/ui/label'
 import { DynamicPricingBreakdown } from '@/features/pricing/components/dynamic-pricing-breakdown'
@@ -1125,7 +1125,9 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Login audit info (type=7) */}
         {isLogin && loginAuditFields.length > 0 && (
           <DetailSection
-            icon={<PowerOff className='size-4' aria-hidden='true' />}
+            // 登录审计=走进门里（SignInIcon）。本库 Login01Icon 的箭头指向左，
+            // 视觉上是离开，不能用；PowerOff 是关机，方向也不对。
+            icon={<SignInIcon className='size-4' aria-hidden='true' />}
             iconTone='info'
             label={t('Login Info')}
           >

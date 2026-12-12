@@ -78,8 +78,8 @@ import {
   isUterRouteBaseUrl,
   isUterRouteConfiguredBaseUrl,
 } from '../lib/uterroute'
-import { channelBatchPricingVersionKey } from './channel-model-pricing-utils'
 import { ChannelModelPricingSection } from './channel-model-pricing-section'
+import { channelBatchPricingVersionKey } from './channel-model-pricing-utils'
 import { ChannelPricingScheduleSection } from './channel-pricing-schedule-section'
 import { PriceUpdateOverviewPanel } from './price-update-overview'
 import { PriceUpdateRunDetailPanel } from './price-update-run-detail'

@@ -22,10 +22,7 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { checkIsActive } from '@/components/layout/lib/url-utils'
-import {
-  History,
-  ScrollText,
-} from '@/components/ui/hugeicon-adapter'
+import { Audit01Icon, TaskDone01Icon } from '@/components/ui/hugeicon-adapter'
 import {
   parseSidebarModulesAdmin,
   serializeSidebarModulesAdmin,
@@ -286,27 +283,29 @@ describe('audit log sidebar entry', () => {
 })
 
 describe('日志菜单图标语义区分', () => {
-  it('审计日志用卷宗、任务日志用历史，二者不是同一底层图标', () => {
+  it('审计日志用审计徽章、任务日志用完成勾选，二者不是同一底层图标', () => {
     const { result } = renderHook(() => useSidebarData())
     const general = result.current.navGroups.find(
       (group) => group.id === 'general'
     )
     const audit = general?.items.find((item) => item.title === 'Audit Logs')
     const task = general?.items.find((item) => item.title === 'Task Logs')
-    expect(audit?.icon).toBe(ScrollText)
-    expect(task?.icon).toBe(History)
+    expect(audit?.icon).toBe(Audit01Icon)
+    expect(task?.icon).toBe(TaskDone01Icon)
     expect(audit?.icon).not.toBe(task?.icon)
   })
 })
 
 describe('admin sidebar order', () => {
-  it('lists channel, model, monitor, user, subscription, redemption, plugin, request, info and settings in that order', () => {
+  it('lists channel, channel settings, model, model settings, monitor, user, subscription, redemption, plugin, request, info and settings in that order', () => {
     const { result } = sidebarFor()
     const admin = result.current.find((group) => group.id === 'admin')
     expect(admin).toBeDefined()
     expect(admin?.items.map((item) => item.url)).toEqual([
       '/channels',
+      '/system-settings/channel-settings',
       '/models/metadata',
+      '/system-settings/model-settings',
       '/upstream-monitor',
       '/users',
       '/subscriptions',

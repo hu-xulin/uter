@@ -129,12 +129,24 @@ describe('isUterRouteChannelQuote', () => {
       'uterroute-historical-snapshot',
       'uterroute-official-api',
     ]) {
-      expect(isUterRouteChannelQuote(quote('CHANNEL_DISCOUNT', source))).toBe(true)
+      expect(isUterRouteChannelQuote(quote('CHANNEL_DISCOUNT', source))).toBe(
+        true
+      )
     }
     // 倍率推导回落与官方参考价不是权威渠道报价。
-    expect(isUterRouteChannelQuote(quote('CHANNEL_DISCOUNT', 'uterroute-official'))).toBe(false)
-    expect(isUterRouteChannelQuote(quote('OFFICIAL_REFERENCE', 'uterroute-ratio-reference'))).toBe(false)
-    expect(isUterRouteChannelQuote(quote('DERIVED_FROM_RATIOS', 'uterroute-ratio-reference'))).toBe(false)
+    expect(
+      isUterRouteChannelQuote(quote('CHANNEL_DISCOUNT', 'uterroute-official'))
+    ).toBe(false)
+    expect(
+      isUterRouteChannelQuote(
+        quote('OFFICIAL_REFERENCE', 'uterroute-ratio-reference')
+      )
+    ).toBe(false)
+    expect(
+      isUterRouteChannelQuote(
+        quote('DERIVED_FROM_RATIOS', 'uterroute-ratio-reference')
+      )
+    ).toBe(false)
     expect(isUterRouteChannelQuote(undefined)).toBe(false)
   })
 
@@ -149,12 +161,18 @@ describe('isUterRouteChannelQuote', () => {
       'uterroute-historical-snapshot',
       'uterroute-official-api',
     ]) {
-      expect(isUterRouteChannelQuote(quote('CHANNEL_CATALOG', source))).toBe(true)
+      expect(isUterRouteChannelQuote(quote('CHANNEL_CATALOG', source))).toBe(
+        true
+      )
     }
     // 倍率推导回落仍是 CHANNEL_CATALOG，但 source 不在白名单，不得放行。
-    expect(isUterRouteChannelQuote(quote('CHANNEL_CATALOG', 'uterroute-official'))).toBe(false)
+    expect(
+      isUterRouteChannelQuote(quote('CHANNEL_CATALOG', 'uterroute-official'))
+    ).toBe(false)
     // 普通供应商的 CHANNEL_CATALOG 不因 basis 放开而被误判为 Uter-Router。
-    expect(isUterRouteChannelQuote(quote('CHANNEL_CATALOG', 'some-other-provider'))).toBe(false)
+    expect(
+      isUterRouteChannelQuote(quote('CHANNEL_CATALOG', 'some-other-provider'))
+    ).toBe(false)
   })
 })
 

@@ -32,7 +32,10 @@ import {
   LOGO_ASSET_VERSION,
 } from '../constants'
 
-const indexHtml = readFileSync(resolve(__dirname, '../../../index.html'), 'utf8')
+const indexHtml = readFileSync(
+  resolve(__dirname, '../../../index.html'),
+  'utf8'
+)
 
 describe('favicon and logo asset versions', () => {
   test('static HTML favicon version matches the runtime cache-busted URL', () => {
@@ -59,8 +62,6 @@ describe('favicon and logo asset versions', () => {
 
   test('static HTML apple-touch logo version matches DEFAULT_LOGO', () => {
     expect(DEFAULT_LOGO).toBe(`/logo.png?v=${LOGO_ASSET_VERSION}`)
-    expect(indexHtml).toContain(
-      `href="/logo.png?v=${LOGO_ASSET_VERSION}"`
-    )
+    expect(indexHtml).toContain(`href="/logo.png?v=${LOGO_ASSET_VERSION}"`)
   })
 })

@@ -20,7 +20,6 @@ For commercial licensing, please contact support@uter.ai
 
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 import { Menubar as MenubarPrimitive } from '@base-ui/react/menubar'
-import { Check } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 
 import {
@@ -38,6 +37,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Check } from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 function Menubar({ className, ...props }: MenubarPrimitive.Props) {

@@ -167,6 +167,140 @@ test('Uter-API 选了分组但密钥为空：报错且不发请求', async () =>
   expect(mocks.postSpy).not.toHaveBeenCalled()
 })
 
+type LegacySavedKeyCase = {
+  label: string
+  providerOption: RegExp
+  maskGroup: string
+  pickLabel: string
+  expectedSlotName: string
+  expectedGroup: string
+  expectedType: number
+}
+
+const legacySavedKeyCases: LegacySavedKeyCase[] = [
+  {
+    label: 'Uter-API',
+    providerOption: /Uter-API Type #1001/i,
+    maskGroup: 'subscription',
+    pickLabel: 'Claude Standard',
+    expectedSlotName: 'Uter-API-Claude-max',
+    expectedGroup: 'Claude-max',
+    expectedType: CHANNEL_TYPE_UTER_API,
+  },
+  {
+    label: 'Uter-Claude',
+    providerOption: /Uter-Claude Type #1003/i,
+    maskGroup: 'uterclaude',
+    pickLabel: 'Claude Standard',
+    expectedSlotName: 'Uter-Claude',
+    expectedGroup: 'Claude-max',
+    expectedType: CHANNEL_TYPE_UTER_CLAUDE,
+  },
+  {
+    label: 'Uter-GPT',
+    providerOption: /Uter-GPT Type #1004/i,
+    maskGroup: 'utergpt',
+    pickLabel: 'Codex Standard',
+    expectedSlotName: 'Uter-GPT',
+    expectedGroup: 'Codex-标准',
+    expectedType: CHANNEL_TYPE_UTER_GPT,
+  },
+]
+
+test.each(legacySavedKeyCases)(
+  '$label 仅有顶层已存密钥时留空也提交，由后端按该分组回退',
+  async ({
+    providerOption,
+    maskGroup,
+    pickLabel,
+    expectedSlotName,
+    expectedGroup,
+    expectedType,
+  }) => {
+    const user = userEvent.setup()
+    mocks = setupWizardApiMocks({
+      providerCredentialMasks: {
+        [maskGroup]: { api_key: 'legacy-key****1' },
+      },
+    })
+    render(<WizardHarness client={mocks.client} />)
+    await user.click(
+      await screen.findByRole('option', { name: providerOption })
+    )
+    await pickGroup(user, pickLabel)
+    // 等待系统设置密钥掩码回显完成，再触发提交：留空复用已存密钥的放行判断
+    // 依赖这份已加载的凭证来源，不能在查询仍 pending 时就断言提交结果。
+    await screen.findByPlaceholderText('legacy-key****1')
+
+    await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
+    await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+    await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
+    const [url, payload] = mocks.postSpy.mock.calls[0]
+    expect(url).toBe('/api/channel-setting/uterapi')
+    expect(payload.type).toBe(expectedType)
+    expect(payload.slots).toEqual([
+      {
+        name: expectedSlotName,
+        group: expectedGroup,
+        keys: [],
+      },
+    ])
+    expect(toast.error).not.toHaveBeenCalled()
+  }
+)
+
+test('系统设置槽位保存显示分组名时留空也提交', async () => {
+  const user = userEvent.setup()
+  mocks = setupWizardApiMocks({
+    extraGet: (url) => {
+      if (url === '/api/option/') {
+        return [
+          {
+            key: 'ChannelProviderCredentialMasks',
+            value: JSON.stringify({
+              uterclaude: {
+                slots: [{ id: 'slot-display', api_key: 'sk-display****1' }],
+              },
+            }),
+          },
+          {
+            key: 'channel_provider.uterclaude.credential_slots',
+            value: JSON.stringify([
+              {
+                id: 'slot-display',
+                group: 'Claude Standard',
+                mode: 'single',
+                strategy: 'random',
+              },
+            ]),
+          },
+        ]
+      }
+      return undefined
+    },
+  })
+  render(<WizardHarness client={mocks.client} />)
+  await user.click(
+    await screen.findByRole('option', { name: /Uter-Claude Type #1003/i })
+  )
+  await pickGroup(user, 'Claude Standard')
+
+  await user.click(screen.getByRole('tab', { name: /Other & Confirm/ }))
+  await user.click(screen.getByRole('button', { name: 'Create Channel' }))
+
+  await waitFor(() => expect(mocks.postSpy).toHaveBeenCalledTimes(1))
+  const [, payload] = mocks.postSpy.mock.calls[0]
+  expect(payload.slots).toEqual([
+    {
+      name: 'Uter-Claude',
+      group: 'Claude-max',
+      keys: [],
+    },
+  ])
+  expect(toast.error).not.toHaveBeenCalled()
+})
+
 test('其他分组有已存密钥不能给当前分组的留空行兜底', async () => {
   const user = userEvent.setup()
   // 系统设置里只有 Claude-kiro 分组存了密钥；所选的 Claude-max 没有。

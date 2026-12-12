@@ -64,7 +64,9 @@ describe('详情弹窗 1x 基准价文案', () => {
       enable_groups: ['default'],
       group_ratio: { default: 1 },
     })
-    expect(screen.getAllByText(/Uter sale price \(1x\)/i).length).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(/Uter sale price \(1x\)/i).length
+    ).toBeGreaterThan(0)
     expect(screen.queryByText(/Official price \(1x\)/i)).not.toBeInTheDocument()
   })
 
@@ -79,7 +81,9 @@ describe('详情弹窗 1x 基准价文案', () => {
       group_ratio: { default: 1 },
       model_price: 2,
     })
-    expect(screen.getAllByText(/Uter sale price \(1x\)/i).length).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(/Uter sale price \(1x\)/i).length
+    ).toBeGreaterThan(0)
     expect(screen.queryByText(/Official price \(1x\)/i)).not.toBeInTheDocument()
   })
 
@@ -95,7 +99,9 @@ describe('详情弹窗 1x 基准价文案', () => {
       billing_mode: 'tiered_expr',
       billing_expr: 'tier("standard", p * 2 + c * 8)',
     })
-    expect(screen.getAllByText(/Uter sale price \(1x\)/i).length).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(/Uter sale price \(1x\)/i).length
+    ).toBeGreaterThan(0)
     expect(screen.queryByText(/Official price \(1x\)/i)).not.toBeInTheDocument()
   })
 })

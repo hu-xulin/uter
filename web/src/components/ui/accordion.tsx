@@ -17,8 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Accordion as AccordionPrimitive } from '@base-ui/react/accordion'
-import { ChevronDown, ChevronUp } from '@/components/ui/hugeicon-adapter'
 
+import { ChevronDown, ChevronUp } from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 function Accordion({ className, ...props }: AccordionPrimitive.Root.Props) {

@@ -158,10 +158,9 @@ test.each(nameCases)(
         name: 'Multi-Key Mode (multiple keys, one channel)',
       })
     )
-    fireEvent.change(
-      await screen.findByLabelText(/API Key/),
-      { target: { value: 'route-key-a' } }
-    )
+    fireEvent.change(await screen.findByLabelText(/API Key/), {
+      target: { value: 'route-key-a' },
+    })
 
     const payload = await prepareDraft(user)
     expect(payload.name).toBe(expected)
@@ -208,10 +207,9 @@ test.each(keyCases)(
         name: 'Multi-Key Mode (multiple keys, one channel)',
       })
     )
-    fireEvent.change(
-      await screen.findByLabelText(/API Key/),
-      { target: { value } }
-    )
+    fireEvent.change(await screen.findByLabelText(/API Key/), {
+      target: { value },
+    })
 
     const payload = await prepareDraft(user)
     expect(payload.keys).toEqual(expected)

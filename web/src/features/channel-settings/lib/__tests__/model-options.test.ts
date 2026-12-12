@@ -57,11 +57,7 @@ describe('buildChannelModelOptions — 跨渠道模型边界', () => {
       upstreamModels: ['MiniMax-M2.5', 'glm-5'],
       detectedModels: ['glm-5', 'deepseek-v4-pro'],
       selectedModels: ['MiniMax-M2.5'],
-      expected: [
-        'MiniMax-M2.5',
-        'glm-5',
-        'deepseek-v4-pro',
-      ],
+      expected: ['MiniMax-M2.5', 'glm-5', 'deepseek-v4-pro'],
     },
     {
       name: '空上游 + 空检测时仅保留已选/插件/映射目标，绝不回退全局',

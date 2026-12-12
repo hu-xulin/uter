@@ -58,7 +58,9 @@ export function formatChannelSettingId(id: number): string {
  */
 export function parseChannelSettingId(value: string | number): number {
   if (typeof value === 'number') {
-    return Number.isFinite(value) && value >= CHANNEL_SETTING_ID_BASE && value < CHANNEL_SETTING_LEGACY_ID_BASE
+    return Number.isFinite(value) &&
+      value >= CHANNEL_SETTING_ID_BASE &&
+      value < CHANNEL_SETTING_LEGACY_ID_BASE
       ? Math.trunc(value)
       : 0
   }
@@ -67,7 +69,9 @@ export function parseChannelSettingId(value: string | number): number {
   const match = /^ud\s*(\d+)$/i.exec(trimmed)
   if (!match) return 0
   const raw = Number(match[1])
-  return Number.isFinite(raw) && raw >= CHANNEL_SETTING_ID_BASE && raw < CHANNEL_SETTING_LEGACY_ID_BASE
+  return Number.isFinite(raw) &&
+    raw >= CHANNEL_SETTING_ID_BASE &&
+    raw < CHANNEL_SETTING_LEGACY_ID_BASE
     ? Math.trunc(raw)
     : 0
 }

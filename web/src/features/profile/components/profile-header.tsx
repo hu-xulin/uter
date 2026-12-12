@@ -16,12 +16,36 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Activity, BarChart3, Building2, WalletCards } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { StatusBadge } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Card, CardContent } from '@/components/ui/card'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  Activity,
+  Analytics01Icon,
+  Building2,
+  CalendarDays,
+  WalletCards,
+} from '@/components/ui/hugeicon-adapter'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Heading } from '@/design-system'
@@ -145,7 +169,9 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
       label: t('Used This Month'),
       value: fmtOrgMoney(monthConsumed),
       description: t('Since the first day of this month'),
-      icon: BarChart3,
+      // 本月已用=日历口径（CalendarDays）；「总用量」用累计趋势（AreaChart），
+      // 两者不能共用一个图标，否则用户分不清是本月还是历史累计。
+      icon: CalendarDays,
       tone: 'info',
     })
   }
@@ -168,7 +194,9 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
       label: t('Total Usage'),
       value: formatQuota(profile.used_quota),
       description: t('Total consumed quota'),
-      icon: BarChart3,
+      // 总用量=分析曲线（Analytics01），比通用面积图更强调「用量分析」；
+      // 与「本月已用」的日历口径、账户余额的钱包图标都能区分开。
+      icon: Analytics01Icon,
       tone: 'info',
     },
     {

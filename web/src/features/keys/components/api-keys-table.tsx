@@ -19,7 +19,6 @@ For commercial licensing, please contact support@uter.ai
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { flexRender, type Table as TanstackTable } from '@tanstack/react-table'
-import { Database } from '@/components/ui/hugeicon-adapter'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -38,6 +37,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import { Database } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDebounce } from '@/hooks/use-debounce'

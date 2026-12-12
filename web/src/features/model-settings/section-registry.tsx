@@ -33,6 +33,13 @@ const MODELS_SECTIONS = [
     build: () => null,
   },
   {
+    // Deployments is its own section on the migrated page too. Dropping it when
+    // the page was copied left DeploymentsTable and its dialogs unreachable.
+    id: 'deployments',
+    titleKey: 'Deployments',
+    build: () => null, // Content is rendered directly in the page component
+  },
+  {
     id: 'channels',
     titleKey: 'Channels',
     build: () => null, // Content is rendered directly in the page component

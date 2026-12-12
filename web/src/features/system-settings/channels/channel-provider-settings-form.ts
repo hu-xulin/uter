@@ -153,14 +153,6 @@ export function buildCreditPurchaseCostRateUpdates(
   return [{ key: optionKey, value: raw }]
 }
 
-export function buildUterAPIFamilyCreditPurchaseCostRateUpdates(
-  prefix: ChannelProviderPrefix,
-  values: ChannelProviderFormValues,
-  defaults: ChannelProviderFormValues
-): UpdateOptionRequest[] {
-  return buildCreditPurchaseCostRateUpdates(prefix, values, defaults)
-}
-
 export function creditPurchaseCostRateFieldsForPrefix(
   prefix: ChannelProviderPrefix
 ): Array<'creditPurchaseCostRate'> {

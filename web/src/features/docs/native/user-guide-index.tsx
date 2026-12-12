@@ -17,32 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Link } from '@tanstack/react-router'
-import {
-  Activity,
-  BookOpen,
-  FileText,
-  FlaskConical,
-  History,
-  Key,
-  LayoutDashboard,
-  ListChecks,
-  PowerOff,
-  Puzzle,
-  ScrollText,
-  ShieldCheck,
-  Tags,
-  Terminal,
-  Trophy,
-  User,
-  Wallet,
-  type LucideIcon,
-} from '@/components/ui/hugeicon-adapter'
 import { useEffect, useState } from 'react'
 
+import { BookOpen } from '@/components/ui/hugeicon-adapter'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Heading } from '@/design-system'
 import type { DocsLocaleCode } from '@/lib/docs-link'
 
+import { CHAPTER_ICONS } from './chapter-icons'
 import {
   CONTENT_CARD_CLASS,
   CONTENT_CARD_GRID_CLASS,
@@ -138,29 +120,6 @@ async function loadTeasers(
     teasers[slug] = cardTeaser(lead, supplement)
   }
   return teasers
-}
-
-/** Title icons, keyed by locale-neutral slug so labels can change safely. */
-const CHAPTER_ICONS: Record<string, LucideIcon> = {
-  auth: PowerOff,
-  playground: FlaskConical,
-  overview: Activity,
-  dashboard: LayoutDashboard,
-  'api-keys': Key,
-  'usage-logs': FileText,
-  'audit-logs': ScrollText,
-  'task-logs': History,
-  wallet: Wallet,
-  profile: User,
-  security: ShieldCheck,
-  pricing: Tags,
-  ranking: Trophy,
-  'profile-and-security': ShieldCheck,
-  'api-and-playground': Terminal,
-  'app-integration': Puzzle,
-  'logs-and-tasks': ListChecks,
-  'wallet-and-subscription': Wallet,
-  'pricing-and-ranking': Trophy,
 }
 
 /** One chapter card — the framed export's `ContentCardGrid` shape. */

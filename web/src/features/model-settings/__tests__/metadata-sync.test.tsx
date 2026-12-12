@@ -133,24 +133,27 @@ describe('metadata sync preview', () => {
       screen.getByRole('button', { name: 'Apply 2 model changes' })
     )
     await screen.findByText('Metadata sync completed')
-    expect(post).toHaveBeenCalledWith('/api/model-setting/models/sync_upstream', {
-      locale: 'en',
-      source_version: 'source-v1',
-      selections: [
-        {
-          model_name: 'new-model',
-          record_version: 'new-v1',
-          create: true,
-          fields: ['description'],
-        },
-        {
-          model_name: 'existing-model',
-          record_version: 'existing-v1',
-          create: false,
-          fields: ['description'],
-        },
-      ],
-    })
+    expect(post).toHaveBeenCalledWith(
+      '/api/model-setting/models/sync_upstream',
+      {
+        locale: 'en',
+        source_version: 'source-v1',
+        selections: [
+          {
+            model_name: 'new-model',
+            record_version: 'new-v1',
+            create: true,
+            fields: ['description'],
+          },
+          {
+            model_name: 'existing-model',
+            record_version: 'existing-v1',
+            create: false,
+            fields: ['description'],
+          },
+        ],
+      }
+    )
     client.clear()
   })
 
@@ -268,16 +271,19 @@ describe('metadata sync preview', () => {
       screen.getByRole('button', { name: 'Apply 21 model changes' })
     )
     await screen.findByText('Metadata sync completed')
-    expect(post).toHaveBeenCalledWith('/api/model-setting/models/sync_upstream', {
-      locale: 'en',
-      source_version: 'source-v1',
-      selections: syncable.map((item) => ({
-        model_name: item.model_name,
-        record_version: item.record_version,
-        create: true,
-        fields: ['description'],
-      })),
-    })
+    expect(post).toHaveBeenCalledWith(
+      '/api/model-setting/models/sync_upstream',
+      {
+        locale: 'en',
+        source_version: 'source-v1',
+        selections: syncable.map((item) => ({
+          model_name: item.model_name,
+          record_version: item.record_version,
+          create: true,
+          fields: ['description'],
+        })),
+      }
+    )
     client.clear()
   })
 
@@ -398,30 +404,33 @@ describe('metadata sync preview', () => {
       screen.getByRole('button', { name: 'Apply 3 model changes' })
     )
     await screen.findByText('Metadata sync completed')
-    expect(post).toHaveBeenCalledWith('/api/model-setting/models/sync_upstream', {
-      locale: 'en',
-      source_version: 'source-v1',
-      selections: [
-        {
-          model_name: 'new-model',
-          record_version: 'new-v1',
-          create: true,
-          fields: ['description'],
-        },
-        {
-          model_name: 'existing-model',
-          record_version: 'existing-v1',
-          create: false,
-          fields: ['description'],
-        },
-        {
-          model_name: 'catalog-model',
-          record_version: 'catalog-v1',
-          create: false,
-          fields: ['icon'],
-        },
-      ],
-    })
+    expect(post).toHaveBeenCalledWith(
+      '/api/model-setting/models/sync_upstream',
+      {
+        locale: 'en',
+        source_version: 'source-v1',
+        selections: [
+          {
+            model_name: 'new-model',
+            record_version: 'new-v1',
+            create: true,
+            fields: ['description'],
+          },
+          {
+            model_name: 'existing-model',
+            record_version: 'existing-v1',
+            create: false,
+            fields: ['description'],
+          },
+          {
+            model_name: 'catalog-model',
+            record_version: 'catalog-v1',
+            create: false,
+            fields: ['icon'],
+          },
+        ],
+      }
+    )
     client.clear()
   })
 

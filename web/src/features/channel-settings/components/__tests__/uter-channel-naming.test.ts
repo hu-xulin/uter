@@ -148,10 +148,13 @@ describe('旧渠道名不得回流', () => {
   // 回归：英文源 key 曾残留旧名 "Uter Route"（翻译值却已改为 Uter-Router），
   // 导致 key 与英文原文不一致。中文用"优特-Router"、英文用"Uter-Router"，
   // 任何语言包都不得再出现含 "Uter Route" 的 key。
-  it.each(Object.keys(PACKS))('%s 语言包不含旧英文源 key Uter Route', (locale) => {
-    const offenders = Object.keys(PACKS[locale].translation).filter((key) =>
-      key.includes('Uter Route')
-    )
-    expect(offenders).toEqual([])
-  })
+  it.each(Object.keys(PACKS))(
+    '%s 语言包不含旧英文源 key Uter Route',
+    (locale) => {
+      const offenders = Object.keys(PACKS[locale].translation).filter((key) =>
+        key.includes('Uter Route')
+      )
+      expect(offenders).toEqual([])
+    }
+  )
 })

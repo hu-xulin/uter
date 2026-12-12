@@ -97,7 +97,11 @@ const officialWithAudio = {
 
 describe('Router sale price decides dimension visibility', () => {
   it.each([
-    { provider: 'uterroute', expectVisible: false, note: '优特-Router 只看售价' },
+    {
+      provider: 'uterroute',
+      expectVisible: false,
+      note: '优特-Router 只看售价',
+    },
     { provider: 'uterapi', expectVisible: true, note: '其他渠道保留双侧判定' },
     { provider: undefined, expectVisible: true, note: '无渠道身份按旧口径' },
   ])(

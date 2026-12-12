@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Link, useLocation } from '@tanstack/react-router'
-import { ChevronRight } from '@/components/ui/hugeicon-adapter'
 import { type ReactNode, useState, useEffect } from 'react'
 
 import { Badge } from '@/components/ui/badge'
@@ -35,6 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ChevronRight } from '@/components/ui/hugeicon-adapter'
 import {
   SidebarGroup,
   SidebarGroupLabel,

@@ -291,7 +291,9 @@ test('update now runs one immediate update for the selected channel', async () =
   )
 
   await user.click(await screen.findByRole('button', { name: 'Update now' }))
-  expect(post).toHaveBeenCalledWith('/api/channel-setting/7/model_pricing/schedule/run')
+  expect(post).toHaveBeenCalledWith(
+    '/api/channel-setting/7/model_pricing/schedule/run'
+  )
   expect(
     await screen.findByRole('button', { name: 'Updating...' })
   ).toBeDisabled()
@@ -351,7 +353,9 @@ test('deferred cadence in the edit wizard still allows updating a saved channel'
   const button = await screen.findByRole('button', { name: 'Update now' })
   expect(button).toBeEnabled()
   await user.click(button)
-  expect(post).toHaveBeenCalledWith('/api/channel-setting/7/model_pricing/schedule/run')
+  expect(post).toHaveBeenCalledWith(
+    '/api/channel-setting/7/model_pricing/schedule/run'
+  )
 })
 
 // A never-configured schedule falls back to the product defaults, which are
@@ -557,7 +561,9 @@ test.each([
         .closest('details') as HTMLDetailsElement
       advanced.open = true
       expect(
-        screen.getByText('Enter a whole number between 0 and 525600 (one year).')
+        screen.getByText(
+          'Enter a whole number between 0 and 525600 (one year).'
+        )
       ).toBeVisible()
       return
     }

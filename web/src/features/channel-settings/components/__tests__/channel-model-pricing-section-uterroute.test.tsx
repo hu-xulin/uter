@@ -22,7 +22,10 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import { api } from '@/lib/api'
 
-import { CHANNEL_TYPE_UTER_CLAUDE, CHANNEL_TYPE_UTER_ROUTE } from '../../constants'
+import {
+  CHANNEL_TYPE_UTER_CLAUDE,
+  CHANNEL_TYPE_UTER_ROUTE,
+} from '../../constants'
 import { ChannelModelPricingSection } from '../channel-model-pricing-section'
 
 /**
@@ -222,7 +225,9 @@ test('同模型多分组分别展示，人工编辑回传所点分组的价格�
   expect(screen.getByText('claude-aws')).toBeVisible()
 
   fireEvent.click(
-    screen.getByRole('button', { name: /router-model · claude-aws · configured/ })
+    screen.getByRole('button', {
+      name: /router-model · claude-aws · configured/,
+    })
   )
   const editButton = screen.getByRole('button', { name: 'Edit' })
   fireEvent.click(editButton)

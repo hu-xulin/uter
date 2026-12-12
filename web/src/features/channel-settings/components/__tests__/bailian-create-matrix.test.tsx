@@ -157,10 +157,9 @@ test.each(nameCases)('百炼名称矩阵：$label', async ({ apply, expected }) 
       name: 'Multi-Key Mode (multiple keys, one channel)',
     })
   )
-  fireEvent.change(
-    await screen.findByLabelText(/API Key/),
-    { target: { value: 'sk-bailian-a' } }
-  )
+  fireEvent.change(await screen.findByLabelText(/API Key/), {
+    target: { value: 'sk-bailian-a' },
+  })
   const payload = await createDraft(user)
   expect(payload.name).toBe(expected)
   expect(payload.type).toBe(1005)
@@ -207,10 +206,9 @@ test.each(keyCases)('百炼密钥矩阵：$label', async ({ value, expected }) =
       name: 'Multi-Key Mode (multiple keys, one channel)',
     })
   )
-  fireEvent.change(
-    await screen.findByLabelText(/API Key/),
-    { target: { value } }
-  )
+  fireEvent.change(await screen.findByLabelText(/API Key/), {
+    target: { value },
+  })
   const payload = await createDraft(user)
   expect(payload.key).toBe(expected)
 })

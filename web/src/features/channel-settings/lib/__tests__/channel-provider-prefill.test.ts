@@ -86,7 +86,7 @@ describe('channelProviderGroupForTarget', () => {
     { type: CHANNEL_TYPE_UTER_API, expected: 'subscription' },
     { type: CHANNEL_TYPE_UTER_CLAUDE, expected: 'uterclaude' },
     { type: CHANNEL_TYPE_UTER_GPT, expected: 'utergpt' },
-  ])('Uter-API 家族类型 $type 映射到 $expected 分区', ({ type, expected }) => {
+  ])('独立渠道类型 $type 映射到 $expected 分区', ({ type, expected }) => {
     expect(channelProviderGroupForTarget({ kind: 'uterapi', type })).toBe(
       expected
     )
@@ -318,6 +318,25 @@ describe('findSavedKeySourceForGroupWithFallback', () => {
     expect(
       findSavedKeySourceForGroupWithFallback(sources, 'Claude-max')?.optionKey
     ).toBe('legacy')
+  })
+
+  test('系统设置保存显示分组名时也能匹配当前上游分组 key', () => {
+    const sources = [
+      {
+        optionKey: 'slot-display',
+        maskLines: ['display****1'],
+        group: 'Claude Code · 经济（不稳定）',
+        mode: 'single',
+      },
+    ]
+
+    expect(
+      findSavedKeySourceForGroupWithFallback(
+        sources,
+        'Claude-kiro',
+        'Claude Code · 经济（不稳定）'
+      )?.optionKey
+    ).toBe('slot-display')
   })
 
   test('空分组 key 仍返回 null', () => {

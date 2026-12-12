@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Combobox as ComboboxPrimitive } from '@base-ui/react'
-import { Check, ChevronDown, X } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -26,6 +25,7 @@ import {
   ComboboxInput as LegacyComboboxInput,
   type ComboboxInputOption,
 } from '@/components/ui/combobox-input'
+import { Check, ChevronDown, X } from '@/components/ui/hugeicon-adapter'
 import {
   InputGroup,
   InputGroupAddon,

@@ -115,9 +115,9 @@ test('fetched price preview shows official and channel prices per model', async 
   expect(await screen.findByText('qwen-plus')).toBeVisible()
   expect(screen.getByText('$2.0000 / $4.0000')).toBeVisible()
   expect(screen.getByText('$1.5000 / $3.0000')).toBeVisible()
-  // 渠道折扣 = 渠道售价 / 渠道原价，两个维度分别计算：1.5/2、3/4。
+  // 渠道折扣只显示首个倍率 = 渠道售价 / 渠道原价 = 1.5/2。
   expect(screen.getByText('Channel discount')).toBeVisible()
-  expect(screen.getByText('x0.75 / x0.75')).toBeVisible()
+  expect(screen.getByText('x0.75')).toBeVisible()
 })
 
 type DiscountCase = {
@@ -142,18 +142,18 @@ function tokenTier(
 
 const discountCases: DiscountCase[] = [
   {
-    name: '正常值：两个维度折扣不同',
+    name: '正常值：两个维度折扣不同，只显示 input 首个倍率',
     channelOriginalTier: tokenTier(10, 50),
     quoteInput: 6,
     quoteOutput: 25,
-    expected: 'x0.6 / x0.5',
+    expected: 'x0.6',
   },
   {
     name: '前导零小值：0.05997 按两位小数四舍五入',
     channelOriginalTier: tokenTier(10, 50),
     quoteInput: 0.5997,
     quoteOutput: 25,
-    expected: 'x0.06 / x0.5',
+    expected: 'x0.06',
   },
   {
     name: '渠道原价 input 为 0：该维度不可算，只显示 output',
@@ -636,7 +636,7 @@ test.each<SixPriceCase>([
       '$4.0000 / $20.0000',
       '$0.5553 / $2.7765',
       // 渠道折扣 = 渠道售价 ÷ 渠道原价，与优特原价（4/20）无关。
-      'x0.9 / x0.9',
+      'x0.9',
     ],
   },
   {
@@ -653,7 +653,7 @@ test.each<SixPriceCase>([
     originalTier: sixPriceTier(0.617, 3.085),
     quoteInput: 0.5553,
     quoteOutput: 2.7765,
-    expected: ['$4.0000 / $20.0000', '$0.6170 / $3.0850', 'x0.9 / x0.9'],
+    expected: ['$4.0000 / $20.0000', '$0.6170 / $3.0850', 'x0.9'],
   },
   {
     name: '渠道原价为零或负数时不渲染 Infinity 折扣',
@@ -888,10 +888,12 @@ test('Uter-Router 预览表渠道折扣按渠道售价 ÷ 渠道原价逐维计�
       output_per_million_usd: 3,
     },
   }
-  render(<SixPricePreviewTable items={[row]} channelType={CHANNEL_TYPE_UTER_ROUTE} />)
-  // 1.5 / 2 = 0.75、3 / 4 = 0.75 → 统一显示 x0.75 / x0.75。
+  render(
+    <SixPricePreviewTable items={[row]} channelType={CHANNEL_TYPE_UTER_ROUTE} />
+  )
+  // 渠道折扣只显示首个倍率 = 1.5 / 2 = 0.75。
   expect(screen.getByText('Channel discount')).toBeVisible()
-  expect(screen.getByText('x0.75 / x0.75')).toBeVisible()
+  expect(screen.getByText('x0.75')).toBeVisible()
 })
 
 test('Uter-Router 预览表渠道折扣：中文按倍率展示且缺渠道原价时不渲染 Infinity', async () => {
@@ -915,10 +917,13 @@ test('Uter-Router 预览表渠道折扣：中文按倍率展示且缺渠道原�
   const previousLanguage = i18next.language
   await i18next.changeLanguage('zhCN')
   const first = render(
-    <SixPricePreviewTable items={[withOriginal]} channelType={CHANNEL_TYPE_UTER_ROUTE} />
+    <SixPricePreviewTable
+      items={[withOriginal]}
+      channelType={CHANNEL_TYPE_UTER_ROUTE}
+    />
   )
-  // 0.278 / 2 = 0.139 → x0.14；1.39 / 4 = 0.3475 → x0.35。
-  expect(screen.getByText(/x0\.14 \/ x0\.35/)).toBeVisible()
+  // 渠道折扣只显示首个倍率 = 0.278 / 2 = 0.139 → x0.14。
+  expect(screen.getByText('x0.14')).toBeVisible()
   first.unmount()
 
   // 渠道原价为 0 时折扣列必须显示破折号，不能出现 Infinity / NaN。
@@ -934,7 +939,12 @@ test('Uter-Router 预览表渠道折扣：中文按倍率展示且缺渠道原�
       },
     },
   }
-  render(<SixPricePreviewTable items={[zeroOriginal]} channelType={CHANNEL_TYPE_UTER_ROUTE} />)
+  render(
+    <SixPricePreviewTable
+      items={[zeroOriginal]}
+      channelType={CHANNEL_TYPE_UTER_ROUTE}
+    />
+  )
   expect(screen.getByText('—')).toBeVisible()
   expect(screen.queryByText(/Infinity|NaN/)).toBeNull()
   await i18next.changeLanguage(previousLanguage)
@@ -1069,8 +1079,14 @@ test.each<RouterPriceCase>([
   },
   {
     name: '按秒模型四列均显示单一金额和单位',
-    officialTiers: [{ range_name: 'base', unit: 'per_second', per_unit_usd: 5 }],
-    originalTier: { range_name: 'base', unit: 'per_second', per_unit_usd: 0.617 },
+    officialTiers: [
+      { range_name: 'base', unit: 'per_second', per_unit_usd: 5 },
+    ],
+    originalTier: {
+      range_name: 'base',
+      unit: 'per_second',
+      per_unit_usd: 0.617,
+    },
     cardTier: { range_name: 'base', unit: 'per_second', per_unit_usd: 0.4 },
     quoteUnit: 'per_second',
     quotePerUnit: 0.278,
@@ -1241,7 +1257,12 @@ test('SixPricePreviewTable 渠道 1003 的优特进价列显示首档金额而�
     },
   }
 
-  render(<SixPricePreviewTable items={[row]} channelType={CHANNEL_TYPE_UTER_CLAUDE} />)
+  render(
+    <SixPricePreviewTable
+      items={[row]}
+      channelType={CHANNEL_TYPE_UTER_CLAUDE}
+    />
+  )
 
   expect(
     screen.getByText(
@@ -1297,57 +1318,54 @@ test.each([
     discount: 'x0.75',
     wrongDiscount: 'x0.3',
   },
-])(
-  '时间门控模型 $name 渠道折扣取当前生效档而非促销首档',
-  async (tc) => {
-    const original = sixPriceTier(4, 20)
-    const row = {
-      ...pricingItem(),
-      model_name: tc.name,
-      official: {
-        ...pricingItem().official,
-        card_original_price: original,
-        channel_original_price: { ...original, range_name: 'card_original' },
-        billing_mode: 'tiered_expr' as const,
-        expression_status: 'EXECUTABLE' as const,
-      },
-      upstream_quote: {
-        ...pricingItem().upstream_quote,
-        price_basis: 'CHANNEL_CATALOG' as const,
-        source: 'uterroute-expression',
-        // 顶层 = 当前生效档（peak），tiers[0] = 过期促销档（discount）。
-        input_per_million_usd: tc.saleInput,
-        output_per_million_usd: tc.saleOutput,
-        tiers: [
-          { ...sixPriceTier(1.2, 6), range_name: 'discount' },
-          { ...sixPriceTier(tc.saleInput, tc.saleOutput), range_name: 'peak' },
-        ],
-      },
-    }
-
-    const previousLanguage = i18next.language
-    await i18next.changeLanguage('zhCN')
-    try {
-      render(
-        <SixPricePreviewTable
-          items={[row]}
-          channelType={CHANNEL_TYPE_UTER_ROUTE}
-        />
-      )
-
-      // ④渠道售价取顶层当前档；折扣 = 当前档 / 渠道原价（peak 默认档）。
-      expect(screen.getByText(tc.expectedInput)).toBeVisible()
-      expect(screen.getByText(`${tc.discount} / ${tc.discount}`)).toBeVisible()
-      // 促销首档 1.2/6 不能作为顶层售价或折扣结果出现。
-      expect(screen.queryByText('$1.2000 / $6.0000')).toBeNull()
-      expect(
-        screen.queryByText(`${tc.wrongDiscount} / ${tc.wrongDiscount}`)
-      ).toBeNull()
-    } finally {
-      await i18next.changeLanguage(previousLanguage)
-    }
+])('时间门控模型 $name 渠道折扣取当前生效档而非促销首档', async (tc) => {
+  const original = sixPriceTier(4, 20)
+  const row = {
+    ...pricingItem(),
+    model_name: tc.name,
+    official: {
+      ...pricingItem().official,
+      card_original_price: original,
+      channel_original_price: { ...original, range_name: 'card_original' },
+      billing_mode: 'tiered_expr' as const,
+      expression_status: 'EXECUTABLE' as const,
+    },
+    upstream_quote: {
+      ...pricingItem().upstream_quote,
+      price_basis: 'CHANNEL_CATALOG' as const,
+      source: 'uterroute-expression',
+      // 顶层 = 当前生效档（peak），tiers[0] = 过期促销档（discount）。
+      input_per_million_usd: tc.saleInput,
+      output_per_million_usd: tc.saleOutput,
+      tiers: [
+        { ...sixPriceTier(1.2, 6), range_name: 'discount' },
+        { ...sixPriceTier(tc.saleInput, tc.saleOutput), range_name: 'peak' },
+      ],
+    },
   }
-)
+
+  const previousLanguage = i18next.language
+  await i18next.changeLanguage('zhCN')
+  try {
+    render(
+      <SixPricePreviewTable
+        items={[row]}
+        channelType={CHANNEL_TYPE_UTER_ROUTE}
+      />
+    )
+
+    // ④渠道售价取顶层当前档；折扣 = 当前档 / 渠道原价（peak 默认档）。
+    expect(screen.getByText(tc.expectedInput)).toBeVisible()
+    expect(screen.getByText(tc.discount)).toBeVisible()
+    // 促销首档 1.2/6 不能作为顶层售价或折扣结果出现。
+    expect(screen.queryByText('$1.2000 / $6.0000')).toBeNull()
+    expect(
+      screen.queryByText(`${tc.wrongDiscount} / ${tc.wrongDiscount}`)
+    ).toBeNull()
+  } finally {
+    await i18next.changeLanguage(previousLanguage)
+  }
+})
 
 /**
  * gemini-3.1-flash-lite 存量脏 tiers[0].cache=0.375（cache_storage 覆盖 bug）
@@ -1402,7 +1420,7 @@ test('gemini-3.1-flash-lite 的 cache 折扣取权威渠道售价而非存量脏
     expect(screen.getByText(/Cache Read \$0\.0187/)).toBeVisible()
     expect(screen.queryByText(/Cache Read \$0\.3750/)).toBeNull()
     // 权威渠道售价的 input/output 折扣正确，脏 tier 的 15 倍不得出现。
-    expect(screen.getByText('x0.75 / x0.75')).toBeVisible()
+    expect(screen.getByText('x0.75')).toBeVisible()
     expect(screen.queryByText(/x15\.0/)).toBeNull()
   } finally {
     await i18next.changeLanguage(previousLanguage)

@@ -33,11 +33,61 @@ import { api } from '@/lib/api'
 import { ChannelsTable } from '../components/channels-table'
 
 const fiveChannels = [
-  { id: 1, name: 'Uter-API', type: 1001, group: 'default', status: 1, models: 'gpt-4o,claude-3', model_count: 2, remark: 'API relay', created_time: 1 },
-  { id: 2, name: 'Uter-Router', type: 1002, group: 'default', status: 1, models: 'gemini-3-pro', model_count: 1, remark: 'Router relay', created_time: 2 },
-  { id: 3, name: 'Uter-Claude', type: 1003, group: 'default', status: 1, models: '', model_count: 0, remark: '', created_time: 3 },
-  { id: 4, name: 'Uter-GPT', type: 1004, group: 'default', status: 1, models: 'gpt-5', model_count: 1, remark: 'GPT relay', created_time: 4 },
-  { id: 5, name: 'Uter-Bailian', type: 1005, group: 'default', status: 1, models: 'qwen-max', model_count: 1, remark: 'Bailian relay', created_time: 5 },
+  {
+    id: 1,
+    name: 'Uter-API',
+    type: 1001,
+    group: 'default',
+    status: 1,
+    models: 'gpt-4o,claude-3',
+    model_count: 2,
+    remark: 'API relay',
+    created_time: 1,
+  },
+  {
+    id: 2,
+    name: 'Uter-Router',
+    type: 1002,
+    group: 'default',
+    status: 1,
+    models: 'gemini-3-pro',
+    model_count: 1,
+    remark: 'Router relay',
+    created_time: 2,
+  },
+  {
+    id: 3,
+    name: 'Uter-Claude',
+    type: 1003,
+    group: 'default',
+    status: 1,
+    models: '',
+    model_count: 0,
+    remark: '',
+    created_time: 3,
+  },
+  {
+    id: 4,
+    name: 'Uter-GPT',
+    type: 1004,
+    group: 'default',
+    status: 1,
+    models: 'gpt-5',
+    model_count: 1,
+    remark: 'GPT relay',
+    created_time: 4,
+  },
+  {
+    id: 5,
+    name: 'Uter-Bailian',
+    type: 1005,
+    group: 'default',
+    status: 1,
+    models: 'qwen-max',
+    model_count: 1,
+    remark: 'Bailian relay',
+    created_time: 5,
+  },
 ]
 
 const clients: QueryClient[] = []
@@ -59,8 +109,14 @@ async function renderTable() {
   })
   clients.push(client)
   const root = createRootRoute()
-  const authenticated = createRoute({ getParentRoute: () => root, id: '_authenticated' })
-  const settings = createRoute({ getParentRoute: () => authenticated, id: 'system-settings' })
+  const authenticated = createRoute({
+    getParentRoute: () => root,
+    id: '_authenticated',
+  })
+  const settings = createRoute({
+    getParentRoute: () => authenticated,
+    id: 'system-settings',
+  })
   const channels = createRoute({
     getParentRoute: () => settings,
     path: 'model-settings/$section',
@@ -97,7 +153,10 @@ it('lists the five channel settings channels with type and linked-model counts',
   })
   // 渠道标签与厂商标签同域：必须走 model-setting 搜索接口，
   // 且绝不能读管理-渠道的 channels 表对应的接口。
-  expect(get).not.toHaveBeenCalledWith('/api/channel-setting/search', expect.anything())
+  expect(get).not.toHaveBeenCalledWith(
+    '/api/channel-setting/search',
+    expect.anything()
+  )
   expect(get).not.toHaveBeenCalledWith('/api/channel', expect.anything())
   for (const name of [
     'Uter-API',
@@ -108,7 +167,9 @@ it('lists the five channel settings channels with type and linked-model counts',
   ]) {
     expect(screen.getByRole('button', { name })).toBeVisible()
   }
-  expect(screen.getAllByRole('columnheader').map((node) => node.textContent?.trim())).toContain('Channel')
+  expect(
+    screen.getAllByRole('columnheader').map((node) => node.textContent?.trim())
+  ).toContain('Channel')
   // "gpt-4o,claude-3" has two models; an empty models string has zero.
   expect(screen.getAllByText('2')).not.toHaveLength(0)
 })
@@ -118,7 +179,9 @@ it('navigates to the model list filtered by the clicked channel', async () => {
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: '2' }))
   await vi.waitFor(() =>
-    expect(router.state.location.search).toMatchObject({ channel: ['Uter-API'] })
+    expect(router.state.location.search).toMatchObject({
+      channel: ['Uter-API'],
+    })
   )
   expect(router.state.location.pathname).toContain('/model-settings/metadata')
 })

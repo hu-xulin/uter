@@ -33,7 +33,7 @@ import {
   Info,
   Pencil,
   Wrench,
-  Timer,
+  CalendarClock,
   Trash2,
 } from '@/components/ui/hugeicon-adapter'
 import { formatTimestampToDate } from '@/lib/format'
@@ -288,7 +288,7 @@ export function useDeploymentsColumns(opts: {
               <DropdownMenuItem onClick={() => opts.onExtend(id)}>
                 {t('Extend deployment')}
                 <DropdownMenuShortcut>
-                  <Timer className='size-4' />
+                  <CalendarClock className='size-4' />
                 </DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => opts.onRename(id, currentName)}>

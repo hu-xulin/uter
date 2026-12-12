@@ -93,7 +93,9 @@ describe('model deletion', () => {
     expect(remove).toHaveBeenCalledWith('/api/model-setting/models/7', {
       params: { remove_from_channels: false, remove_pricing: false },
     })
-    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['model-setting-channels'] })
+    expect(invalidate).not.toHaveBeenCalledWith({
+      queryKey: ['model-setting-channels'],
+    })
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 
@@ -129,7 +131,9 @@ describe('model deletion', () => {
       remove_from_channels: true,
       remove_pricing: false,
     })
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['model-setting-channels'] })
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['model-setting-channels'],
+    })
   })
 
   it('disables dismissal and repeated submission while a single removal is pending', async () => {
@@ -191,7 +195,9 @@ it('lets a super administrator remove pricing independently of channel removal',
   expect(invalidate).toHaveBeenCalledWith({
     queryKey: ['model-pricing-config'],
   })
-  expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['model-setting-channels'] })
+  expect(invalidate).not.toHaveBeenCalledWith({
+    queryKey: ['model-setting-channels'],
+  })
 })
 
 it('keeps pricing removal unavailable to an ordinary administrator', () => {

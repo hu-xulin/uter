@@ -35,6 +35,7 @@ import {
   PowerOff,
   SlidersHorizontal,
   ShieldCheck,
+  UserCog,
 } from '@/components/ui/hugeicon-adapter'
 import useDialogState from '@/hooks/use-dialog'
 import { useIsSidebarModuleVisible } from '@/hooks/use-sidebar-config'
@@ -118,7 +119,10 @@ export function ProfileDropdown() {
 
           {isProfileVisible && (
             <DropdownMenuItem onClick={() => navigate({ to: '/profile' })}>
-              <SlidersHorizontal className='size-4' />
+              {/* 与侧边栏「设置」（use-sidebar-data 的 t('Settings') 项）保持同一图标，
+                  同一入口在两处不能出现两种语义。系统设置仍用 SlidersHorizontal，
+                  因为侧边栏的系统设置项本身就是该图标。 */}
+              <UserCog className='size-4' />
               {t('Settings')}
             </DropdownMenuItem>
           )}

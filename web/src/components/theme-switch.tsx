@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Check, Moon, Sun } from '@/components/ui/hugeicon-adapter'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -27,6 +26,25 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import { Check, Moon, Sun } from '@/components/ui/hugeicon-adapter'
 import { useTheme } from '@/context/theme-provider'
 import { useThemeColor } from '@/lib/theme-color'
 import { cn } from '@/lib/utils'
@@ -47,7 +65,7 @@ export function ThemeSwitch() {
 
   return (
     <DropdownMenu modal={false}>
-      <DropdownMenuTrigger render={<Button variant='ghost' size='icon'/>}>
+      <DropdownMenuTrigger render={<Button variant='ghost' size='icon' />}>
         <Sun className='size-4.5 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90' />
         <Moon className='absolute size-4.5 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0' />
         <span className='sr-only'>{t('Toggle theme')}</span>

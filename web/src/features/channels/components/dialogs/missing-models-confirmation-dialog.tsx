@@ -76,7 +76,7 @@ export function MissingModelsConfirmationDialog({
                 'The following models in the model redirect have not been added to the "Models" list and may fail during invocation due to missing available models:'
               )}
             </div>
-            <div className='rounded-md bg-destructive-soft p-2 font-mono text-xs break-all text-destructive dark:bg-destructive-soft dark:text-destructive'>
+            <div className='bg-destructive-soft text-destructive dark:bg-destructive-soft dark:text-destructive rounded-md p-2 font-mono text-xs break-all'>
               {missingModels.join(', ')}
             </div>
             <div>

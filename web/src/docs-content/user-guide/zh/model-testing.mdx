@@ -387,26 +387,26 @@ curl -i https://api.uter.ai/v1/chat/completions \
 | 检索模型 | `GET /v1/models/:model` | 查看单个模型信息 |
 | 对话 | `POST /v1/chat/completions` | 主接口，支持 stream / tools / 视觉 |
 | 文本补全 | `POST /v1/completions` | 旧版补全（部分模型支持） |
-| Responses 主入口 | `POST /v1/responses`、`GET /v1/responses/:response_id` | 同步 / 流式 / 后台模式，以及结果检索 |
+| Responses 主入口 | `POST /v1/responses`、<br />`GET /v1/responses/:response_id` | 同步 / 流式 / 后台模式，以及结果检索 |
 | Responses WebSocket | `GET /v1/responses`（WebSocket） | Responses 协议的 WebSocket 入口 |
 | Responses 压缩 | `POST /v1/responses/compact` | 压缩会话上下文 |
 | Claude 原生 | `POST /v1/messages` | 用 `x-api-key` + `anthropic-version` 鉴权；错误为 Anthropic 形状 |
-| Gemini 原生 | `GET /v1beta/models`、`POST /v1beta/models/*path` | 用 `x-goog-api-key` 或 `?key=` 鉴权；后者调用 generateContent 等原生方法 |
+| Gemini 原生 | `GET /v1beta/models`、<br />`POST /v1beta/models/*path` | 用 `x-goog-api-key` 或 `?key=` 鉴权；后者调用 generateContent 等原生方法 |
 | Gemini 兼容列表 | `GET /v1beta/openai/models` | 以 OpenAI 格式返回 Gemini 渠道模型 |
-| Gemini 兼容别名 | `POST /v1/models/*path`、`POST /v1/engines/:model/embeddings` | 走 Gemini 协议的兼容路径 |
+| Gemini 兼容别名 | `POST /v1/models/*path`、<br />`POST /v1/engines/:model/embeddings` | 走 Gemini 协议的兼容路径 |
 | 实时语音 | `GET /v1/realtime`（WebSocket） | Realtime 模式 |
 | 向量 | `POST /v1/embeddings` | 文本向量化 |
 | 旧版改图 | `POST /v1/edits` | OpenAI 兼容回退端点 |
 | 重排 | `POST /v1/rerank` | 检索重排 |
 | 内容审查 | `POST /v1/moderations` | 内容安全审查 |
-| 绘图 | `POST /v1/images/generations`、`POST /v1/images/edits` | 文生图 / 改图（由对应渠道或插件承接） |
-| 语音 | `POST /v1/audio/transcriptions`、`/translations`、`/speech` | 转写 / 翻译 / 合成 |
-| 联网检索 | `POST /v1/tools/search`、`/v1/tools/fetch`、`/v1/alpha/search` | DeepSeek 工具与 Codex 独立搜索 |
-| 视频生成（平台） | `POST /v1/video/generations`、`GET /v1/video/generations/:task_id`、`POST /v1/videos/:video_id/remix` | 提交、查询与二次创作 |
-| 视频生成（OpenAI 风格） | `POST /v1/videos`、`GET /v1/videos/:task_id`、`GET /v1/videos/:task_id/content` | 提交、查询与产物下载 |
-| 通用任务 | `POST /v1/tasks/:key`、`GET /v1/tasks/:key` | 任务插件统一入口；读路由的路径段承载 `task_id`（Gin 通配符名仍为 `key`） |
-| 任务产物 | `GET /v1/tasks/:key/artifacts`、`GET` 或 `HEAD /v1/tasks/:key/artifacts/:artifact_key/content` | 列出 / 下载产物；下载支持令牌或签名访问参数 |
-| 用量 / 订阅 | `GET /v1/dashboard/billing/usage`、`/subscription` | 累计用量与额度上限（OpenAI 兼容 shim，非支付订阅） |
+| 绘图 | `POST /v1/images/generations`、<br />`POST /v1/images/edits` | 文生图 / 改图（由对应渠道或插件承接） |
+| 语音 | `POST /v1/audio/transcriptions`、<br />`/translations`、<br />`/speech` | 转写 / 翻译 / 合成 |
+| 联网检索 | `POST /v1/tools/search`、<br />`/v1/tools/fetch`、<br />`/v1/alpha/search` | DeepSeek 工具与 Codex 独立搜索 |
+| 视频生成（平台） | `POST /v1/video/generations`、<br />`GET /v1/video/generations/:task_id`、<br />`POST /v1/videos/:video_id/remix` | 提交、查询与二次创作 |
+| 视频生成（OpenAI 风格） | `POST /v1/videos`、<br />`GET /v1/videos/:task_id`、<br />`GET /v1/videos/:task_id/content` | 提交、查询与产物下载 |
+| 通用任务 | `POST /v1/tasks/:key`、<br />`GET /v1/tasks/:key` | 任务插件统一入口；读路由的路径段承载 `task_id`（Gin 通配符名仍为 `key`） |
+| 任务产物 | `GET /v1/tasks/:key/artifacts`、<br />`GET` 或 `HEAD /v1/tasks/:key/artifacts/:artifact_key/content` | 列出 / 下载产物；下载支持令牌或签名访问参数 |
+| 用量 / 订阅 | `GET /v1/dashboard/billing/usage`、<br />`/subscription` | 累计用量与额度上限（OpenAI 兼容 shim，非支付订阅） |
 
 > 以上为当前服务端注册的公开接口。`/dashboard/billing/*` 也支持省略 `/v1` 前缀。具体某个模型支持哪些端点，以定价页 `/pricing` 的模型详情为准。
 

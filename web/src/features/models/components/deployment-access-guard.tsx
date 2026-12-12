@@ -17,6 +17,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useNavigate } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import {
   AlertCircle,
   CheckCircle2,
@@ -26,11 +31,6 @@ import {
   SlidersHorizontal,
   WifiOff,
 } from '@/components/ui/hugeicon-adapter'
-import type { ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
-
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 type LoadingPhase = 'idle' | 'settings' | 'connection' | 'done'
@@ -75,9 +75,7 @@ function LoadingStep({
         <LoaderCircle className='text-primary size-4.5 animate-spin' />
       )}
       {status === 'done' && <CheckCircle2 className='text-success size-4' />}
-      {status === 'pending' && (
-        <Circle className='size-4.5 text-fg-tertiary' />
-      )}
+      {status === 'pending' && <Circle className='text-fg-tertiary size-4.5' />}
       <span
         className={cn(
           'text-sm',
@@ -141,8 +139,8 @@ export function DeploymentAccessGuard({
     return (
       <div className='mx-auto mt-8 max-w-md'>
         <div className='text-center'>
-          <div className='mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-warning-soft dark:bg-warning-soft/20'>
-            <Server className='h-8 w-8 text-warning dark:text-warning' />
+          <div className='bg-warning-soft dark:bg-warning-soft/20 mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl'>
+            <Server className='text-warning dark:text-warning h-8 w-8' />
           </div>
           <h3 className='mb-6 text-xl font-semibold'>
             {t('Model deployment service is disabled')}
@@ -172,8 +170,8 @@ export function DeploymentAccessGuard({
     return (
       <div className='mx-auto mt-8 max-w-md'>
         <div className='text-center'>
-          <div className='mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-destructive-soft dark:bg-destructive-soft/20'>
-            <WifiOff className='h-8 w-8 text-destructive dark:text-destructive' />
+          <div className='bg-destructive-soft dark:bg-destructive-soft/20 mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl'>
+            <WifiOff className='text-destructive dark:text-destructive h-8 w-8' />
           </div>
           <h3 className='mb-6 text-xl font-semibold'>
             {t('Connection failed')}
@@ -199,5 +197,5 @@ export function DeploymentAccessGuard({
     )
   }
 
-  return <>{children}</>
+  return children
 }

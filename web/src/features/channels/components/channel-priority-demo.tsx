@@ -16,13 +16,31 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { GripVertical, MousePointer2 } from '@/components/ui/hugeicon-adapter'
 import { motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { DataTableViewMode } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import { GripVertical, MousePointer2 } from '@/components/ui/hugeicon-adapter'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
@@ -185,10 +203,7 @@ export function ChannelPriorityDemo(props: {
                 target && !same && 'border-warning',
                 lifted && 'bg-background z-10 ds-elevation-3',
                 lifted && same && 'border-primary',
-                name === 'C' &&
-                  !same &&
-                  (lifted || reached) &&
-                  'border-warning'
+                name === 'C' && !same && (lifted || reached) && 'border-warning'
               )}
             >
               {target && (
@@ -250,10 +265,7 @@ export function ChannelPriorityDemo(props: {
           )
         })}
       </ol>
-      <p
-        role='status'
-        className='text-muted-foreground mt-3 min-h-5 text-sm'
-      >
+      <p role='status' className='text-muted-foreground mt-3 min-h-5 text-sm'>
         {instruction}
       </p>
     </div>

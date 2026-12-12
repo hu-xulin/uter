@@ -431,7 +431,9 @@ describe('metadata editing', () => {
     expect(
       get.mock.calls.some(([url]) => String(url).startsWith('/api/option'))
     ).toBe(false)
-    expect(put.mock.calls.every(([url]) => url === '/api/model-setting/models/')).toBe(true)
+    expect(
+      put.mock.calls.every(([url]) => url === '/api/model-setting/models/')
+    ).toBe(true)
     expect(put.mock.calls[0][1]).toMatchObject({
       description: 'Updated metadata',
       icon: '',

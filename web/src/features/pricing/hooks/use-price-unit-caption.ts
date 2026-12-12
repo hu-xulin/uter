@@ -31,9 +31,7 @@ import type { TokenUnit } from '../types'
  * prints it as the cell footnote, so both must derive from the same key and the
  * same currency resolution — otherwise the header and the cells would drift.
  */
-export function usePriceUnitCaption(
-  tokenUnit: TokenUnit = DEFAULT_TOKEN_UNIT
-) {
+export function usePriceUnitCaption(tokenUnit: TokenUnit = DEFAULT_TOKEN_UNIT) {
   const { t } = useTranslation()
   const currency = useSystemConfigStore((state) => state.config.currency)
   const currencyLabel =

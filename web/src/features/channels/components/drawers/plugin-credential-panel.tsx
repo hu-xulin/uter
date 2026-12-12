@@ -25,7 +25,12 @@ import { ErrorState } from '@/components/error-state'
 import { LoadingState } from '@/components/loading-state'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { Key, PowerOff, UserPlus } from '@/components/ui/hugeicon-adapter'
+import {
+  ArrowLeftRight,
+  Key,
+  SignInIcon,
+  UserPlus,
+} from '@/components/ui/hugeicon-adapter'
 import {
   Item,
   ItemActions,
@@ -85,7 +90,9 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
   // A single-key channel replaces its account, or adds one and becomes a
   // multi-key channel.
   const canSwitch = loggedIn && !props.multiKey
-  const LoginIcon = loggedIn ? UserPlus : PowerOff
+  // 未登录是「登录」（走进门），已登录是「添加账户」（加人）。
+  // 这里原来用 PowerOff，按钮看起来像退出登录。
+  const LoginIcon = loggedIn ? UserPlus : SignInIcon
 
   let list
   if (query.isPending) {
@@ -148,7 +155,8 @@ export function PluginCredentialPanel(props: PluginCredentialPanelProps) {
               disabled={props.disabled}
               onClick={() => props.onLogin(null)}
             >
-              <PowerOff data-icon='inline-start' />
+              {/* 切换账户=换一个账号（双向箭头），不是关机/退出。 */}
+              <ArrowLeftRight data-icon='inline-start' />
               {t('Switch account')}
             </Button>
           )}

@@ -28,10 +28,7 @@ import {
   remapPricingRowsForPreview,
 } from '../model-mapping-validation'
 
-function groupedRow(
-  group: string,
-  version: string
-): ChannelModelPricingRecord {
+function groupedRow(group: string, version: string): ChannelModelPricingRecord {
   return {
     channel_id: 65,
     model_name: 'claude-fable-5',
@@ -74,21 +71,17 @@ test('重定向别名预览保留同模型的所有上游分组价格行', () =>
   ]
   const mapping = '{"claude-fable-5-alias":"claude-fable-5"}'
 
-  const preview = remapPricingRowsForPreview(
-    rows,
-    mapping,
-    ['claude-fable-5-alias']
-  )
+  const preview = remapPricingRowsForPreview(rows, mapping, [
+    'claude-fable-5-alias',
+  ])
   expect(preview.map((row) => [row.model_name, row.upstream_group])).toEqual([
     ['claude-fable-5-alias', 'claude'],
     ['claude-fable-5-alias', 'claude-aws'],
   ])
 
-  const visible = filterPricingRowsToPublishedAliases(
-    rows,
-    mapping,
-    ['claude-fable-5-alias']
-  )
+  const visible = filterPricingRowsToPublishedAliases(rows, mapping, [
+    'claude-fable-5-alias',
+  ])
   expect(visible.map((row) => [row.model_name, row.upstream_group])).toEqual([
     ['claude-fable-5-alias', 'claude'],
     ['claude-fable-5-alias', 'claude-aws'],

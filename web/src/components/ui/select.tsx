@@ -19,9 +19,14 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import { Select as SelectPrimitive } from '@base-ui/react/select'
-import { Check, ChevronDown, ChevronsUpDown, ChevronUp } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 
+import {
+  Check,
+  ChevronDown,
+  ChevronsUpDown,
+  ChevronUp,
+} from '@/components/ui/hugeicon-adapter'
 import { usePortalContainer } from '@/components/ui/portal-container'
 import { useMediaQuery } from '@/hooks'
 import { cn } from '@/lib/utils'

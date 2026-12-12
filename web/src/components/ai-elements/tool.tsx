@@ -19,14 +19,6 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import type { ToolUIPart } from 'ai'
-import {
-  CheckCircleIcon,
-  ChevronDownIcon,
-  CircleIcon,
-  ClockIcon,
-  WrenchIcon,
-  XCircleIcon,
-} from '@/components/ui/hugeicon-adapter'
 import { type ComponentProps, isValidElement, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -36,6 +28,14 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import {
+  CheckCircleIcon,
+  ChevronDownIcon,
+  CircleIcon,
+  ClockIcon,
+  WrenchIcon,
+  XCircleIcon,
+} from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 import { CodeBlock } from './code-block'

@@ -457,9 +457,9 @@ describe('渠道官方秒价优先于远程 preset', () => {
     expect(screen.getByText('$0.14（1080p）')).toBeTruthy()
     // 官方价逐档展示，且用后端的权威 USD 值，不是单档也不是 preset 的 0.9。
     // 档位 label 复用优特行的同档 label，保证两行档位名对齐。
-    expect(
-      screen.getAllByText('$0.14（720P）').length
-    ).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('$0.14（720P）').length).toBeGreaterThanOrEqual(
+      1
+    )
     expect(screen.getByText('$0.24（1080p）')).toBeTruthy()
     // 每档倍率 0.081081/0.135135 = 0.6（折扣），不再出现错误的 x1.07。
     expect(screen.queryByText('x1.07')).toBeNull()

@@ -45,7 +45,11 @@ describe('applyFaviconToDom', () => {
   test('refreshes only the .ico fallback and keeps vector/PNG declarations', () => {
     addIconLink('icon', 'image/svg+xml', '/favicon.svg?v=12')
     addIconLink('alternate icon', 'image/png', '/favicon.png?v=12')
-    const ico = addIconLink('alternate icon', 'image/x-icon', '/favicon-legacy.ico?v=11')
+    const ico = addIconLink(
+      'alternate icon',
+      'image/x-icon',
+      '/favicon-legacy.ico?v=11'
+    )
 
     applyFaviconToDom('/favicon-legacy.ico?v=12')
 
@@ -54,9 +58,7 @@ describe('applyFaviconToDom', () => {
     expect(new URL(ico.href).pathname + new URL(ico.href).search).toBe(
       '/favicon-legacy.ico?v=12'
     )
-    expect(
-      document.querySelectorAll('link[rel~="icon"]')
-    ).toHaveLength(3)
+    expect(document.querySelectorAll('link[rel~="icon"]')).toHaveLength(3)
   })
 
   test('creates an .ico fallback when none exists without dropping other icons', () => {
@@ -75,15 +77,17 @@ describe('applyFaviconToDom', () => {
   })
 
   test('is a no-op when the .ico already points at the target URL', () => {
-    const ico = addIconLink('alternate icon', 'image/x-icon', '/favicon-legacy.ico?v=12')
+    const ico = addIconLink(
+      'alternate icon',
+      'image/x-icon',
+      '/favicon-legacy.ico?v=12'
+    )
 
     applyFaviconToDom('/favicon-legacy.ico?v=12')
 
     expect(new URL(ico.href).pathname + new URL(ico.href).search).toBe(
       '/favicon-legacy.ico?v=12'
     )
-    expect(
-      document.querySelectorAll('link[rel~="icon"]')
-    ).toHaveLength(1)
+    expect(document.querySelectorAll('link[rel~="icon"]')).toHaveLength(1)
   })
 })

@@ -17,6 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { ColumnDef } from '@tanstack/react-table'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { StatusBadge } from '@/components/status-badge'
 import {
   Blend,
   FileText,
@@ -35,10 +39,6 @@ import {
   ZoomIn,
   type LucideIcon,
 } from '@/components/ui/hugeicon-adapter'
-import { useState } from 'react'
-import { useTranslation } from 'react-i18next'
-
-import { StatusBadge } from '@/components/status-badge'
 import { formatTimestampToDate } from '@/lib/format'
 
 import { MJ_TASK_TYPES } from '../../constants'

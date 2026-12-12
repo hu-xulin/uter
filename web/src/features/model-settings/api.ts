@@ -32,6 +32,7 @@ import type {
   PreviewUpstreamDiffResponse,
   MissingModelsResponse,
   PrefillGroupsResponse,
+  ModelSquareUsageResponse,
   SyncLocale,
   SyncSource,
   MetadataSyncRequest,
@@ -104,7 +105,10 @@ export async function updateModelStatus(
   id: number,
   status: number
 ): Promise<{ success: boolean; message?: string }> {
-  const res = await api.put('/api/model-setting/models/?status_only=true', { id, status })
+  const res = await api.put('/api/model-setting/models/?status_only=true', {
+    id,
+    status,
+  })
   return res.data
 }
 
@@ -161,7 +165,9 @@ export async function searchVendors(params: {
   if (params.includeDefault) {
     query.include_default = 'true'
   }
-  const res = await api.get('/api/model-setting/vendors/search', { params: query })
+  const res = await api.get('/api/model-setting/vendors/search', {
+    params: query,
+  })
   return res.data
 }
 
@@ -252,6 +258,27 @@ export async function previewUpstreamDiff(params?: {
  */
 export async function getMissingModels(): Promise<MissingModelsResponse> {
   const res = await api.get('/api/model-setting/models/missing')
+  return res.data
+}
+
+/**
+ * Model square usage ranking, used by the model square order dialog. The
+ * endpoint is a system-wide read, so both model pages call the same URL.
+ */
+export async function getModelSquareUsage(
+  days: number
+): Promise<ModelSquareUsageResponse> {
+  const res = await api.get('/api/models/square_usage', { params: { days } })
+  return res.data
+}
+
+/**
+ * Delete one vendor.
+ */
+export async function deleteVendor(
+  id: number
+): Promise<{ success: boolean; message?: string }> {
+  const res = await api.delete(`/api/vendors/${id}`)
   return res.data
 }
 
@@ -432,7 +459,9 @@ export async function listDeploymentContainers(
     containers?: Array<Record<string, unknown>>
   }
 }> {
-  const res = await api.get(`/api/model-setting/deployments/${deploymentId}/containers`)
+  const res = await api.get(
+    `/api/model-setting/deployments/${deploymentId}/containers`
+  )
   return res.data
 }
 
@@ -462,7 +491,10 @@ export async function getDeploymentLogs(
     end_time?: string
   }
 ): Promise<{ success: boolean; message?: string; data?: string }> {
-  const res = await api.get(`/api/model-setting/deployments/${deploymentId}/logs`, { params })
+  const res = await api.get(
+    `/api/model-setting/deployments/${deploymentId}/logs`,
+    { params }
+  )
   return res.data
 }
 
@@ -487,7 +519,10 @@ export async function getAvailableReplicas(params: {
   success: boolean
   data?: { replicas?: Array<Record<string, unknown>> }
 }> {
-  const res = await api.get('/api/model-setting/deployments/available-replicas', { params })
+  const res = await api.get(
+    '/api/model-setting/deployments/available-replicas',
+    { params }
+  )
   return res.data
 }
 
@@ -530,7 +565,10 @@ export async function estimatePrice(params: {
     hardware_qty: gpus,
   }
 
-  const res = await api.post('/api/model-setting/deployments/price-estimation', payload)
+  const res = await api.post(
+    '/api/model-setting/deployments/price-estimation',
+    payload
+  )
   return res.data
 }
 
@@ -605,7 +643,9 @@ export async function updateDeploymentName(
   message?: string
   data?: Record<string, unknown>
 }> {
-  const res = await api.put(`/api/model-setting/deployments/${id}/name`, { name })
+  const res = await api.put(`/api/model-setting/deployments/${id}/name`, {
+    name,
+  })
   return res.data
 }
 

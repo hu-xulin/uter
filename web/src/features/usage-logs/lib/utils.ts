@@ -103,9 +103,10 @@ function timestampToSeconds(ms: number): number {
  * 因此这里统一换算成秒，不保留毫秒口径——历史上绘图日志单独传毫秒，
  * 会让 `submit_time >= 1.7e12` 恒为假，列表永远为空。
  */
-function buildTimeRangeParams(
-  searchParams: Record<string, unknown>
-): { start_timestamp?: number; end_timestamp?: number } {
+function buildTimeRangeParams(searchParams: Record<string, unknown>): {
+  start_timestamp?: number
+  end_timestamp?: number
+} {
   const hasTimeParams = searchParams.startTime ?? searchParams.endTime
   const defaultTimeRange = !hasTimeParams ? getDefaultTimeRange() : null
 

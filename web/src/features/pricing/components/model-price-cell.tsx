@@ -23,8 +23,8 @@ import { cn } from '@/lib/utils'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
 import { useBillingTime } from '../hooks/use-billing-time'
-import { usePricingComparisonResult } from '../hooks/use-pricing-comparison-hooks'
 import { usePriceUnitCaption } from '../hooks/use-price-unit-caption'
+import { usePricingComparisonResult } from '../hooks/use-pricing-comparison-hooks'
 import {
   backendDiscountPercent,
   backendMarkupText,
@@ -269,7 +269,9 @@ export function ModelPriceCell(props: {
           <span className='text-sm font-semibold tabular-nums'>
             {t('{{price}} / second', { price: fmt(perSecondPrice) })}
           </span>
-          <span className='text-muted-foreground text-sm'>{t('Pricing short original')}</span>
+          <span className='text-muted-foreground text-sm'>
+            {t('Pricing short original')}
+          </span>
           <span className='text-muted-foreground text-sm tabular-nums'>
             {typeof officialPerSecond === 'number'
               ? t('{{price}} / second', { price: fmt(officialPerSecond) })
@@ -366,9 +368,7 @@ export function ModelPriceCell(props: {
     if (providerCaption) captionExtras.push(providerCaption)
     if (unconfiguredCaption) captionExtras.push(unconfiguredCaption)
     if (dynamic.tierCount > 1) {
-      captionExtras.push(
-        t('{{count}} tiers', { count: dynamic.tierCount })
-      )
+      captionExtras.push(t('{{count}} tiers', { count: dynamic.tierCount }))
     }
   } else {
     if (isUnconfiguredTaskUsageModel(props.model)) {
@@ -489,9 +489,7 @@ export function ModelPriceCell(props: {
     .join(' · ')
   // With the unit moved into the column header the cell keeps only the extras;
   // when there are none the footnote disappears entirely.
-  const footnote = options.unitInHeader
-    ? captionExtras.join(' · ')
-    : caption
+  const footnote = options.unitInHeader ? captionExtras.join(' · ') : caption
   const officialByVar = options.officialPricesByVariable
   const hasPresetOfficial =
     Boolean(officialByVar) &&
@@ -508,9 +506,7 @@ export function ModelPriceCell(props: {
       : '—'
 
   const renderUterMetrics = () => (
-    <span
-      className={metrics.length > 1 ? 'grid grid-cols-2 gap-x-4' : 'grid'}
-    >
+    <span className={metrics.length > 1 ? 'grid grid-cols-2 gap-x-4' : 'grid'}>
       {metrics.map((metric) => (
         <span
           key={metric.label}

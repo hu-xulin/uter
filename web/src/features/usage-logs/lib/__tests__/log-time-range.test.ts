@@ -64,8 +64,19 @@ describe('log time range params', () => {
 
   it('keeps millisecond inputs out of every category', () => {
     for (const build of [
-      () => buildBaseParams({ page: 1, pageSize: 20, searchParams: { startTime: startMs } }),
-      () => buildApiParams({ page: 1, pageSize: 20, searchParams: { startTime: startMs }, isAdmin: true }),
+      () =>
+        buildBaseParams({
+          page: 1,
+          pageSize: 20,
+          searchParams: { startTime: startMs },
+        }),
+      () =>
+        buildApiParams({
+          page: 1,
+          pageSize: 20,
+          searchParams: { startTime: startMs },
+          isAdmin: true,
+        }),
     ]) {
       const params = build()
       expect(params.start_timestamp).toBeLessThan(1e11)

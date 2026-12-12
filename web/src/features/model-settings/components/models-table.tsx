@@ -23,11 +23,11 @@ import { useTranslation } from 'react-i18next'
 
 import { DataTablePage, useDataTable } from '@/components/data-table'
 import { ErrorState } from '@/components/error-state'
-import { getChannels } from '@/features/shared/channels-api'
 import {
   useModelPricing,
   useOfficialPricingReference,
 } from '@/features/model-pricing/api'
+import { getChannels } from '@/features/shared/channels-api'
 import { useMediaQuery } from '@/hooks'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import {

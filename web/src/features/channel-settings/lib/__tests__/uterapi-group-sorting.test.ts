@@ -179,9 +179,9 @@ describe('filterUterapiGroupSlotsForChannelType', () => {
     expect(
       filterUterapiGroupSlotsForChannelType(slots, CHANNEL_TYPE_UTER_ROUTE)
     ).toHaveLength(slots.length)
-    expect(filterUterapiGroupSlotsForChannelType(slots, undefined)).toHaveLength(
-      slots.length
-    )
+    expect(
+      filterUterapiGroupSlotsForChannelType(slots, undefined)
+    ).toHaveLength(slots.length)
   })
 
   test('does not mutate the input list', () => {

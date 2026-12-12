@@ -17,19 +17,19 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import type { TFunction } from 'i18next'
+
 import {
   Box,
-  Browser,
   CreditCard,
-  Layout,
-  Puzzle,
+  Globe2,
+  ListChecks,
+  LockKeyhole,
+  Note01Icon,
+  Presentation,
   Server,
-  Shield,
   ShieldAlert,
-  Target,
   Wrench,
 } from '@/components/ui/hugeicon-adapter'
-
 import { getAuthSectionNavItems } from '@/features/system-settings/auth/section-registry.tsx'
 import { getBillingSectionNavItems } from '@/features/system-settings/billing/section-registry.tsx'
 import { getChannelSectionNavItems } from '@/features/system-settings/channels/section-registry.tsx'
@@ -39,6 +39,7 @@ import { getOperationsSectionNavItems } from '@/features/system-settings/operati
 import { getPolicySectionNavItems } from '@/features/system-settings/request-policies/section-registry'
 import { getSecuritySectionNavItems } from '@/features/system-settings/security/section-registry.tsx'
 import { getSiteSectionNavItems } from '@/features/system-settings/site/section-registry.tsx'
+import { ROLE } from '@/lib/roles'
 
 import type { NavGroup, SidebarView } from '../types'
 
@@ -60,28 +61,37 @@ function getSystemSettingsNavGroups(t: TFunction): NavGroup[] {
       title: t('System Administration'),
       items: [
         {
+          // 站点与品牌=站点本体（Globe）。适配层的 Palette 实际映射为取色滴管，
+          // 表达的是「取色」而不是「站点/品牌」。
           title: t('Site & Branding'),
-          icon: Browser,
+          icon: Globe2,
           items: getSiteSectionNavItems(t),
+          requiredRole: ROLE.SUPER_ADMIN,
         },
         {
+          // 身份验证=钥匙锁孔（LockKey），比裸钥匙更能表达「凭据 + 保护」，
+          // 的盾牌语义重复。
           title: t('Authentication'),
-          icon: Shield,
+          icon: LockKeyhole,
           items: getAuthSectionNavItems(t),
+          requiredRole: ROLE.SUPER_ADMIN,
         },
         {
           title: t('Billing & Payment'),
           icon: CreditCard,
           items: getBillingSectionNavItems(t),
+          requiredRole: ROLE.SUPER_ADMIN,
         },
         {
+          // 渠道管理=服务器栈（ServerStack01），强调「接入了哪些上游实例」；
+          // 主侧边栏「渠道」仍用 Route（路由走向），两者刻意区分。
           title: t('Channel Management'),
           icon: Server,
           items: [
             // Channel Settings is the first entry under Channel Management.
-            // It holds the shared provider credentials that the per-provider
-            // pages below read from when they prefill a new channel, so it is
-            // reached before those pages rather than living at the top level.
+            // It lists the brand channels themselves; the per-provider pages
+            // below hold the shared credentials those channels are created
+            // from, so both belong here.
             {
               title: t('Channel Settings'),
               url: '/system-settings/channel-settings',
@@ -93,8 +103,9 @@ function getSystemSettingsNavGroups(t: TFunction): NavGroup[] {
           title: t('Model management'),
           icon: Box,
           items: [
-            // Model Settings is the first entry under Model management so the
-            // model catalog stays next to its global configuration sections.
+            // Model Settings lists the brand model catalog. The sections below
+            // are the catalog's global configuration (pass-through, per-vendor
+            // rules, deployment), which is a different surface.
             {
               title: t('Model Settings'),
               url: '/system-settings/model-settings',
@@ -103,29 +114,38 @@ function getSystemSettingsNavGroups(t: TFunction): NavGroup[] {
           ],
         },
         {
+          // 请求策略=一组规则清单（ListChecks）；Target 是靶心，不表达策略。
           title: t('Request policies'),
-          icon: Target,
+          icon: ListChecks,
           items: getPolicySectionNavItems(t),
+          requiredRole: ROLE.SUPER_ADMIN,
         },
         {
           title: t('Security & Limits'),
           icon: ShieldAlert,
           items: getSecuritySectionNavItems(t),
+          requiredRole: ROLE.SUPER_ADMIN,
         },
         {
+          // 管理内容=文字条目（Note01），比通用文件图标更像「可编辑内容」。
           title: t('Console Content'),
-          icon: Layout,
+          icon: Note01Icon,
           items: getContentSectionNavItems(t),
+          requiredRole: ROLE.SUPER_ADMIN,
         },
         {
           title: t('Operations Management'),
           icon: Wrench,
           items: getOperationsSectionNavItems(t),
+          requiredRole: ROLE.SUPER_ADMIN,
         },
         {
+          // 产品原型=演示画板（Presentation01），表达「可展示的原型」。此前
+          // 为试管，表达的是「实验」；Puzzle 已用于「插件」，都不表达原型。
           title: t('Product Prototypes'),
-          icon: Puzzle,
+          icon: Presentation,
           url: PRODUCT_PROTOTYPE_URL,
+          requiredRole: ROLE.SUPER_ADMIN,
         },
       ],
     },

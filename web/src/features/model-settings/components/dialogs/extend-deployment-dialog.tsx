@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { Dialog } from '@/components/dialog'
 import { Button } from '@/components/ui/button'
+import { LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -102,7 +102,12 @@ export function ExtendDeploymentDialog({
     isLoading: isLoadingPrice,
     isFetching: isFetchingPrice,
   } = useQuery({
-    queryKey: ['model-setting-deployment-extend-price', deploymentId, hours, priceParams],
+    queryKey: [
+      'model-setting-deployment-extend-price',
+      deploymentId,
+      hours,
+      priceParams,
+    ],
     queryFn: async () =>
       requireServerSuccess(
         await (priceParams
@@ -158,7 +163,10 @@ export function ExtendDeploymentDialog({
         // 与本弹窗读取的 deployment-details-for-extend 对齐，否则保存成功后
         // 重开仍读到旧快照（"保存了却没回显"）。
         queryClient.invalidateQueries({
-          queryKey: ['model-setting-deployment-details-for-extend', deploymentId],
+          queryKey: [
+            'model-setting-deployment-details-for-extend',
+            deploymentId,
+          ],
         })
         onOpenChange(false)
         return

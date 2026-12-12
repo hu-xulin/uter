@@ -671,7 +671,9 @@ export function filterUterapiGroupSlotsForChannelType<
   // `Codex Pro` / `Claude-kiro`。任一处出现家族词即归属该家族；其他家族
   // （DeepSeek / Gemini / 生图 / Grok）都不含这些词，天然被排除。
   const keyword = family === 'Codex' ? /\bcodex\b/i : /\bclaude\b/i
-  return slots.filter((slot) => keyword.test(`${slot.label} ${slot.group ?? ''}`))
+  return slots.filter((slot) =>
+    keyword.test(`${slot.label} ${slot.group ?? ''}`)
+  )
 }
 
 /**
@@ -692,7 +694,9 @@ export function resolveUterapiPreviewGroup(
 ): string {
   const candidates = [activeGroupName, credentialSlots[0]?.groupName]
   for (const candidate of candidates) {
-    const key = groupSlots.find((slot) => slot.name === candidate)?.group?.trim()
+    const key = groupSlots
+      .find((slot) => slot.name === candidate)
+      ?.group?.trim()
     if (key) return key
   }
   return ''

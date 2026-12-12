@@ -41,6 +41,8 @@ function tokenItem() {
     channel_id: 7,
     model_name: 'router-model',
     provider: 'uterroute',
+    region: '',
+    deployment_id: '',
     currency: 'USD',
     pricing_status: 'configured',
     pricing_source: 'uterroute-official',
@@ -49,6 +51,7 @@ function tokenItem() {
     fetched_at: 1,
     updated_at: 2,
     stale: false,
+    fetched_age_hours: 0,
     official: {
       currency: 'USD',
       unit: 'per_1m_token',
@@ -84,7 +87,7 @@ function tokenItem() {
       source: 'uterroute-expression',
     },
     internal: {
-      mode: 'tiered_expr',
+      mode: 'tiered_expr' as const,
       billing_expr: 'tier("base", p * 3 + c * 15)',
       tiers: [
         {
@@ -131,9 +134,10 @@ test('确认区块逐模型展示六列价格与倍率折扣', async () => {
   expect(screen.getByText('$2.0000 / $10.0000')).toBeVisible()
   expect(screen.getByText('$5.0000 / $25.0000')).toBeVisible()
   expect(screen.getByText('$3.0000 / $15.0000')).toBeVisible()
-  // 渠道折扣 = ④/② = 2/4；优特折扣 = 优特售价/③ = 3/5。
-  expect(screen.getByText('x0.5 / x0.5')).toBeVisible()
-  expect(screen.getByText('x0.6 / x0.6')).toBeVisible()
+  // 渠道折扣与优特折扣都只显示一个倍率，避免同值重复：
+  // 渠道折扣 = ④/② = 2/4 = x0.5；优特折扣 = 优特售价/③ = 3/5 = x0.6。
+  expect(screen.getByText('x0.5')).toBeVisible()
+  expect(screen.getByText('x0.6')).toBeVisible()
   // 2/4、3/5 均为合法折扣：复核状态为正确。
   expect(screen.getByText('Correct')).toBeVisible()
 })
@@ -224,6 +228,21 @@ test('创建态 channelId=0 仍展示完整表头且不请求价格', () => {
   for (const header of REVIEW_HEADERS) {
     expect(screen.getByText(header)).toBeVisible()
   }
+  expect(get).not.toHaveBeenCalled()
+})
+
+test('创建态 channelId=0 用只读预览行渲染价格复核', () => {
+  const get = vi.spyOn(api, 'get')
+  renderTable({
+    channelId: 0,
+    models: ['router-model'],
+    previewItems: [tokenItem()],
+  })
+
+  expect(screen.getByText('router-model')).toBeVisible()
+  expect(screen.getByText('$4.0000 / $20.0000')).toBeVisible()
+  expect(screen.getByText('$2.0000 / $10.0000')).toBeVisible()
+  expect(screen.getByText('Correct')).toBeVisible()
   expect(get).not.toHaveBeenCalled()
 })
 

@@ -17,12 +17,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Link, createFileRoute, redirect } from '@tanstack/react-router'
-import { LoaderCircle, MessageCircleWarning, ShieldCheck } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import {
+  LoaderCircle,
+  MessageCircleWarning,
+  ShieldCheck,
+} from '@/components/ui/hugeicon-adapter'
 import { Heading } from '@/design-system'
 import { ChatKeyDialog } from '@/features/chat/components/chat-key-dialog'
 import {
@@ -94,7 +98,7 @@ function ChatRouteComponent() {
             {t('The requested chat preset does not exist or has been removed.')}
           </p>
         </div>
-        <Button variant='outline' render={<Link to='/dashboard'/>}>
+        <Button variant='outline' render={<Link to='/dashboard' />}>
           {t('Return to dashboard')}
         </Button>
       </div>
@@ -116,7 +120,7 @@ function ChatRouteComponent() {
             )}
           </p>
         </div>
-        <Button variant='outline' render={<Link to='/dashboard'/>}>
+        <Button variant='outline' render={<Link to='/dashboard' />}>
           {t('Return to dashboard')}
         </Button>
       </div>

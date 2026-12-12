@@ -326,7 +326,9 @@ it.each(['default', 'unset'] as const)(
       data: {
         success: true,
         data:
-          url === '/api/channel-setting/models_enabled' ? ['example-model'] : [],
+          url === '/api/channel-setting/models_enabled'
+            ? ['example-model']
+            : [],
         vendors: [],
       },
     }))

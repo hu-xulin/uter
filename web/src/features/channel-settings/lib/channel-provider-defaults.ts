@@ -47,7 +47,7 @@ export type ProviderDefaults = {
   /** 控制台登录用户名。 */
   username: string
   /**
-   * 按上游计费分组排序后的凭证分组默认值。Uter-API 家族可能有多组，
+   * 按上游计费分组排序后的凭证分组默认值。优特-API / 优特-Claude / 优特-GPT 各有自己的多组目录，
    * 其余托管渠道只有一个默认分组（groupName 为空）。
    */
   groups: ProviderCredentialGroupDefault[]
@@ -118,7 +118,8 @@ export function computeProviderDefaults(
         groupName: candidate.name,
         keySource: findSavedKeySourceForGroupWithFallback(
           sources,
-          candidate.group
+          candidate.group,
+          candidate.name
         ),
       })
     }

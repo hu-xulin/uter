@@ -44,15 +44,15 @@ export type ChannelProviderConnection = {
 
 /**
  * 五个托管渠道到 System Settings → Channels 分区的映射（与后端
- * applyChannelProviderCredentials / UterAPIFamilyChannelProviderCredentials
+ * applyChannelProviderCredentials / 各渠道独立的 ChannelProviderCredentials
  * 严格一致）：
  *   Uter-Router (1002)      → featured
  *   Uter-API (1001)         → subscription
  *   Uter-Claude (1003)      → uterclaude
  *   Uter-GPT (1004)         → utergpt
  *   Uter-Bailian (1005)     → uterbailian
- * Uter-API 家族三个品牌共用 {kind:'uterapi'} target，必须按 type 二次区分，
- * 否则 1003/1004 会误读 subscription（优特-API）的密钥与 API 地址。
+ * 优特-API / 优特-Claude / 优特-GPT 的 target kind 都是 'uterapi'，必须按 type
+ * 二次区分到各自系统设置分区，否则 1003/1004 会误读 subscription（优特-API）的密钥与 API 地址。
  * 旧 Alibaba Bailian (17) 已回归 new-api 逻辑，不再有凭证分组。
  */
 /**
@@ -235,17 +235,26 @@ export function findProviderAPIKeySourceForGroup(
 /**
  * 判断「留空复用已存密钥」是否可放行时使用的来源解析。
  *
- * 后端 UterAPIFamilyChannelProviderCredentials 在没有任何分组槽位时会把
+ * 后端各渠道独立凭据解析器在没有任何分组槽位时会把
  * 顶层 api_key 当作所有分组的兜底来源；前端校验必须与该契约一致，否则
  * 明明有已存密钥却被误判缺密钥。只要存在任何带分组的槽位，就只按分组
  * 精确匹配，绝不拿其他分组或顶层旧密钥兜底。
  */
 export function findSavedKeySourceForGroupWithFallback(
   sources: ProviderAPIKeySource[],
-  group: string
+  group: string,
+  groupName = ''
 ): ProviderAPIKeySource | null {
-  const exact = findProviderAPIKeySourceForGroup(sources, group)
+  if (!group && !groupName) return null
+  // 系统设置槽位保存的是运营看到的分组显示名（如 Claude Code · 经济），
+  // 上游目录用的是计费 key（如 Claude-kiro）。两种身份都必须能匹配，否则
+  // 明明有槽位密钥也会被误判缺密钥。
+  const exact = sources.find(
+    (source) =>
+      (Boolean(group) && source.group === group) ||
+      (Boolean(groupName) && source.group === groupName)
+  )
   if (exact) return exact
-  if (!group || sources.some((source) => Boolean(source.group))) return null
+  if (sources.some((source) => Boolean(source.group))) return null
   return sources.find((source) => !source.group) ?? null
 }

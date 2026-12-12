@@ -327,6 +327,24 @@ export interface PrefillGroupsResponse {
   data?: PrefillGroup[]
 }
 
+/**
+ * One model's usage ranking, as shown by the model square order dialog.
+ */
+export type ModelSquareUsage = {
+  model_name: string
+  icon?: string
+  vendor_name?: string
+  vendor_icon?: string
+  requests: number
+  tokens: number
+}
+
+export interface ModelSquareUsageResponse {
+  success: boolean
+  message?: string
+  data?: ModelSquareUsage[]
+}
+
 // ============================================================================
 // Form Data Types
 // ============================================================================
@@ -392,7 +410,11 @@ export type SyncSource = 'official'
 /**
  * Model tab type
  */
-export type ModelTabCategory = 'metadata' | 'vendors' | 'channels'
+export type ModelTabCategory =
+  | 'metadata'
+  | 'vendors'
+  | 'deployments'
+  | 'channels'
 
 /**
  * Deployment entity from API

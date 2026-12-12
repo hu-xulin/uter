@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useNavigate } from '@tanstack/react-router'
-import { Search } from '@/components/ui/hugeicon-adapter'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -30,6 +29,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
+import { Search } from '@/components/ui/hugeicon-adapter'
 import { resolveDocsLocaleCode, type DocsLocaleCode } from '@/lib/docs-link'
 
 import {

@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useNavigate } from '@tanstack/react-router'
-import { ArrowRight, ChevronRight, Laptop, Moon, Sun } from '@/components/ui/hugeicon-adapter'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -31,6 +30,13 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command'
+import {
+  ArrowRight,
+  ChevronRight,
+  Laptop,
+  Moon,
+  Sun,
+} from '@/components/ui/hugeicon-adapter'
 import { useSearch } from '@/context/search-provider'
 import { useTheme } from '@/context/theme-provider'
 import { useSidebarView } from '@/hooks/use-sidebar-view'

@@ -18,8 +18,8 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, test } from 'vitest'
 
-import { reviewPricingRow } from '../price-review'
 import type { ChannelModelPricingRecord } from '../../types'
+import { reviewPricingRow } from '../price-review'
 
 function makeRow(): ChannelModelPricingRecord {
   return {
@@ -170,6 +170,30 @@ describe('价格复核二值判定', () => {
     quote.per_unit_usd = 1
     row.internal = { mode: 'per_second', per_second_usd: 3, updated_at: 2 }
     expect(reviewPricingRow(row).status).toBe('correct')
+  })
+
+  test('后端判定正确时，前端不得用本地倍率口径覆盖', () => {
+    const row = makeRow()
+    const quote = row.upstream_quote
+    const internal = row.internal
+    if (!quote || !internal) throw new Error('missing pricing fields')
+    quote.input_per_million_usd = 12
+    quote.output_per_million_usd = 60
+    internal.input_per_million_usd = 10.5
+    internal.output_per_million_usd = 52.5
+    row.self_check_state = 'CORRECT'
+    const verdict = reviewPricingRow(row)
+    expect(verdict.status).toBe('correct')
+    expect(verdict.codes).toEqual([])
+  })
+
+  test('后端判定错误时，前端直接显示错误', () => {
+    const row = makeRow()
+    row.self_check_state = 'INCORRECT'
+    row.self_check_reasons = ['uter_sale_formula_mismatch']
+    const verdict = reviewPricingRow(row)
+    expect(verdict.status).toBe('error')
+    expect(verdict.codes).toContain('backendSelfCheckFailed')
   })
 
   test('per-unit 售价为负 → 错误', () => {

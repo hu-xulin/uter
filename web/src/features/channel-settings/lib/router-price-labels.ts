@@ -62,7 +62,12 @@ export function priceBasisI18nKey(
 
 /** 六价预览表的列标签 i18n key。 */
 export function sixPriceColumnI18nKey(
-  column: 'official' | 'uter_official' | 'channel_original' | 'channel' | 'purchase'
+  column:
+    | 'official'
+    | 'uter_official'
+    | 'channel_original'
+    | 'channel'
+    | 'purchase'
 ): string {
   return SIX_PRICE_KEYS[column]
 }

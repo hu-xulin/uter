@@ -140,9 +140,7 @@ describe('定价工具栏按钮整排等宽与 UDS8 内间距', () => {
     const { container } = render(<PricingToolbar {...toolbarProps()} />)
 
     // 等宽加在整组容器上，而非每个 item。
-    const groups = [
-      ...container.querySelectorAll('[data-slot="toggle-group"]'),
-    ]
+    const groups = [...container.querySelectorAll('[data-slot="toggle-group"]')]
     expect(groups).toHaveLength(2)
     for (const group of groups) {
       expect(group.className, '分段控件整组须与其它控件组等宽').toContain(
@@ -166,9 +164,10 @@ describe('定价工具栏按钮整排等宽与 UDS8 内间距', () => {
 
     for (const item of items) {
       const cls = item.className
-      expect(cls, `分段「${item.textContent}」须 flex-1 平分整组宽度`).toContain(
-        FLEX_FILL
-      )
+      expect(
+        cls,
+        `分段「${item.textContent}」须 flex-1 平分整组宽度`
+      ).toContain(FLEX_FILL)
       expect(cls, `分段「${item.textContent}」须 Small 档等高`).toContain(
         UNIFORM_HEIGHT
       )
@@ -208,6 +207,8 @@ describe('定价工具栏按钮整排等宽与 UDS8 内间距', () => {
       expect(button.className).toContain('aspect-square')
       expect(button.className).toContain('size-(--ds-button-height-sm)')
     }
-    expect(container.querySelectorAll('[aria-label="View mode"]')).toHaveLength(0)
+    expect(container.querySelectorAll('[aria-label="View mode"]')).toHaveLength(
+      0
+    )
   })
 })

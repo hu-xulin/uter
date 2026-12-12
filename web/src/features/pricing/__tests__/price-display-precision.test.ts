@@ -49,9 +49,9 @@ describe('pricing display precision', () => {
     expect(PRICING_DISPLAY_FRACTION_DIGITS).toBe(2)
     // 0.336323 × 2 = 0.672646；展示四舍五入为 0.67，底层数值不变。
     expect(formatPrice(model(), 'input', 'M')).toBe('$0.67')
-    expect(formatOfficialPrice(model({ model_ratio: 0.123456 }), 'input', 'M')).toBe(
-      '$0.25'
-    )
+    expect(
+      formatOfficialPrice(model({ model_ratio: 0.123456 }), 'input', 'M')
+    ).toBe('$0.25')
     expect(model().model_ratio).toBe(0.336323)
   })
 
@@ -60,9 +60,7 @@ describe('pricing display precision', () => {
     expect(formatDisplayPriceNumber(2.5)).toBe('2.50')
     expect(formatDisplayPriceNumber(0)).toBe('0.00')
     expect(formatDisplayPriceNumber(0.001)).toBe('0.01')
-    expect(formatPrice(model({ model_ratio: 2.5 }), 'input', 'M')).toBe(
-      '$5.00'
-    )
+    expect(formatPrice(model({ model_ratio: 2.5 }), 'input', 'M')).toBe('$5.00')
     expect(formatTaskUsageUnitPrice(0, { tokenUnit: 'M' })).toBe('$0.00')
   })
 

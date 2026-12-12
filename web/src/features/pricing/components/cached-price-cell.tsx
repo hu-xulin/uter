@@ -112,9 +112,7 @@ export function CachedPriceCell(props: {
                   : t('Cache Read')}
               </span>
             )}
-            <span className='text-sm tabular-nums'>
-              {entry.formatted}
-            </span>
+            <span className='text-sm tabular-nums'>{entry.formatted}</span>
           </div>
         ))}
         <div className='text-muted-foreground text-sm'>/ {tokenUnitLabel}</div>
@@ -160,8 +158,9 @@ export function CachedPriceCell(props: {
       <div className='text-muted-foreground text-sm'>/ {tokenUnitLabel}</div>
       {cacheDiscounted && (
         <div className='text-muted-foreground text-sm tabular-nums'>
-          {t('Pricing short original')}: <span className='line-through'>{officialCache}</span>{' '}
-          / {tokenUnitLabel}
+          {t('Pricing short original')}:{' '}
+          <span className='line-through'>{officialCache}</span> /{' '}
+          {tokenUnitLabel}
         </div>
       )}
     </div>

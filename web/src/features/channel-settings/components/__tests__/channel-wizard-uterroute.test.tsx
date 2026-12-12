@@ -123,8 +123,7 @@ test('Uter-Router 连接与模型步骤在用户分组上方显示镜像模式�
   })
   const groups = await screen.findByText('Groups')
   expect(
-    mirror.compareDocumentPosition(groups) &
-      Node.DOCUMENT_POSITION_FOLLOWING
+    mirror.compareDocumentPosition(groups) & Node.DOCUMENT_POSITION_FOLLOWING
   ).toBeTruthy()
 })
 
@@ -152,7 +151,9 @@ test.each([
       }
       if (url === '/api/ratio_sync/uterroute/mirror-mode') {
         const enabled = (body as { enabled?: boolean })?.enabled
-        return { data: { success: true, mirror_mode: enabled === true } } as never
+        return {
+          data: { success: true, mirror_mode: enabled === true },
+        } as never
       }
       return { data: { success: true, data: {} } } as never
     })
@@ -165,7 +166,9 @@ test.each([
     // 默认开启：初始为选中；拨动一次即手工关闭。
     expect(mirrorSwitch).toHaveAttribute('aria-checked', 'true')
     if (toggle) await user.click(mirrorSwitch)
-    await user.click(screen.getByRole('button', { name: /Fetch from Upstream/ }))
+    await user.click(
+      screen.getByRole('button', { name: /Fetch from Upstream/ })
+    )
     await user.click(
       await screen.findByRole('checkbox', { name: 'router-model' })
     )

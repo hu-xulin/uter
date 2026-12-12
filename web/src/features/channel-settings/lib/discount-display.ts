@@ -157,6 +157,13 @@ export function amountsFromInternal(
         output: output?.coefficient,
       }
     }
+    // 按秒计费（视频/音频生成）的纯 duration 表达式：映射为 per_second
+    // 单值，让「优特售价」列显示金额、「优特折扣」按原价同口径折算。
+    // 这是只读展示映射，不改 internal.mode，也不触碰任何计费路径。
+    const duration = parsed.dimensions.find((item) => item.label === 'Duration')
+    if (duration) {
+      return { unit: 'per_second', perUnit: duration.coefficient }
+    }
   }
   return {}
 }
@@ -164,10 +171,15 @@ export function amountsFromInternal(
 /**
  * 逐维计算倍率：per-unit 单值，token 模型 input/output 双维。
  * 任一维度缺值时只显示可计算维度，全部缺值返回破折号。
+ *
+ * firstOnly：折扣列只需要一个倍率。同一分组倍率对 input/output 一致，
+ * 展示 `x0.6 / x0.6` 属重复；置 true 时优先显示 input，input 缺失才回落到
+ * output。不改变判定口径，仅收敛展示；渠道折扣列和优特折扣列都传 true。
  */
 export function multiplierLabel(
   numerator: DiscountAmounts,
-  denominator: DiscountAmounts
+  denominator: DiscountAmounts,
+  firstOnly = false
 ): string {
   if (numerator.perUnit !== undefined || denominator.perUnit !== undefined) {
     return formatMultiplier(ratioValue(numerator.perUnit, denominator.perUnit))
@@ -176,6 +188,10 @@ export function multiplierLabel(
   const output = formatMultiplier(
     ratioValue(numerator.output, denominator.output)
   )
+  if (firstOnly) {
+    if (input !== '—') return input
+    return output === '—' ? '—' : output
+  }
   if (input === '—' && output === '—') return '—'
   if (output === '—') return input
   if (input === '—') return output

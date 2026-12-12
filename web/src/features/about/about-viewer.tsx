@@ -17,6 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Link } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { PublicLayout } from '@/components/layout'
 import {
   BookOpen,
   Boxes,
@@ -29,10 +33,6 @@ import {
   Users,
   type LucideIcon,
 } from '@/components/ui/hugeicon-adapter'
-import type { ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
-
-import { PublicLayout } from '@/components/layout'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Heading } from '@/design-system'
 import {

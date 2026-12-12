@@ -68,7 +68,9 @@ test('before a channel exists the panel never offers a manual prepare action', a
   // Pricing copy is owned by Model Settings → Sync pricing; the channel
   // wizard only presents the catalog sync status.
   expect(
-    screen.queryByText('Prices are read from the Uter-Router catalog before the real channel is created.')
+    screen.queryByText(
+      'Prices are read from the Uter-Router catalog before the real channel is created.'
+    )
   ).toBeNull()
 })
 

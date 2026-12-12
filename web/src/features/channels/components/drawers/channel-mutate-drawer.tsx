@@ -79,6 +79,7 @@ import {
   Route,
   SlidersHorizontal,
   Wand2,
+  Workflow,
 } from '@/components/ui/hugeicon-adapter'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
@@ -5036,7 +5037,7 @@ export function ChannelMutateDrawer({
               <CardHeading
                 status={configuration.blocks.requestProcessing}
                 title={t('Request processing')}
-                icon={<SlidersHorizontal className='size-4' />}
+                icon={<Workflow className='size-4' />}
               />
               <fieldset
                 disabled={sensitiveLocked}

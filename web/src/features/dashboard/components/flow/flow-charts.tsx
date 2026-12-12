@@ -19,18 +19,6 @@ For commercial licensing, please contact support@uter.ai
 import { useQuery } from '@tanstack/react-query'
 import { VChart } from '@visactor/react-vchart'
 import type { EventParamsDefinition, IVChart } from '@visactor/vchart'
-import {
-  Activity,
-  ChevronRight,
-  CircleAlert,
-  EyeOff,
-  GitBranch,
-  Hash,
-  Info,
-  LoaderCircle,
-  Route,
-  WalletCards,
-} from '@/components/ui/hugeicon-adapter'
 import { Fragment, useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -43,6 +31,18 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
+import {
+  Activity,
+  ChevronRight,
+  CircleAlert,
+  EyeOff,
+  GitBranch,
+  Hash,
+  Info,
+  LoaderCircle,
+  Route,
+  WalletCards,
+} from '@/components/ui/hugeicon-adapter'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'

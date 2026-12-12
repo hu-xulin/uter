@@ -556,7 +556,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     )
     const perSecondDiscount = backendDiscountPercent(perSecondRatio) ?? 0
     const perSecondMarkup = backendMarkupText(perSecondRatio)
-    const fmtPerSecond = (value: number) => `$${formatDisplayPriceNumber(value)}`
+    const fmtPerSecond = (value: number) =>
+      `$${formatDisplayPriceNumber(value)}`
     // 单位已在计费徽标行给出时，价格本身不再重复「/ 秒」。
     const formatSecondPrice = (value: number) =>
       unitShownInBadge
@@ -683,7 +684,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                 {dims.map((entry) => (
                   <span
                     key={`h-${entry.key}`}
-                    className='text-muted-foreground min-w-0 max-w-[64px] break-words text-left text-sm'
+                    className='text-muted-foreground max-w-[64px] min-w-0 text-left text-sm break-words'
                   >
                     {getLabel(entry)}
                   </span>
@@ -739,10 +740,23 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                       {visibleTierSlice(cardOriginalTiers).map((tier) => {
                         const matchedSale = entry.tierPrices?.find(
                           (candidate) =>
-                            compactTierDisplayLabel(candidate.label)
-                              .toUpperCase() ===
+                            compactTierDisplayLabel(
+                              candidate.label
+                            ).toUpperCase() ===
                             compactTierDisplayLabel(tier.label).toUpperCase()
                         )
+                        // ③优特原价多档分支与②渠道原价多档分支必须同口径：
+                        // 逐档折扣只能读后端 tier:* 比较结果。真实 MiniMax-H3
+                        // 数据只有 card_original_tiers，过去这里的价格下方
+                        // 固定渲染空 span，角标 x0.6 虽正确但每档 -40% 全丢。
+                        const cardOriginalTierRatio = !noBillableSale
+                          ? backendVerifiedTierRatio(comparison, tier.label)
+                          : undefined
+                        const cardOriginalTierMarkup = backendMarkupText(
+                          cardOriginalTierRatio
+                        )
+                        const cardOriginalTierDiscount =
+                          backendDiscountPercent(cardOriginalTierRatio) ?? 0
                         return (
                           <Fragment key={tier.label}>
                             <span
@@ -764,7 +778,18 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
                                 : compactTierDisplayLabel(tier.label)}
                               ）
                             </span>
-                            <span className='whitespace-nowrap' />
+                            <span className='whitespace-nowrap'>
+                              {cardOriginalTierDiscount > 0 && (
+                                <span className='text-success-soft-foreground font-semibold'>
+                                  -{cardOriginalTierDiscount}%
+                                </span>
+                              )}
+                              {cardOriginalTierMarkup != null && (
+                                <span className='text-warning-soft-foreground font-semibold'>
+                                  x{cardOriginalTierMarkup}
+                                </span>
+                              )}
+                            </span>
                           </Fragment>
                         )
                       })}

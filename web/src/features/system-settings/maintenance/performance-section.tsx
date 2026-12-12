@@ -591,7 +591,7 @@ export function PerformanceSection(props: Props) {
             {t('Refresh Stats')}
           </Button>
           <AlertDialog>
-            <AlertDialogTrigger render={<Button variant='outline' size='sm'/>}>
+            <AlertDialogTrigger render={<Button variant='outline' size='sm' />}>
               {t('Clean up inactive cache')}
             </AlertDialogTrigger>
             <AlertDialogContent>

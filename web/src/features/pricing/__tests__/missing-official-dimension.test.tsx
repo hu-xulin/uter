@@ -133,7 +133,9 @@ describe('official preset missing dimension', () => {
     )
     expect(container.textContent).toContain('Pricing short original: -')
     // 不得把平台价 $2.1 也写成官方价。
-    expect(container.textContent).not.toMatch(/Pricing short original:\s*\$2\.1/)
+    expect(container.textContent).not.toMatch(
+      /Pricing short original:\s*\$2\.1/
+    )
   })
 
   it('keeps platform fallback when the model has no official preset entry at all', () => {

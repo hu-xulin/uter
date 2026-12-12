@@ -17,6 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { Link } from '@tanstack/react-router'
+import { createElement } from 'react'
+
 import {
   AppWindow,
   AudioLines,
@@ -50,8 +52,6 @@ import {
   ArrowDownUp,
   type LucideIcon,
 } from '@/components/ui/hugeicon-adapter'
-import { createElement } from 'react'
-
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Heading } from '@/design-system'
 import type { DocsLocaleCode } from '@/lib/docs-link'

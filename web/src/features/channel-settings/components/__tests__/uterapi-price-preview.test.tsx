@@ -134,7 +134,7 @@ test('Uter-API preview shows official and channel prices for the selected group'
   expect(await screen.findByText('gpt-a')).toBeVisible()
   expect(screen.getByText('$10.0000 / $50.0000')).toBeVisible()
   expect(screen.getByText('$5.0000 / $25.0000')).toBeVisible()
-  expect(screen.getByText('x0.5 / x0.5')).toBeVisible()
+  expect(screen.getByText('x0.5')).toBeVisible()
   expect(screen.getByText(/Codex · Standard/)).toBeVisible()
   const call = get.mock.calls.find(([url]) =>
     String(url).includes('/uterapi/price-preview')

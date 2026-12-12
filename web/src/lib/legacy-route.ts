@@ -20,6 +20,10 @@ const legacyOrigin = 'https://legacy-route.invalid'
 
 const legacyConsoleRoutes: Record<string, string> = {
   '/console': '/dashboard',
+  // These are the new-api administration surfaces, not the brand surfaces: the
+  // brand channel / brand model pages live under /system-settings and are
+  // reached from the sidebar, so the legacy console paths keep pointing at the
+  // relay pages they always meant.
   '/console/models': '/models',
   '/console/deployment': '/models/deployments',
   '/console/subscription': '/subscriptions',

@@ -72,7 +72,7 @@ import {
 } from './channel-provider-credential-slots'
 import {
   buildChannelProviderUpdates,
-  buildUterAPIFamilyCreditPurchaseCostRateUpdates,
+  buildCreditPurchaseCostRateUpdates,
   channelProviderOptionKey,
   channelTypeForChannelProviderPrefix,
   creditPurchaseCostRateFieldsForPrefix,
@@ -150,7 +150,7 @@ export function ChannelProviderSettingsSection(
 
   useResetForm(form, initialValues, resetPauseRef)
 
-  const isUterAPIFamily =
+  const usesUterBillingGroups =
     props.prefix === 'subscription' ||
     props.prefix === 'uterclaude' ||
     props.prefix === 'utergpt'
@@ -208,7 +208,7 @@ export function ChannelProviderSettingsSection(
       )
       return (response.data?.groups ?? []) as UterAPIPricingGroup[]
     },
-    enabled: isUterAPIFamily,
+    enabled: usesUterBillingGroups,
     staleTime: 5 * 60 * 1000,
     retry: false,
     meta: { errorToast: false },
@@ -244,7 +244,7 @@ export function ChannelProviderSettingsSection(
           }
         }
         updates.push(
-          ...buildUterAPIFamilyCreditPurchaseCostRateUpdates(
+          ...buildCreditPurchaseCostRateUpdates(
             props.prefix,
             values,
             initialValues
@@ -595,7 +595,7 @@ export function ChannelProviderSettingsSection(
 
                   <div className='space-y-2'>
                     <Label>{t('Key group')}</Label>
-                    {isUterAPIFamily && groupOptions.length > 0 ? (
+                    {usesUterBillingGroups && groupOptions.length > 0 ? (
                       <Select
                         value={slot.group}
                         onValueChange={(value) =>
@@ -627,7 +627,9 @@ export function ChannelProviderSettingsSection(
                           updateSlot(index, { group: event.target.value })
                         }
                         placeholder={
-                          isUterAPIFamily ? t('Choose a group') : 'default'
+                          usesUterBillingGroups
+                            ? t('Choose a group')
+                            : 'default'
                         }
                         aria-label={t('Key group {{index}}', {
                           index: index + 1,

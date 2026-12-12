@@ -35,6 +35,10 @@ export const modelsQueryKeys = {
     [...modelsQueryKeys.lists(), 'candidates', filters] as const,
   detail: (id: number) => [...modelsQueryKeys.all, 'detail', id] as const,
   missing: () => [...modelsQueryKeys.all, 'missing'] as const,
+  // Usage ranking for the model square order dialog. Kept in this namespace so
+  // the settings page never shares a cache entry with the relay Models page.
+  squareUsage: (days: number) =>
+    [...modelsQueryKeys.all, 'square-usage', days] as const,
 }
 
 /**

@@ -279,6 +279,45 @@ describe('resolveInternalExpressionDisplay（销售价表达式展示，不参�
     ])
   })
 
+  // 按秒计费（视频/音频生成）：duration 表达式必须解析出 Duration 维度，
+  // 否则优特售价在表格里被误显示「未配置」。覆盖裸 duration 与钳位两形态。
+  test.each([
+    {
+      name: '裸 duration',
+      expr: 'has(lower(param("size")), "2k") ? tier("2k", duration * 0.1194029851) : tier("768p", duration * 0.0746268657)',
+      coefficient: 0.1194029851,
+    },
+    {
+      name: '钳位 duration',
+      expr: 'has(lower(param("size")), "1080") ? tier("1080p", (duration > 0 ? duration : 5) * 0.1791045) : tier("720p", (duration > 0 ? duration : 5) * 0.0895522)',
+      coefficient: 0.1791045,
+    },
+  ])('按秒表达式解析出首档 Duration 维度：$name', (caseItem) => {
+    const parsed = resolveInternalExpressionDisplay(
+      internalView({ mode: 'tiered_expr', billing_expr: caseItem.expr })
+    )
+    expect(parsed.status).toBe('executable')
+    expect(parsed.dimensions).toEqual([
+      { label: 'Duration', coefficient: caseItem.coefficient },
+    ])
+  })
+
+  test('最外层分组乘子必须折入每个维度系数', () => {
+    const parsed = resolveInternalExpressionDisplay(
+      internalView({
+        mode: 'tiered_expr',
+        billing_expr:
+          '(tier("standard", p * 0.7473841555 + cr * 0.0747384155 + c * 3.7369207773)) * 0.9',
+      })
+    )
+    expect(parsed.status).toBe('executable')
+    expect(parsed.dimensions).toEqual([
+      { label: 'cache read', coefficient: 0.9 * 0.0747384155 },
+      { label: 'completion', coefficient: 0.9 * 3.7369207773 },
+      { label: 'input', coefficient: 0.9 * 0.7473841555 },
+    ])
+  })
+
   test('flat 定价无表达式时返回 missing，不伪造维度', () => {
     const parsed = resolveInternalExpressionDisplay(
       internalView({ mode: 'per_1m_token', input_per_million_usd: 0.3 })

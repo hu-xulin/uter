@@ -228,14 +228,16 @@ export async function getChannelDefaultBaseURLs(): Promise<
  * Create new channel(s)
  * Supports single, batch, and multi-key modes
  */
-export async function createChannel(
-  data: AddChannelRequest
-): Promise<{
+export async function createChannel(data: AddChannelRequest): Promise<{
   success: boolean
   message?: string
   data?: { id?: number; ids?: number[] }
 }> {
-  const res = await api.post('/api/channel-setting', data, channelActionConfig())
+  const res = await api.post(
+    '/api/channel-setting',
+    data,
+    channelActionConfig()
+  )
   return res.data
 }
 
@@ -435,7 +437,10 @@ export async function batchUpdateChannelStatus(
 export async function deleteChannel(
   id: number
 ): Promise<{ success: boolean; message?: string }> {
-  const res = await api.delete(`/api/channel-setting/${id}`, channelActionConfig())
+  const res = await api.delete(
+    `/api/channel-setting/${id}`,
+    channelActionConfig()
+  )
   return res.data
 }
 
@@ -445,7 +450,11 @@ export async function deleteChannel(
 export async function batchDeleteChannels(
   data: BatchDeleteParams
 ): Promise<{ success: boolean; message?: string; data?: number }> {
-  const res = await api.post('/api/channel-setting/batch', data, channelActionConfig())
+  const res = await api.post(
+    '/api/channel-setting/batch',
+    data,
+    channelActionConfig()
+  )
   return res.data
 }
 
@@ -558,7 +567,11 @@ export async function probeChannelModelSubstitutions(payload: {
   const res = await api.post<{
     success: boolean
     data: ModelSubstitutionProbeReport
-  }>('/api/channel-setting/model_substitutions/probe', payload, channelActionConfig())
+  }>(
+    '/api/channel-setting/model_substitutions/probe',
+    payload,
+    channelActionConfig()
+  )
   return requireServerSuccess(res.data).data
 }
 
@@ -643,7 +656,9 @@ export async function getChannelBillingSnapshots(
   const res = await api.get<{
     success: boolean
     data?: { items?: BillingPriceSnapshot[] }
-  }>(`/api/channel-setting/${channelId}/billing_snapshots`, { params: { limit } })
+  }>(`/api/channel-setting/${channelId}/billing_snapshots`, {
+    params: { limit },
+  })
   return requireServerSuccess(res.data).data?.items ?? []
 }
 
@@ -722,7 +737,10 @@ export async function deleteDisabledChannels(): Promise<{
   message?: string
   data?: number
 }> {
-  const res = await api.delete('/api/channel-setting/disabled', channelActionConfig())
+  const res = await api.delete(
+    '/api/channel-setting/disabled',
+    channelActionConfig()
+  )
   return res.data
 }
 
@@ -943,7 +961,11 @@ export async function disableTagChannels(
 export async function editTagChannels(
   params: TagOperationParams
 ): Promise<{ success: boolean; message?: string }> {
-  const res = await api.put('/api/channel-setting/tag', params, channelActionConfig())
+  const res = await api.put(
+    '/api/channel-setting/tag',
+    params,
+    channelActionConfig()
+  )
   return res.data
 }
 
@@ -953,7 +975,9 @@ export async function editTagChannels(
 export async function getTagModels(
   tag: string
 ): Promise<{ success: boolean; message?: string; data?: string }> {
-  const res = await api.get('/api/channel-setting/tag/models', { params: { tag } })
+  const res = await api.get('/api/channel-setting/tag/models', {
+    params: { tag },
+  })
   return res.data
 }
 
@@ -969,6 +993,8 @@ export async function fetchModels(data: {
   type: number
   /** 渠道展示名，服务端据此过滤模型族（如「优特-Claude」只返回 claude-*）。 */
   name?: string
+  /** 托管渠道创建态选中的上游计费分组 key，必须与创建接口使用同一分组。 */
+  upstream_group?: string
   key?: string
   channel_id?: number
   advanced_custom?: string
@@ -1127,7 +1153,10 @@ export async function getPluginCredentials(
   const res = await api.get<{
     success: boolean
     data: { items: PluginCredentialView[] }
-  }>(`/api/channel-setting/${channelId}/plugin_credentials`, channelActionConfig())
+  }>(
+    `/api/channel-setting/${channelId}/plugin_credentials`,
+    channelActionConfig()
+  )
   return requireServerSuccess(res.data).data.items
 }
 
@@ -1594,7 +1623,9 @@ export async function getPriceUpdateOverview(): Promise<PriceUpdateOverview> {
 export async function getChannelPriceUpdateRuns(
   channelId: number
 ): Promise<{ channel_id: number; items: PriceUpdateRun[] }> {
-  const res = await api.get(`/api/channel-setting/${channelId}/model_pricing/runs`)
+  const res = await api.get(
+    `/api/channel-setting/${channelId}/model_pricing/runs`
+  )
   return requireServerSuccess(res.data).data
 }
 
@@ -1688,7 +1719,9 @@ export async function getChannelPricingSchedule(channelId: number): Promise<{
   enabled: boolean
   schedule: ChannelPricingSchedule
 }> {
-  const res = await api.get(`/api/channel-setting/${channelId}/model_pricing/schedule`)
+  const res = await api.get(
+    `/api/channel-setting/${channelId}/model_pricing/schedule`
+  )
   return requireServerSuccess(res.data).data
 }
 
@@ -1717,6 +1750,15 @@ export async function runChannelPricingUpdateNow(channelId: number) {
   }
 }
 
+export type ChannelPricePreviewRule = {
+  basis: string
+  base_price_kind?: string
+  mode: string
+  value: number
+  dimensions?: string[]
+  dimension_values?: Record<string, number>
+}
+
 export type ChannelPricePreviewInput = {
   type: number
   base_url?: string
@@ -1725,6 +1767,8 @@ export type ChannelPricePreviewInput = {
   discount_group?: string
   models?: string[]
   model_mapping?: string
+  /** 当前向导定价规则；后端只读套用后返回可展示的优特售价，不写库。 */
+  pricing_rule?: ChannelPricePreviewRule
 }
 
 /**
@@ -1749,9 +1793,12 @@ export async function previewSavedChannelPrices(
   channelId: number,
   models: string[]
 ): Promise<ChannelModelPricingRecord[]> {
-  const res = await api.post(`/api/channel-setting/${channelId}/price-preview`, {
-    models,
-  })
+  const res = await api.post(
+    `/api/channel-setting/${channelId}/price-preview`,
+    {
+      models,
+    }
+  )
   return requireServerSuccess(res.data).data?.items ?? []
 }
 
@@ -1808,7 +1855,9 @@ export type ChannelPricingHistoryEntry = {
 export async function getChannelPricingHistory(
   channelId: number
 ): Promise<{ channel_id: number; items: ChannelPricingHistoryEntry[] }> {
-  const res = await api.get(`/api/channel-setting/${channelId}/model_pricing/history`)
+  const res = await api.get(
+    `/api/channel-setting/${channelId}/model_pricing/history`
+  )
   return requireServerSuccess(res.data).data
 }
 
@@ -1829,7 +1878,9 @@ export type ChannelPricingReview = {
 export async function getChannelPricingReviews(
   channelId: number
 ): Promise<{ channel_id: number; items: ChannelPricingReview[] }> {
-  const res = await api.get(`/api/channel-setting/${channelId}/model_pricing/reviews`)
+  const res = await api.get(
+    `/api/channel-setting/${channelId}/model_pricing/reviews`
+  )
   return requireServerSuccess(res.data).data
 }
 
@@ -1945,7 +1996,9 @@ export type ChannelSyncCapabilities = {
 export async function getChannelSyncCapabilities(
   channelId: number
 ): Promise<ChannelSyncCapabilities> {
-  const res = await api.get(`/api/channel-setting/${channelId}/sync_capabilities`)
+  const res = await api.get(
+    `/api/channel-setting/${channelId}/sync_capabilities`
+  )
   return requireServerSuccess(res.data).data as ChannelSyncCapabilities
 }
 
@@ -2144,7 +2197,9 @@ export type UpstreamReconciliationReport = {
 export async function getChannelUpstreamReconciliation(
   channelId: number
 ): Promise<UpstreamReconciliationReport> {
-  const res = await api.get(`/api/channel-setting/${channelId}/upstream_reconciliation`)
+  const res = await api.get(
+    `/api/channel-setting/${channelId}/upstream_reconciliation`
+  )
   return requireServerSuccess(res.data).data as UpstreamReconciliationReport
 }
 
@@ -2218,9 +2273,12 @@ export async function getChannelUpstreamInvoices(
   channelId: number,
   limit = 20
 ): Promise<UpstreamInvoice[]> {
-  const res = await api.get(`/api/channel-setting/${channelId}/upstream_invoices`, {
-    params: { limit },
-  })
+  const res = await api.get(
+    `/api/channel-setting/${channelId}/upstream_invoices`,
+    {
+      params: { limit },
+    }
+  )
   const data = requireServerSuccess(res.data).data as
     | { items?: UpstreamInvoice[] }
     | undefined
@@ -2254,6 +2312,8 @@ export type BailianCatalogCoverage = {
 export async function getBailianCatalogCoverage(
   channelId: number
 ): Promise<BailianCatalogCoverage> {
-  const res = await api.get(`/api/channel-setting/${channelId}/bailian/coverage`)
+  const res = await api.get(
+    `/api/channel-setting/${channelId}/bailian/coverage`
+  )
   return requireServerSuccess(res.data).data as BailianCatalogCoverage
 }

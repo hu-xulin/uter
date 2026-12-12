@@ -243,11 +243,14 @@ describe('ChannelProviderSettingsSection credit purchase cost rate', () => {
       'utergpt',
       'Uter purchase price = channel original price × group multiplier × this rate ÷ live USD exchange rate. Measured from ¥51.52 crediting $50.',
     ],
-  ] as const)('%s shows the Uter purchase price formula', async (prefix, formula) => {
-    render(<Fixture prefix={prefix} />)
-    expect(await screen.findByText(formula)).toBeVisible()
-    expect(screen.queryByText(/^Real channel price =/)).toBeNull()
-  })
+  ] as const)(
+    '%s shows the Uter purchase price formula',
+    async (prefix, formula) => {
+      render(<Fixture prefix={prefix} />)
+      expect(await screen.findByText(formula)).toBeVisible()
+      expect(screen.queryByText(/^Real channel price =/)).toBeNull()
+    }
+  )
 
   type InputSourceCase = {
     name: string

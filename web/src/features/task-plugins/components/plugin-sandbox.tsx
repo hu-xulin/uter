@@ -17,13 +17,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useMutation } from '@tanstack/react-query'
-import { Play } from '@/components/ui/hugeicon-adapter'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CodeBlock, CodeBlockEditor } from '@/components/ai-elements/code-block'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import { Play } from '@/components/ui/hugeicon-adapter'
 
 import { dryRunTaskPlugin } from '../api'
 

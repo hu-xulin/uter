@@ -19,9 +19,9 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import { ContextMenu as ContextMenuPrimitive } from '@base-ui/react/context-menu'
-import { Check, ChevronRight } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 
+import { Check, ChevronRight } from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 function ContextMenu({ ...props }: ContextMenuPrimitive.Root.Props) {

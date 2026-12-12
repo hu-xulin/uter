@@ -30,7 +30,9 @@ import type { ChannelPurchaseCostView } from '../types'
  * 首档或各计费模式的具体金额；全部缺失时按「未配置」展示，绝不用表达式
  * 系数或渠道售价回填成看起来有价格。
  */
-export type PurchasePricingLike = NonNullable<ChannelPurchaseCostView['pricing']>
+export type PurchasePricingLike = NonNullable<
+  ChannelPurchaseCostView['pricing']
+>
 
 function formatUsd(value: number | undefined): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—'

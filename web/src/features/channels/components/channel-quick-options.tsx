@@ -227,7 +227,7 @@ export function ChannelQuickOptions(props: ChannelQuickOptionsProps) {
         props.className
       )}
     >
-      <h3 id={`${id}-title`} className='mb-1 text-base font-semibold font-semibold'>
+      <h3 id={`${id}-title`} className='mb-1 text-base font-semibold'>
         {t('Quick options')}
       </h3>
       <FieldGroup className='grid gap-x-6 gap-y-0 @sm:grid-cols-2'>

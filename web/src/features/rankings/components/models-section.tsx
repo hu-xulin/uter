@@ -17,10 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { VChart } from '@visactor/react-vchart'
-import { BarChart3, Trophy } from '@/components/ui/hugeicon-adapter'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Flame, Trophy } from '@/components/ui/hugeicon-adapter'
 import { Heading } from '@/design-system'
 import { CHART_FONT_SIZE } from '@/design-system/tokens/chart-typography'
 import { useChartAxisColors, useChartTheme } from '@/lib/use-chart-theme'
@@ -169,7 +169,7 @@ export function ModelsSection(props: ModelsSectionProps) {
             variant='section-title'
             className='inline-flex items-center gap-2'
           >
-            <BarChart3 className='text-primary size-4' />
+            <Flame className='text-primary size-4' />
             {t('Top Models')}
           </Heading>
           <p className='text-muted-foreground mt-1 text-sm'>

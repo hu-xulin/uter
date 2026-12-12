@@ -16,10 +16,32 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { SlidersHorizontal, Zap, BarChart3 } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { AnimateInView } from '@/components/animate-in-view'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import {
+  Activity,
+  FlowConnectionIcon,
+  SlidersHorizontal,
+} from '@/components/ui/hugeicon-adapter'
 import { Heading, Text } from '@/design-system'
 
 export function HowItWorks() {
@@ -34,6 +56,10 @@ export function HowItWorks() {
       ),
       // 三步上手的图标属于「强调型功能入口」：24px（规范 §2.2 强调档），
       // 与「核心功能」四宫格入口同档。64px 容器里放 32px 会盖过标题层级。
+      // 图标按语义取：配置=参数滑杆（SlidersHorizontal），连接=连接流
+      // （FlowConnection），监控=实时脉冲（Activity）。此前用的齿轮/线缆
+      // 分别偏向「系统设置」与「硬件接口」，都不如现在直白。
+      // 「参数微调」「速度」「报表」，与本步骤的「配置/接入/实时观测」不符。
       icon: <SlidersHorizontal className='size-6' />,
     },
     {
@@ -42,13 +68,13 @@ export function HowItWorks() {
       desc: t(
         'Connect through OpenAI, Claude, Gemini, and other compatible API routes'
       ),
-      icon: <Zap className='size-6' />,
+      icon: <FlowConnectionIcon className='size-6' />,
     },
     {
       num: '3',
       title: t('Monitor'),
       desc: t('Track usage, costs and performance with real-time analytics'),
-      icon: <BarChart3 className='size-6' />,
+      icon: <Activity className='size-6' />,
     },
   ]
 

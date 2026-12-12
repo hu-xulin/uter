@@ -20,8 +20,8 @@ import type {
   BillingUsageSchema,
   BillingUsageExample,
 } from '@/features/pricing/types'
-import type { LocalizedTextValue } from '@/lib/localized-text'
 import type { RequestPluginRecord } from '@/features/usage-logs/types'
+import type { LocalizedTextValue } from '@/lib/localized-text'
 
 export type TaskPluginProtocolClaim =
   | string

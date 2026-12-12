@@ -17,10 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { FileDiff } from '@/components/ui/hugeicon-adapter'
 import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { FileDiff } from '@/components/ui/hugeicon-adapter'
 
 import {
   getChannelPriceUpdateRuns,
@@ -189,8 +189,8 @@ export function PriceUpdateRunDetailPanel({ channelId }: DetailProps) {
             <ul className='text-muted-foreground space-y-1'>
               {detail.calculation.map((calc) => (
                 <li key={`${calc.model_id}-${calc.dimension_key}`}>
-                  {calc.model_id} · {t('Uter original price')} {t('Input')}/{t('Output')}:{' '}
-                  {calc.official_input_usd || '-'}/
+                  {calc.model_id} · {t('Uter original price')} {t('Input')}/
+                  {t('Output')}: {calc.official_input_usd || '-'}/
                   {calc.official_output_usd || '-'} · {t('Channel')}:{' '}
                   {calc.channel_input_usd || '-'}/
                   {calc.channel_output_usd || '-'} · {t('Sale')}:{' '}

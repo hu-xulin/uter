@@ -512,6 +512,10 @@ export interface ChannelModelPricingRecord {
   purchase?: ChannelPurchaseCostView
   purchase_truth?: ChannelPurchaseTruthView
   price_anomalies?: string[]
+  /** 后端统一只读核验结果；预览列表与复核列表必须共用此字段。 */
+  self_check_state?: 'CORRECT' | 'INCORRECT' | 'NOT_APPLICABLE' | string
+  self_check_reasons?: string[]
+  self_check_warnings?: string[]
 }
 
 export interface ChannelModelPricingListResponse {

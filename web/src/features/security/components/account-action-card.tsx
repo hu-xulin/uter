@@ -39,7 +39,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Shield, Trash2 } from '@/components/ui/hugeicon-adapter'
+import { LockKeyhole, Trash2 } from '@/components/ui/hugeicon-adapter'
 import { IconBadge } from '@/components/ui/icon-badge'
 
 import { ChangePasswordDialog } from './dialogs/change-password-dialog'
@@ -65,7 +65,9 @@ export function AccountActionCard(props: AccountActionCardProps) {
           ? 'Add a password after verifying your identity'
           : 'Update your password to keep your account secure'
       ),
-      icon: Shield,
+      // 设置/更改密码=锁（LockKeyhole）；盾牌表达的是整体安全防护，
+      // 与「安全与访问」的 ShieldCheck 语义重叠。
+      icon: LockKeyhole,
     },
     delete: {
       title: t('Delete Account'),

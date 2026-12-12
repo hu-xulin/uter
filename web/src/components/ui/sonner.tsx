@@ -18,6 +18,8 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
+import { Toaster as Sonner, type ToasterProps } from 'sonner'
+
 import {
   CircleAlert,
   CircleCheck,
@@ -25,8 +27,6 @@ import {
   LoaderCircle,
   CircleX,
 } from '@/components/ui/hugeicon-adapter'
-import { Toaster as Sonner, type ToasterProps } from 'sonner'
-
 import { useTheme } from '@/context/theme-provider'
 
 const Toaster = (props: ToasterProps) => {

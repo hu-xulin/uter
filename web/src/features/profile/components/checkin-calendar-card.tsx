@@ -26,7 +26,7 @@ import { Turnstile } from '@/components/turnstile'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
-  Calendar,
+  CalendarCheck01Icon,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -315,7 +315,7 @@ export function CheckinCalendarCard({
               onClick={() => setCollapsed((v) => !v)}
             >
               <IconBadge tone='neutral' size='lg' className='sm:size-11'>
-                <Calendar className='h-4 w-4 sm:h-5 sm:w-5' />
+                <CalendarCheck01Icon className='h-4 w-4 sm:h-5 sm:w-5' />
               </IconBadge>
               <div className='min-w-0 flex-1'>
                 <div className='flex flex-wrap items-center gap-1.5 sm:gap-2'>

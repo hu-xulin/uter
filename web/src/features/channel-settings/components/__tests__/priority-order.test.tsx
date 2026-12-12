@@ -127,7 +127,10 @@ beforeEach(() => {
       if (url === '/api/channel-setting/priority/order') {
         return { data: { success: true, data: current } }
       }
-      if (url === '/api/channel-setting' || url === '/api/channel-setting/search') {
+      if (
+        url === '/api/channel-setting' ||
+        url === '/api/channel-setting/search'
+      ) {
         const field = config?.params?.sort_by ?? 'priority'
         const desc = config?.params?.sort_order !== 'asc'
         const items = current.items
@@ -659,7 +662,9 @@ test.each(['table', 'card'] as const)(
       screen.queryByRole('button', { name: 'Reorder channel 3' })
     ).not.toBeInTheDocument()
     expect(requests).toEqual([])
-    expect(api.get).not.toHaveBeenCalledWith('/api/channel-setting/priority/order')
+    expect(api.get).not.toHaveBeenCalledWith(
+      '/api/channel-setting/priority/order'
+    )
   }
 )
 

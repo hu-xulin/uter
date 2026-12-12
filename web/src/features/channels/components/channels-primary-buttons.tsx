@@ -38,7 +38,7 @@ import {
   Wrench,
   Trash2,
   Tags,
-  TestTube,
+  PlugZap,
   DollarSign,
   ListChecks,
   RefreshCw,
@@ -224,7 +224,7 @@ export function ChannelsPrimaryButtons() {
             >
               {t('Test All Channels')}
               <DropdownMenuShortcut>
-                <TestTube className='h-4 w-4' />
+                <PlugZap className='h-4 w-4' />
               </DropdownMenuShortcut>
             </DropdownMenuItem>
 

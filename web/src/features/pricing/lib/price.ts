@@ -46,7 +46,9 @@ export function formatDisplayPriceNumber(value: number): string {
   if (!Number.isFinite(value)) return '-'
   const quantum = Math.pow(10, -PRICING_DISPLAY_FRACTION_DIGITS)
   const rounded =
-    value !== 0 && Math.abs(value) < quantum ? Math.sign(value) * quantum : value
+    value !== 0 && Math.abs(value) < quantum
+      ? Math.sign(value) * quantum
+      : value
   return rounded.toFixed(PRICING_DISPLAY_FRACTION_DIGITS)
 }
 

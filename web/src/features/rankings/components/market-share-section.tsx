@@ -17,10 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { VChart } from '@visactor/react-vchart'
-import { PieChart } from '@/components/ui/hugeicon-adapter'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { PieChart } from '@/components/ui/hugeicon-adapter'
 import { Heading } from '@/design-system'
 import {
   VENDOR_BRAND_COLORS,

@@ -17,6 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Activity,
   TriangleAlert,
@@ -24,9 +27,6 @@ import {
   Clock3,
   Hourglass,
 } from '@/components/ui/hugeicon-adapter'
-import { useTranslation } from 'react-i18next'
-
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 import { getPriceUpdateOverview, type PriceUpdateOverview } from '../api'
 import { formatBeijingTime } from './price-update-overview-utils'

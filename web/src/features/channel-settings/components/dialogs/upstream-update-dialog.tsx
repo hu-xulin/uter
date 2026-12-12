@@ -32,11 +32,11 @@ import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 
 import type { ChannelUpstreamUpdateState } from '../../hooks/use-channel-upstream-updates'
+import { formatChannelSettingId } from '../../lib/channel-setting-id'
 import {
   collectModelAnnotations,
   isModelAnnotated,
 } from '../../lib/model-annotation'
-import { formatChannelSettingId } from '../../lib/channel-setting-id'
 import { UpstreamModelSelection } from '../upstream-model-selection'
 
 type UpstreamUpdateDialogProps = {

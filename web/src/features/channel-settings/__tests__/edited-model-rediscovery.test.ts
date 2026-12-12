@@ -37,7 +37,9 @@ describe('editing rediscovers upstream models on first model-step visit', () => 
     const effect = match[0]
     expect(effect).toContain('if (!isEditing')
     // The six-step wizard maps the old `models` section to `connection`.
-    expect(effect).toContain("toWizardStep(configurationSection) !== 'connection'")
+    expect(effect).toContain(
+      "toWizardStep(configurationSection) !== 'connection'"
+    )
     expect(effect).toContain("discovery.status !== 'idle'")
   })
 

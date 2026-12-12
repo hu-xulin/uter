@@ -22,11 +22,33 @@ import { SystemSettings } from '@/features/system-settings'
 import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
-export const Route = createFileRoute('/_authenticated/system-settings')({
-  beforeLoad: () => {
-    const { auth } = useAuthStore.getState()
+// Channel Settings and Model Settings are the migrated home of the brand
+// channel / brand model surfaces. They used to live at /channels and /models,
+// which only required ADMIN, so guarding them at SUPER_ADMIN locked every
+// operations account out of work it could do before. Only these two surfaces
+// are relaxed: every other system-settings page keeps the SUPER_ADMIN gate, and
+// the sensitive actions inside them (create channel, edit keys/base URL, reveal
+// a secret) still require ChannelSensitiveWrite, which ADMIN does not hold.
+const ADMIN_SURFACES = [
+  '/system-settings/channel-settings',
+  '/system-settings/model-settings',
+]
 
-    if (auth.user?.role !== ROLE.SUPER_ADMIN) {
+export const Route = createFileRoute('/_authenticated/system-settings')({
+  beforeLoad: ({ location }) => {
+    const { auth } = useAuthStore.getState()
+    const role = auth.user?.role
+
+    if (ADMIN_SURFACES.some((path) => location.pathname.startsWith(path))) {
+      if (!role || role < ROLE.ADMIN) {
+        throw redirect({
+          to: '/403',
+        })
+      }
+      return
+    }
+
+    if (role !== ROLE.SUPER_ADMIN) {
       throw redirect({
         to: '/403',
       })

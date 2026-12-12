@@ -17,8 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { cleanup, render } from '@testing-library/react'
-import { Info } from '@/components/ui/hugeicon-adapter'
 import { afterEach, describe, expect, test } from 'vitest'
+
+import { Info } from '@/components/ui/hugeicon-adapter'
 
 import { Alert, AlertDescription, AlertTitle } from '../alert'
 

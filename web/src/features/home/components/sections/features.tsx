@@ -16,19 +16,37 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import { useTranslation } from 'react-i18next'
+
+import { AnimateInView } from '@/components/animate-in-view'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
 import {
   Zap,
   Shield,
   Languages,
   Code,
-  Activity,
-  DollarSign,
-  Users,
-  HeartHandshake,
+  DashboardSpeed01Icon,
+  Money03Icon,
+  UsersRound,
+  Landmark,
 } from '@/components/ui/hugeicon-adapter'
-import { useTranslation } from 'react-i18next'
-
-import { AnimateInView } from '@/components/animate-in-view'
 import { Heading, Text } from '@/design-system'
 
 interface FeaturesProps {
@@ -159,26 +177,32 @@ export function Features(_props: FeaturesProps) {
     },
   ]
 
+  // 四宫格图标按文案语义取，不按视觉顺眼取：
+  //   极致性能=速度仪表盘（DashboardSpeed01，直接指向「快」），
+  //   透明计费=钞票明细（Money03，比发票更贴近「按量付费」），
+  //   团队协作=群组（UsersRound，多人成组），企业治理=机构（Landmark，组织与治理主体）。
+  // 原先的脉冲/美元符号/多人/握手分别偏向「实时活动」「价格」「用户列表」「互助」，
+  // 其中握手与「企业治理」语义相差最远，且会与团队协作的语义重叠。
   const additionalFeatures = [
     {
-      icon: <Activity className='size-6' />,
+      icon: <DashboardSpeed01Icon className='size-6' />,
       title: t('High Performance'),
       desc: t('Support for high concurrency with automatic load balancing'),
     },
     {
-      icon: <DollarSign className='size-6' />,
+      icon: <Money03Icon className='size-6' />,
       title: t('Transparent Billing'),
       desc: t('Pay-as-you-go with real-time usage monitoring'),
     },
     {
-      icon: <Users className='size-6' />,
+      icon: <UsersRound className='size-6' />,
       title: t('Team Collaboration'),
       desc: t('Multi-user management with flexible permission allocation'),
     },
     {
-      icon: <HeartHandshake className='size-6' />,
-      title: t('Open Source'),
-      desc: t('Community driven, self-hosted, and extensible'),
+      icon: <Landmark className='size-6' />,
+      title: t('Enterprise Governance'),
+      desc: t('Governable, auditable, and reconcilable'),
     },
   ]
 

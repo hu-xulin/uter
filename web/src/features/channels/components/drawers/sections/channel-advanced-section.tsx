@@ -16,7 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ChevronDown, SlidersHorizontal } from '@/components/ui/hugeicon-adapter'
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
 /*
 Copyright (C) 2023-2026 Uter.ai
 
@@ -35,14 +42,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import type { ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
-
 import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
+  ChevronDown,
+  SlidersHorizontal,
+} from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 type ChannelAdvancedSectionProps = {

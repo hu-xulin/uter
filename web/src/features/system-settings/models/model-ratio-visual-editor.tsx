@@ -24,7 +24,6 @@ import type {
   VisibilityState,
   SortingState,
 } from '@tanstack/react-table'
-import { Copy, Plus } from '@/components/ui/hugeicon-adapter'
 import {
   useState,
   useMemo,
@@ -47,6 +46,7 @@ import {
   useDataTable,
 } from '@/components/data-table'
 import { Button } from '@/components/ui/button'
+import { Copy, Plus } from '@/components/ui/hugeicon-adapter'
 import { useModelPricing } from '@/features/model-pricing/api'
 import {
   applyPricingDraft,

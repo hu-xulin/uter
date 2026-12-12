@@ -157,20 +157,22 @@ describe('PricingSidebar channel logo size', () => {
     { type: 1001, name: 'Uter-API' },
     { type: 60, name: 'Uter.ai relay' },
     { type: 58, name: 'Advanced Custom' },
-  ])('type=$type ($name) renders Uter logo at the visual-height-matched 23px size', ({
-    type,
-    name,
-  }) => {
-    renderSidebar({}, 'light', { channelName: name, channelType: type })
-    const button = screen.getByRole('button', { name: new RegExp(name) })
-    const svg = button.querySelector('svg[viewBox="0 0 800 800"]') as SVGSVGElement | null
-    expect(svg).not.toBeNull()
-    expect(svg?.getAttribute('width')).toBe('23')
-    expect(svg?.getAttribute('height')).toBe('23')
-    expect(svg?.style.width).toBe('23px')
-    expect(svg?.style.height).toBe('23px')
-    expect(svg?.classList.contains('size-5.5')).toBe(false)
-  })
+  ])(
+    'type=$type ($name) renders Uter logo at the visual-height-matched 23px size',
+    ({ type, name }) => {
+      renderSidebar({}, 'light', { channelName: name, channelType: type })
+      const button = screen.getByRole('button', { name: new RegExp(name) })
+      const svg = button.querySelector(
+        'svg[viewBox="0 0 800 800"]'
+      ) as SVGSVGElement | null
+      expect(svg).not.toBeNull()
+      expect(svg?.getAttribute('width')).toBe('23')
+      expect(svg?.getAttribute('height')).toBe('23')
+      expect(svg?.style.width).toBe('23px')
+      expect(svg?.style.height).toBe('23px')
+      expect(svg?.classList.contains('size-5.5')).toBe(false)
+    }
+  )
 
   // 非 Uter 品牌渠道不得套用 Uter 母版图标（该图标才会拿到 18px 补偿）。
   // LobeHub 图标在测试环境为懒加载，这里只断言未误用 Uter 母版 svg。

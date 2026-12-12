@@ -18,10 +18,10 @@ For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
 import { VChart } from '@visactor/react-vchart'
-import { Users, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { Users, LoaderCircle } from '@/components/ui/hugeicon-adapter'
 import { IconBadge } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'

@@ -23,10 +23,9 @@ export function applyFaviconToDom(url: string) {
     // GitHub-style favicon stack: the SVG/PNG declarations in index.html must
     // survive — only the legacy .ico fallback is refreshed here. Removing all
     // icon links would downgrade modern browsers from vector back to bitmap.
-    const ico =
-      document.querySelector<HTMLLinkElement>(
-        'link[rel~="icon"][type="image/x-icon"]'
-      )
+    const ico = document.querySelector<HTMLLinkElement>(
+      'link[rel~="icon"][type="image/x-icon"]'
+    )
     if (ico) {
       if (ico.href !== next) ico.href = next
       return

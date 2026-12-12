@@ -521,9 +521,7 @@ test.each([true, false])(
       ).toBeVisible()
     }
     expect(screen.getAllByRole('option')).toHaveLength(2)
-    await user.click(
-      screen.getByRole('option', { name: 'Uter Built-in #60' })
-    )
+    await user.click(screen.getByRole('option', { name: 'Uter Built-in #60' }))
     expect(select).toHaveBeenLastCalledWith({ kind: 'builtin', type: 60 })
     const search = screen.getByRole('combobox')
     await user.type(search, 'Sub2API')

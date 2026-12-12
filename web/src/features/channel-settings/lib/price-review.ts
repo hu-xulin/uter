@@ -32,6 +32,9 @@ import {
  * 不是与上游账号真实报价的真值比对。真值比对必须登录上游账号人工完成，
  * 本模块不访问网络、不接触凭据。
  *
+ * 后端已经给出 self_check_state 时，前端只消费后端结论，不再用本地口径
+ * 重复判定；没有后端结论的历史/特殊渠道才回退到本地只读自洽检查。
+ *
  * 判定口径（逐维度：per-unit 单值 / token input+output 双维）：
  * 1. 渠道售价来源必须可信（canDisplayChannelPrice）——官方参考价、倍率推导
  *    回落等判错误，禁止把非渠道价冒充渠道售价。
@@ -54,6 +57,8 @@ export type PriceReviewReasons = {
   uterDiscountInvalid: boolean
   /** 缺少必要维度，无法自动判定（fail-closed）。 */
   missingDimension: boolean
+  /** 后端统一核验判定该行算术或价格来源不自洽。 */
+  backendSelfCheckFailed: boolean
 }
 
 export type PriceReviewVerdict = {
@@ -128,6 +133,24 @@ function checkPair(
 export function reviewPricingRow(
   item: ChannelModelPricingRecord
 ): PriceReviewVerdict {
+  const emptyReasons: PriceReviewReasons = {
+    untrustedChannelQuote: false,
+    channelDiscountInvalid: false,
+    uterDiscountInvalid: false,
+    missingDimension: false,
+    backendSelfCheckFailed: false,
+  }
+  if (item.self_check_state === 'INCORRECT') {
+    const reasons: PriceReviewReasons = {
+      ...emptyReasons,
+      backendSelfCheckFailed: true,
+    }
+    return { status: 'error', reasons, codes: ['backendSelfCheckFailed'] }
+  }
+  if (item.self_check_state === 'CORRECT') {
+    return { status: 'correct', reasons: emptyReasons, codes: [] }
+  }
+
   const channelOriginal = amountsFromTier(item.official?.channel_original_price)
   const uterOriginal = amountsFromTier(item.official?.card_original_price)
   const channelSale = amountsFromQuote(item.upstream_quote)
@@ -143,12 +166,14 @@ export function reviewPricingRow(
     channelDiscountInvalid: !channelCheck.valid && !channelCheck.missing,
     uterDiscountInvalid:
       uterConfigured && !uterCheck.valid && !uterCheck.missing,
-    missingDimension: channelCheck.missing || (uterConfigured && uterCheck.missing),
+    missingDimension:
+      channelCheck.missing || (uterConfigured && uterCheck.missing),
+    backendSelfCheckFailed: false,
   }
 
-  const codes = (Object.keys(reasons) as Array<keyof PriceReviewReasons>).filter(
-    (code) => reasons[code]
-  )
+  const codes = (
+    Object.keys(reasons) as Array<keyof PriceReviewReasons>
+  ).filter((code) => reasons[code])
 
   return {
     status: codes.length === 0 ? 'correct' : 'error',

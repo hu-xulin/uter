@@ -18,6 +18,12 @@ For commercial licensing, please contact support@uter.ai
 */
 import { describe, expect, test } from 'vitest'
 
+// The legacy feature is still routed at /channels; both paths must agree.
+import {
+  CHANNEL_FORM_DEFAULT_VALUES as LEGACY_DEFAULTS,
+  transformChannelToFormDefaults as legacyTransformDefaults,
+  transformFormDataToUpdatePayload as legacyTransformUpdate,
+} from '../../../channels/lib/channel-form'
 import { channelSchema } from '../../types'
 import {
   CHANNEL_FORM_DEFAULT_VALUES,
@@ -26,12 +32,6 @@ import {
   transformFormDataToCreatePayload,
   transformFormDataToUpdatePayload,
 } from '../channel-form'
-// The legacy feature is still routed at /channels; both paths must agree.
-import {
-  CHANNEL_FORM_DEFAULT_VALUES as LEGACY_DEFAULTS,
-  transformChannelToFormDefaults as legacyTransformDefaults,
-  transformFormDataToUpdatePayload as legacyTransformUpdate,
-} from '../../../channels/lib/channel-form'
 
 function makeEditingChannel() {
   const form = channelFormSchema.parse({
@@ -66,8 +66,9 @@ describe('channel key update mode defaults to replace', () => {
     const channel = makeEditingChannel()
     expect(transformChannelToFormDefaults(channel).key_mode).toBe('replace')
     expect(
-      legacyTransformDefaults(channel as Parameters<typeof legacyTransformDefaults>[0])
-        .key_mode
+      legacyTransformDefaults(
+        channel as Parameters<typeof legacyTransformDefaults>[0]
+      ).key_mode
     ).toBe('replace')
   })
 
@@ -87,7 +88,9 @@ describe('channel key update mode defaults to replace', () => {
 describe('channel key payload preserves or replaces the saved key', () => {
   test('empty key is omitted from the update payload (keeps saved key)', () => {
     const values = { ...CHANNEL_FORM_DEFAULT_VALUES, key: '   ' }
-    expect(transformFormDataToUpdatePayload(values, 7)).not.toHaveProperty('key')
+    expect(transformFormDataToUpdatePayload(values, 7)).not.toHaveProperty(
+      'key'
+    )
     expect(
       legacyTransformUpdate(
         values as Parameters<typeof legacyTransformUpdate>[0],
@@ -98,7 +101,9 @@ describe('channel key payload preserves or replaces the saved key', () => {
 
   test('a new key is written to the update payload (replaces saved key)', () => {
     const values = { ...CHANNEL_FORM_DEFAULT_VALUES, key: 'brand-new-key' }
-    expect(transformFormDataToUpdatePayload(values, 7).key).toBe('brand-new-key')
+    expect(transformFormDataToUpdatePayload(values, 7).key).toBe(
+      'brand-new-key'
+    )
     expect(
       legacyTransformUpdate(
         values as Parameters<typeof legacyTransformUpdate>[0],

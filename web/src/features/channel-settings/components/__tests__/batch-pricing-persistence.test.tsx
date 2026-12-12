@@ -564,9 +564,7 @@ test('中文界面基准价格类型下拉与两字段分工文案均显示真�
     const user = userEvent.setup()
     renderPanel()
     // 分工文案：价格基准=选执行来源，基准价格类型=fail-closed 安全确认。
-    expect(
-      screen.getByText(/选择实际用于计算优特售价的价格来源/)
-    ).toBeVisible()
+    expect(screen.getByText(/选择实际用于计算优特售价的价格来源/)).toBeVisible()
     expect(screen.getByText(/仅作安全确认，不参与计算/)).toBeVisible()
     await screen.findByLabelText('基准价格类型')
     await user.click(screen.getByLabelText('基准价格类型'))

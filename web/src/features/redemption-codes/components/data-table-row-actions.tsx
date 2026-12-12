@@ -27,7 +27,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
-import { Trash2, Edit, Power, PowerOff } from '@/components/ui/hugeicon-adapter'
+import {
+  Ban,
+  CheckCircle2,
+  Edit,
+  Trash2,
+} from '@/components/ui/hugeicon-adapter'
 import {
   Tooltip,
   TooltipContent,
@@ -111,14 +116,14 @@ export function DataTableRowActions<TData>({
               <>
                 {t('Disable')}
                 <DropdownMenuShortcut>
-                  <PowerOff className='size-4' />
+                  <Ban className='size-4' />
                 </DropdownMenuShortcut>
               </>
             ) : (
               <>
                 {t('Enable')}
                 <DropdownMenuShortcut>
-                  <Power className='size-4' />
+                  <CheckCircle2 className='size-4' />
                 </DropdownMenuShortcut>
               </>
             )}

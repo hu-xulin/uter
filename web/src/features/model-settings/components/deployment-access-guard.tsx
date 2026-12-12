@@ -17,20 +17,20 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useNavigate } from '@tanstack/react-router'
-import {
-  AlertCircle,
-  CheckCircle2,
-  Circle,
-  LoaderCircle,
-  Server,
-  SlidersHorizontal,
-  WifiOff,
-} from '@/components/ui/hugeicon-adapter'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import {
+  AlertCircle,
+  CheckCircle2,
+  Circle,
+  LoaderCircle,
+  CloudServerIcon,
+  SlidersHorizontal,
+  WifiOff,
+} from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 type LoadingPhase = 'idle' | 'settings' | 'connection' | 'done'
@@ -142,7 +142,7 @@ export function DeploymentAccessGuard({
       <div className='mx-auto mt-8 max-w-md'>
         <div className='text-center'>
           <div className='bg-warning-soft dark:bg-warning-soft/20 mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl'>
-            <Server className='text-warning dark:text-warning h-8 w-8' />
+            <CloudServerIcon className='text-warning dark:text-warning h-8 w-8' />
           </div>
           <h3 className='mb-6 text-lg font-semibold'>
             {t('Model deployment service is disabled')}

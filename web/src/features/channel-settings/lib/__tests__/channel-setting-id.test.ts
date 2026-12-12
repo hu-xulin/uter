@@ -28,12 +28,18 @@ import {
 
 describe('formatChannelSettingId', () => {
   it.each([
-    [CHANNEL_SETTING_ID_BASE, `${CHANNEL_SETTING_ID_PREFIX} ${CHANNEL_SETTING_ID_BASE}`],
+    [
+      CHANNEL_SETTING_ID_BASE,
+      `${CHANNEL_SETTING_ID_PREFIX} ${CHANNEL_SETTING_ID_BASE}`,
+    ],
     [2001, 'UD 2001'],
     [9999, 'UD 9999'],
-  ])('formats settings id %i as display %s (space between prefix and number)', (input, expected) => {
-    expect(formatChannelSettingId(input)).toBe(expected)
-  })
+  ])(
+    'formats settings id %i as display %s (space between prefix and number)',
+    (input, expected) => {
+      expect(formatChannelSettingId(input)).toBe(expected)
+    }
+  )
 
   it('separates prefix from number with exactly one space', () => {
     expect(formatChannelSettingId(2000)).toBe('UD 2000')
@@ -66,12 +72,18 @@ describe('parseChannelSettingId', () => {
     expect(parseChannelSettingId(input)).toBe(expected)
   })
 
-  it.each(['UD 22', 'UD22', 'UD 100000002', 'UD 1999', '2000', 'garbage', '', '22'])(
-    'rejects out-of-range or malformed id %s',
-    (input) => {
-      expect(parseChannelSettingId(input)).toBe(0)
-    }
-  )
+  it.each([
+    'UD 22',
+    'UD22',
+    'UD 100000002',
+    'UD 1999',
+    '2000',
+    'garbage',
+    '',
+    '22',
+  ])('rejects out-of-range or malformed id %s', (input) => {
+    expect(parseChannelSettingId(input)).toBe(0)
+  })
 })
 
 describe('format/parse roundtrip', () => {

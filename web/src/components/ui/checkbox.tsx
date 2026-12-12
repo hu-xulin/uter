@@ -19,8 +19,8 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import { Checkbox as CheckboxPrimitive } from '@base-ui/react/checkbox'
-import { Check, Minus } from '@/components/ui/hugeicon-adapter'
 
+import { Check, Minus } from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {

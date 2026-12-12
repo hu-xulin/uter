@@ -43,7 +43,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { Crown, CalendarClock, Package } from '@/components/ui/hugeicon-adapter'
+import { Calendar, Coins, Crown } from '@/components/ui/hugeicon-adapter'
 import { Separator } from '@/components/ui/separator'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { formatQuota } from '@/lib/format'
@@ -279,7 +279,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
               {t('Validity Period')}
             </span>
             <span className='flex items-center gap-1 text-sm'>
-              <CalendarClock className='h-4 w-4' />
+              <Calendar className='h-4 w-4' />
               {formatDuration(plan, t)}
             </span>
           </div>
@@ -296,7 +296,7 @@ export function SubscriptionPurchaseDialog(props: Props) {
               {t('Plan Quota')}
             </span>
             <span className='flex items-center gap-1 text-sm'>
-              <Package className='h-4 w-4' />
+              <Coins className='h-4 w-4' />
               {totalAmount > 0 ? formatQuota(totalAmount) : t('Unlimited')}
             </span>
           </div>

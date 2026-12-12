@@ -67,10 +67,24 @@ export function useSidebarView(): ResolvedSidebarView {
   const view = resolveSidebarView(pathname)
 
   if (view) {
+    // Nested views declare the same `requiredRole` gate as root items. Apply it
+    // here too: Channel Settings and Model Settings are reachable by ADMIN, so
+    // the administration sidebar must not advertise the SUPER_ADMIN-only groups
+    // to an operator who would only get a 403 by clicking them.
+    const role = userRole ?? ROLE.GUEST
+    const navGroups = view
+      .getNavGroups(t)
+      .map((group) => {
+        const items = group.items.filter(
+          (item) => item.requiredRole === undefined || role >= item.requiredRole
+        )
+        return items.length === group.items.length ? group : { ...group, items }
+      })
+      .filter((group) => group.items.length > 0)
     return {
       key: view.id,
       view,
-      navGroups: view.getNavGroups(t),
+      navGroups,
     }
   }
 

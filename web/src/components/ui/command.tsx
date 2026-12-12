@@ -19,7 +19,6 @@ For commercial licensing, please contact support@uter.ai
 'use client'
 
 import { Command as CommandPrimitive } from 'cmdk'
-import { Check, Search } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -30,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Check, Search } from '@/components/ui/hugeicon-adapter'
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group'
 import { cn } from '@/lib/utils'
 
@@ -65,8 +65,7 @@ function CommandDialog({
 }) {
   const { t } = useTranslation()
   const resolvedTitle = title ?? t('Command Palette')
-  const resolvedDescription =
-    description ?? t('Search for a command to run...')
+  const resolvedDescription = description ?? t('Search for a command to run...')
   return (
     <Dialog {...props}>
       <DialogHeader className='sr-only'>

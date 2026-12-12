@@ -78,7 +78,12 @@ const LADDER: Array<[string, number, number, string]> = [
   ['mono-xs', 12, 18, 'mono-xs：小型 ID、标签（= 7.0 2xs 同值）'],
   ['mono', 13, 20, 'mono 正文等宽文本'],
   ['mono-base', 14, 22, 'mono-base：代码、技术信息'],
-  ['mono-code', 14, 22, '等宽代码块 / 编辑器视口（2026-12-10 起与 mono-base 同值）'],
+  [
+    'mono-code',
+    14,
+    22,
+    '等宽代码块 / 编辑器视口（2026-12-10 起与 mono-base 同值）',
+  ],
   ['mono-page-title', 20, 26, '等宽页面标题（定价页模型详情）'],
   ['mono-section-title', 16, 22, '等宽区块标题（定价页卡片模型名）'],
   ['dense', 13, 20, '密集数据：表格单元格 / 二级导航 / 分页（专用派生档）'],

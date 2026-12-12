@@ -84,10 +84,7 @@ export function ModelRedirectPanel(props: ModelRedirectPanelProps) {
               props.onSyncModelsChange(checked === true)
             }
           />
-          <Label
-            htmlFor={`${id}-sync`}
-            className='text-xs font-normal'
-          >
+          <Label htmlFor={`${id}-sync`} className='text-xs font-normal'>
             {t(
               'Publish the request names and remove the raw upstream names from the model list'
             )}

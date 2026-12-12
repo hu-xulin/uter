@@ -5,8 +5,10 @@
     "10000": "10000",
     "Channel name must not exceed 100 characters": "頻道名稱不能超過 100 個字元",
     "Endpoint source": "端點來源",
+    "Enterprise Governance": "企業治理",
     "From channel": "從渠道選擇",
     "Enter manually": "手動輸入",
+    "Governable, auditable, and reconcilable": "可管理、可審查、可對賬",
     "Please select a channel": "請選擇渠道",
     "Filter channels by their channel management group.": "依渠道管理中的群組篩選渠道。",
     "Read from the selected channel.": "從所選渠道讀取。",
@@ -1785,7 +1787,6 @@
     "Common pitfall: the user group base ratio is NOT a personal discount. It only applies when the user group itself is the billing group.": "常見誤區：用戶分組的基礎倍率不是個人折扣，只有當用戶分組本身就是收費分組時才會生效。",
     "Common ports include 25, 465, and 587": "常用端口包括 25、465 和 587",
     "Common User": "普通用戶",
-    "Community driven, self-hosted, and extensible": "用量可視化，可管、可審、可對賬",
     "Compact": "緊湊",
     "Compare each vendor's token share across the past few weeks": "對比過去幾週各廠商的 Token 份額",
     "Compare each vendor's token share across the past year": "對比過去一年各廠商的 Token 份額",
@@ -4691,7 +4692,6 @@
     "Open Query Balance to view the upstream JSON response": "請開啟「查詢餘額」檢視上游 JSON 回應",
     "Open release": "打開版本",
     "Open source": "開源",
-    "Open Source": "企業治理",
     "Open the io.net console API Keys page": "打開 io.net 管理 API 金鑰頁面",
     "Open theme settings": "打開主題設定",
     "Open weights": "開放權重",
@@ -9512,6 +9512,7 @@
     "Channel sale price source is not authoritative": "渠道售價來源不可信",
     "Channel discount must be a positive finite number": "渠道折扣必須為正的有限數值",
     "Uter discount must be a positive finite number": "優特折扣必須為正的有限數值",
-    "Required price dimension is missing": "缺少必要的價格維度"
+    "Required price dimension is missing": "缺少必要的價格維度",
+    "Backend pricing self-check failed": "後端價格自洽核驗未通過"
   }
 }

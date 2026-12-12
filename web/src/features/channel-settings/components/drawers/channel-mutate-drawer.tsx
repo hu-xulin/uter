@@ -343,13 +343,16 @@ import {
   type ModelMappingDraftRequest,
 } from '../model-mapping-editor'
 import { ModelRedirectPanel } from '../model-redirect-panel'
-import { ReviewPriceTable } from '../review-price-table'
 import { PricingReadinessSummary } from '../pricing-readiness-summary'
 import { ResponsesWebSocketSetting } from '../responses-websocket-setting'
+import { ReviewPriceTable } from '../review-price-table'
 import { UpstreamModelSelection } from '../upstream-model-selection'
+import {
+  UterMirrorModeToggle,
+  type UterMirrorBrand,
+} from '../uter-mirror-mode-toggle'
 import { UterApiPricePreview } from '../uterapi-price-preview'
 import { UterRouteChannelPanel } from '../uterroute-channel-panel'
-import { UterMirrorModeToggle, type UterMirrorBrand } from '../uter-mirror-mode-toggle'
 import { UterRouteMirrorModeToggle } from '../uterroute-mirror-mode-toggle'
 import {
   ChannelConfiguration,
@@ -394,7 +397,7 @@ const createEmptyModelMappingGuardrail = (): ModelMappingGuardrail => ({
 const formatModelNames = (models: string[]): string =>
   models.map((model) => `"${model}"`).join(', ')
 
-/** Uter 家族共享创建向导，但头部/名称必须跟随实际选中的品牌。 */
+/** 创建向导按实际渠道类型分支；头部/名称/凭据与价格数据均不跨渠道共享。 */
 function channelTypeI18nKey(type: number): string {
   return CHANNEL_TYPES[type as keyof typeof CHANNEL_TYPES] || 'Uter-API'
 }
@@ -717,7 +720,7 @@ export function ChannelMutateDrawer({
   )
   // 定价面板把规则快照交给抽屉，保存路径用 ref 读取；确认页已不再展示
   // 定价摘要，因此这里只保留 setter 以维持面板回调契约。
-  const [, setPricingConfigForReview] =
+  const [pricingConfigForReview, setPricingConfigForReview] =
     useState<ChannelBatchPricingConfig | null>(null)
   const handlePricingConfigSnapshot = useCallback(
     (config: ChannelBatchPricingConfig) => {
@@ -2508,6 +2511,12 @@ export function ChannelMutateDrawer({
         type: currentType,
         // 品牌/档位渠道按展示名过滤模型族；缺少它会把上游整账号目录带进本渠道。
         name: formValues.name,
+        // 创建态发现必须与最终创建按同一计费分组授权，否则「全部选择」会
+        // 包含当前分组无权计费的模型并在提交时被后端逐项拒绝。
+        upstream_group:
+          !isEditing && isUterApiTarget
+            ? selectedUterapiGroupKey || undefined
+            : undefined,
         key: previewKey,
         channel_id: isEditing ? channelId || undefined : undefined,
         base_url: currentBaseUrl || '',
@@ -2519,6 +2528,8 @@ export function ChannelMutateDrawer({
     [
       currentType,
       formValues.name,
+      isUterApiTarget,
+      selectedUterapiGroupKey,
       previewKey,
       isEditing,
       channelId,
@@ -2867,7 +2878,9 @@ export function ChannelMutateDrawer({
     // 旧门槛 configurationSection === 'pricing_fetch' 让 price-preview 从未被调用，
     // 创建态六价表恒只有表头。在「连接与模型」选完模型即后台加载六价，切到
     // 价格步骤立即看到数据；signature 去重保证同一组参数只请求一次。
-    if (!shouldFetchCreatePricePreview(configurationSection, models.length > 0)) {
+    if (
+      !shouldFetchCreatePricePreview(configurationSection, models.length > 0)
+    ) {
       return
     }
     if (models.length === 0) {
@@ -2881,6 +2894,20 @@ export function ChannelMutateDrawer({
       setPricePreview({ status: 'idle', items: [] })
       return
     }
+    const previewConfig =
+      pricingConfigForReview ?? DEFAULT_WIZARD_PRICING_CONFIG
+    const previewRuleValue = Number(previewConfig?.value)
+    const previewRule =
+      previewConfig && Number.isFinite(previewRuleValue)
+        ? {
+            basis: previewConfig.basis,
+            base_price_kind: previewConfig.base_price_kind,
+            mode: previewConfig.mode,
+            value: previewRuleValue,
+            dimensions: previewConfig.dimensions,
+            dimension_values: previewConfig.dimension_values,
+          }
+        : undefined
     const signature = [
       currentType,
       currentBaseUrl,
@@ -2888,6 +2915,7 @@ export function ChannelMutateDrawer({
       isUterApiTarget ? '' : key,
       models.join(','),
       currentModelMapping,
+      JSON.stringify(previewRule ?? null),
     ].join('|')
     if (pricePreviewSignatureRef.current === signature) return
     pricePreviewSignatureRef.current = signature
@@ -2899,6 +2927,7 @@ export function ChannelMutateDrawer({
       group: isUterApiTarget ? selectedUterapiGroupKey : undefined,
       models,
       model_mapping: currentModelMapping,
+      pricing_rule: previewRule,
     })
       .then((items) => {
         if (pricePreviewSignatureRef.current !== signature) return
@@ -2925,6 +2954,7 @@ export function ChannelMutateDrawer({
     isUterApiTarget,
     isUterRouteProvider,
     selectedUterapiGroupKey,
+    pricingConfigForReview,
     t,
   ])
 
@@ -3586,14 +3616,27 @@ export function ChannelMutateDrawer({
             uterapiGroupSlots.find(
               (candidate) => candidate.name === groupName
             ) ?? null,
-          // 与后端已存密钥回退契约一致：优先分组槽位；若系统设置只存了
-          // 顶层旧密钥，则允许留空由后端按当前分组回退。存在其他分组槽位
-          // 时仍 fail-closed，绝不拿别的分组密钥放行。
-          (group) =>
-            findSavedKeySourceForGroupWithFallback(
-              providerKeySources,
-              group
-            ) !== null,
+          // 与后端已存密钥回退契约一致：优先按分组 key 或显示名精确匹配；
+          // 若系统设置只存了顶层旧密钥，则允许留空由后端按当前分组回退。
+          // 存在其他分组槽位但未命中当前分组时 fail-closed。
+          (group) => {
+            // buildCredentialSlots 传入的是上游计费分组 key；系统设置槽位可能
+            // 保存 key 或运营显示名，两种身份都必须能匹配到同一条已存密钥。
+            const groupSlot =
+              uterapiGroupSlots.find(
+                (candidate) => candidate.group === group
+              ) ??
+              uterapiGroupSlots.find((candidate) => candidate.name === group) ??
+              null
+            if (!groupSlot) return false
+            return (
+              findSavedKeySourceForGroupWithFallback(
+                providerKeySources,
+                groupSlot.group,
+                groupSlot.label
+              ) !== null
+            )
+          },
           operatorName
         )
         // A row with no key may still fall back to the saved server key. Only
@@ -3700,14 +3743,19 @@ export function ChannelMutateDrawer({
               .filter((id): id is number => typeof id === 'number' && id > 0)
             if (createdIds.length > 0) {
               const results = await Promise.allSettled(
-                createdIds.map((id) => setUterMirrorMode(id, uterRouteMirrorMode))
+                createdIds.map((id) =>
+                  setUterMirrorMode(id, uterRouteMirrorMode)
+                )
               )
               const allApplied = results.every(
-                (result) => result.status === 'fulfilled' && result.value.success
+                (result) =>
+                  result.status === 'fulfilled' && result.value.success
               )
               if (!allApplied) {
                 toast.warning(
-                  t('Uter channel created, but mirror mode setting could not be saved')
+                  t(
+                    'Uter channel created, but mirror mode setting could not be saved'
+                  )
                 )
               }
             }
@@ -5672,7 +5720,10 @@ export function ChannelMutateDrawer({
                         )
                       }
                     >
-                      <SlidersHorizontal className='h-4.5 w-4.5' aria-hidden='true' />
+                      <SlidersHorizontal
+                        className='h-4.5 w-4.5'
+                        aria-hidden='true'
+                      />
                       {t('Configure Models')}
                     </Button>
                   </div>
@@ -6930,18 +6981,17 @@ export function ChannelMutateDrawer({
                       )}
                     />
                     {credentialSlots.map((slot, index) => {
-                      const groupLabel =
-                        uterapiGroupSlots.find(
-                          (candidate) => candidate.name === slot.groupName
-                        )?.label ?? t('Choose a group')
+                      const groupSlot = uterapiGroupSlots.find(
+                        (candidate) => candidate.name === slot.groupName
+                      )
+                      const groupLabel = groupSlot?.label ?? t('Choose a group')
                       // 该分组在系统设置里保存的密钥掩码。逐行掩码直接作为输入框
                       // placeholder 回显，不再在框下另起带序号的列表。
                       const savedKeyMaskLines =
                         findSavedKeySourceForGroupWithFallback(
                           providerKeySources,
-                          uterapiGroupSlots.find(
-                            (candidate) => candidate.name === slot.groupName
-                          )?.group ?? ''
+                          groupSlot?.group ?? '',
+                          groupSlot?.label ?? ''
                         )?.maskLines ?? []
                       return (
                         <section

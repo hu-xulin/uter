@@ -35,7 +35,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { LoaderCircle, PowerOff, Key } from '@/components/ui/hugeicon-adapter'
+import { LoaderCircle, LogIn, Key } from '@/components/ui/hugeicon-adapter'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -466,7 +466,10 @@ export function UserAuthForm({
               {isLoading ? (
                 <LoaderCircle className='animate-spin' />
               ) : (
-                <PowerOff />
+                // 登录按钮=Login01（用户 2026-12-12 决策）。
+                // 注意：该库 Login01 门框在右、箭头朝左，视觉上像「出」；
+                // 若后续改回「进入」语义，请换 SignInIcon（Logout01 的别名）。
+                <LogIn />
               )}
               {t('Sign in')}
             </Button>
@@ -572,7 +575,8 @@ export function UserAuthForm({
               {isCodeLoginLoading ? (
                 <LoaderCircle className='animate-spin' />
               ) : (
-                <PowerOff />
+                // 验证码登录与密码登录是同一动作，图标必须一致。
+                <LogIn />
               )}
               {t('Sign in')}
             </Button>

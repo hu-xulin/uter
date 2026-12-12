@@ -25,13 +25,10 @@ import { UterMirrorModeToggle } from '../uter-mirror-mode-toggle'
 const getMirrorMode = vi.fn()
 const setMirrorMode = vi.fn()
 
-vi.mock(
-  '../../../system-settings/models/lib/bailian-v2-config-api',
-  () => ({
-    getUterMirrorMode: (...args: unknown[]) => getMirrorMode(...args),
-    setUterMirrorMode: (...args: unknown[]) => setMirrorMode(...args),
-  })
-)
+vi.mock('../../../system-settings/models/lib/bailian-v2-config-api', () => ({
+  getUterMirrorMode: (...args: unknown[]) => getMirrorMode(...args),
+  setUterMirrorMode: (...args: unknown[]) => setMirrorMode(...args),
+}))
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),

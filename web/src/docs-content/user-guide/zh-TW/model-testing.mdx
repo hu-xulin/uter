@@ -387,26 +387,26 @@ curl -i https://你的網域/v1/chat/completions \
 | 檢索模型 | `GET /v1/models/:model` | 查看單一模型資訊 |
 | 對話 | `POST /v1/chat/completions` | 主介面，支援 stream／tools／視覺 |
 | 文字補全 | `POST /v1/completions` | 舊版補全（部分模型支援） |
-| Responses 主入口 | `POST /v1/responses`、`GET /v1/responses/:response_id` | 同步／串流／背景模式，以及結果檢索 |
+| Responses 主入口 | `POST /v1/responses`、<br />`GET /v1/responses/:response_id` | 同步／串流／背景模式，以及結果檢索 |
 | Responses WebSocket | `GET /v1/responses`（WebSocket） | Responses 協定的 WebSocket 入口 |
 | Responses 壓縮 | `POST /v1/responses/compact` | 壓縮會話上下文 |
 | Claude 原生 | `POST /v1/messages` | 用 `x-api-key` + `anthropic-version` 驗證；錯誤為 Anthropic 形狀 |
-| Gemini 原生 | `GET /v1beta/models`、`POST /v1beta/models/*path` | 用 `x-goog-api-key` 或 `?key=` 驗證；後者呼叫 generateContent 等原生方法 |
+| Gemini 原生 | `GET /v1beta/models`、<br />`POST /v1beta/models/*path` | 用 `x-goog-api-key` 或 `?key=` 驗證；後者呼叫 generateContent 等原生方法 |
 | Gemini 相容列表 | `GET /v1beta/openai/models` | 以 OpenAI 格式回傳 Gemini 管道模型 |
-| Gemini 相容別名 | `POST /v1/models/*path`、`POST /v1/engines/:model/embeddings` | 走 Gemini 協定的相容路徑 |
+| Gemini 相容別名 | `POST /v1/models/*path`、<br />`POST /v1/engines/:model/embeddings` | 走 Gemini 協定的相容路徑 |
 | 即時語音 | `GET /v1/realtime`（WebSocket） | Realtime 模式 |
 | 向量 | `POST /v1/embeddings` | 文字向量化 |
 | 舊版改圖 | `POST /v1/edits` | OpenAI 相容回退端點 |
 | 重排 | `POST /v1/rerank` | 檢索重排 |
 | 內容審查 | `POST /v1/moderations` | 內容安全審查 |
-| 繪圖 | `POST /v1/images/generations`、`POST /v1/images/edits` | 文生圖／改圖（由對應管道或外掛承接） |
-| 語音 | `POST /v1/audio/transcriptions`、`/translations`、`/speech` | 轉寫／翻譯／合成 |
-| 聯網檢索 | `POST /v1/tools/search`、`/v1/tools/fetch`、`/v1/alpha/search` | DeepSeek 工具與 Codex 獨立搜尋 |
-| 影片生成（平台） | `POST /v1/video/generations`、`GET /v1/video/generations/:task_id`、`POST /v1/videos/:video_id/remix` | 提交、查詢與二次創作 |
-| 影片生成（OpenAI 風格） | `POST /v1/videos`、`GET /v1/videos/:task_id`、`GET /v1/videos/:task_id/content` | 提交、查詢與產物下載 |
-| 通用任務 | `POST /v1/tasks/:key`、`GET /v1/tasks/:key` | 任務外掛統一入口；讀路由的路徑段承載 `task_id`（Gin 通配符名仍為 `key`） |
-| 任務產物 | `GET /v1/tasks/:key/artifacts`、`GET` 或 `HEAD /v1/tasks/:key/artifacts/:artifact_key/content` | 列出／下載產物；下載支援令牌或簽名存取參數 |
-| 用量／訂閱 | `GET /v1/dashboard/billing/usage`、`/subscription` | 累計用量與額度上限（OpenAI 相容 shim，非支付訂閱） |
+| 繪圖 | `POST /v1/images/generations`、<br />`POST /v1/images/edits` | 文生圖／改圖（由對應管道或外掛承接） |
+| 語音 | `POST /v1/audio/transcriptions`、<br />`/translations`、<br />`/speech` | 轉寫／翻譯／合成 |
+| 聯網檢索 | `POST /v1/tools/search`、<br />`/v1/tools/fetch`、<br />`/v1/alpha/search` | DeepSeek 工具與 Codex 獨立搜尋 |
+| 影片生成（平台） | `POST /v1/video/generations`、<br />`GET /v1/video/generations/:task_id`、<br />`POST /v1/videos/:video_id/remix` | 提交、查詢與二次創作 |
+| 影片生成（OpenAI 風格） | `POST /v1/videos`、<br />`GET /v1/videos/:task_id`、<br />`GET /v1/videos/:task_id/content` | 提交、查詢與產物下載 |
+| 通用任務 | `POST /v1/tasks/:key`、<br />`GET /v1/tasks/:key` | 任務外掛統一入口；讀路由的路徑段承載 `task_id`（Gin 通配符名仍為 `key`） |
+| 任務產物 | `GET /v1/tasks/:key/artifacts`、<br />`GET` 或 `HEAD /v1/tasks/:key/artifacts/:artifact_key/content` | 列出／下載產物；下載支援令牌或簽名存取參數 |
+| 用量／訂閱 | `GET /v1/dashboard/billing/usage`、<br />`/subscription` | 累計用量與額度上限（OpenAI 相容 shim，非支付訂閱） |
 
 > 以上為目前服務端註冊的公開介面。`/dashboard/billing/*` 也支援省略 `/v1` 前綴。某個模型支援哪些端點，以定價頁 `/pricing` 的模型詳情為準。
 

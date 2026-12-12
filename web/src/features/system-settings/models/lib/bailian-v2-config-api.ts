@@ -42,7 +42,7 @@ export async function setBailianV2BillingSource(input: {
       credential_ref: input.credentialRef,
       enabled: input.enabled,
       channel_id: input.channelId ?? 0,
-    },
+    }
   )
   return res.data
 }
@@ -61,15 +61,17 @@ export async function setBailianV2Override(input: {
       mode: input.mode,
       value: input.value,
       currency: input.currency ?? '',
-    },
+    }
   )
   return res.data
 }
 
-export async function getUterRouteMirrorMode(channelId: number): Promise<MirrorConfigResult> {
+export async function getUterRouteMirrorMode(
+  channelId: number
+): Promise<MirrorConfigResult> {
   const res = await api.get<MirrorConfigResult>(
     '/api/ratio_sync/uterroute/mirror-mode',
-    { params: { channel_id: channelId } },
+    { params: { channel_id: channelId } }
   )
   return res.data
 }
@@ -77,11 +79,11 @@ export async function getUterRouteMirrorMode(channelId: number): Promise<MirrorC
 /** Operator-only opt-in; the UI requires an explicit action. */
 export async function setUterRouteMirrorMode(
   channelId: number,
-  enabled: boolean,
+  enabled: boolean
 ): Promise<MirrorConfigResult> {
   const res = await api.post<MirrorConfigResult>(
     '/api/ratio_sync/uterroute/mirror-mode',
-    { channel_id: channelId, enabled },
+    { channel_id: channelId, enabled }
   )
   return res.data
 }
@@ -90,10 +92,12 @@ export async function setUterRouteMirrorMode(
  * Brand-neutral mirror-mode read for Uter-Router / Uter-Claude / Uter-GPT.
  * Shares the same option and default-on semantics as the Router endpoint.
  */
-export async function getUterMirrorMode(channelId: number): Promise<MirrorConfigResult> {
+export async function getUterMirrorMode(
+  channelId: number
+): Promise<MirrorConfigResult> {
   const res = await api.get<MirrorConfigResult>(
     '/api/ratio_sync/uter/mirror-mode',
-    { params: { channel_id: channelId } },
+    { params: { channel_id: channelId } }
   )
   return res.data
 }
@@ -101,11 +105,11 @@ export async function getUterMirrorMode(channelId: number): Promise<MirrorConfig
 /** Operator-only mirror-mode write across all three Uter upstream brands. */
 export async function setUterMirrorMode(
   channelId: number,
-  enabled: boolean,
+  enabled: boolean
 ): Promise<MirrorConfigResult> {
   const res = await api.post<MirrorConfigResult>(
     '/api/ratio_sync/uter/mirror-mode',
-    { channel_id: channelId, enabled },
+    { channel_id: channelId, enabled }
   )
   return res.data
 }

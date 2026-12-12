@@ -108,9 +108,7 @@ describe('UDS8 交互组件契约', () => {
     expect(radio.className).toContain('after:-inset-3')
     // Indicator 只在选中态挂载，先选中再核对内点尺寸。
     await user.click(radio)
-    const dot = radio.querySelector(
-      '[data-slot="radio-group-indicator"] span'
-    )
+    const dot = radio.querySelector('[data-slot="radio-group-indicator"] span')
     expect(dot?.className).toContain('size-2')
   })
 

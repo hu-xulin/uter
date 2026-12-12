@@ -16,40 +16,40 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest'
 
-const SETTINGS_ROOT = join(process.cwd(), "src/features/system-settings");
+const SETTINGS_ROOT = join(process.cwd(), 'src/features/system-settings')
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
+    const path = join(dir, entry.name)
     if (entry.isDirectory()) {
-      if (entry.name === "__tests__" || entry.name === "node_modules") {
-        return [];
+      if (entry.name === '__tests__' || entry.name === 'node_modules') {
+        return []
       }
-      return sourceFiles(path);
+      return sourceFiles(path)
     }
     return /\.tsx?$/.test(entry.name) && !/\.(test|spec)\./.test(entry.name)
       ? [path]
-      : [];
-  });
+      : []
+  })
 }
 
 // Save buttons use the brand-colour primary style by default. Passing a
 // pristine-form check to isSaveDisabled turns them grey on page load, which
 // made otherwise identical pages look inconsistent. Business blockers (invalid
 // id, request in flight, upstream error) are still allowed.
-describe("settings save button enablement", () => {
-  it("never disables a save button only because the form is pristine", () => {
-    const pristineCheck = /isSaveDisabled=\{[^}]*!\s*(?:[\w.]+\.)?isDirty/;
-    const hits: string[] = [];
+describe('settings save button enablement', () => {
+  it('never disables a save button only because the form is pristine', () => {
+    const pristineCheck = /isSaveDisabled=\{[^}]*!\s*(?:[\w.]+\.)?isDirty/
+    const hits: string[] = []
     for (const file of sourceFiles(SETTINGS_ROOT)) {
-      const source = readFileSync(file, "utf8");
-      if (pristineCheck.test(source)) hits.push(file);
+      const source = readFileSync(file, 'utf8')
+      if (pristineCheck.test(source)) hits.push(file)
     }
-    expect(hits).toEqual([]);
-  });
-});
+    expect(hits).toEqual([])
+  })
+})

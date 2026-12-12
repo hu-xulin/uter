@@ -17,9 +17,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { OTPInput, OTPInputContext } from 'input-otp'
-import { Minus } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 
+import { Minus } from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 function InputOTP({

@@ -16,6 +16,26 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
+import { useTranslation } from 'react-i18next'
+
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
 import {
   Hash,
   Coins,
@@ -24,13 +44,11 @@ import {
   Upload,
   Timer,
   Zap,
-  Flame,
-  TrendingUp,
+  AreaChart,
+  Fire02Icon,
   Activity,
   type LucideIcon,
 } from '@/components/ui/hugeicon-adapter'
-import { useTranslation } from 'react-i18next'
-
 import type { IconBadgeTone } from '@/components/ui/icon-badge'
 import { safeDivide } from '@/features/dashboard/lib'
 
@@ -91,7 +109,8 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       key: 'avgRpm',
       title: t('Average RPM'),
       description: t('Requests per minute'),
-      // 速率指标用秒表；Gauge 留给侧边栏「概览」入口，避免导航与指标同图。
+      // 速率指标用秒表（Timer），与「请求计数」的脉冲图标区分；
+      // 两者都是速率/数量语义，不能共用同一个图标。
       icon: Timer,
       iconTone: 'chart-2',
       getValue: (stat, timeRangeMinutes = 1) =>
@@ -126,7 +145,7 @@ export function useSummaryCardsConfig(totals: {
       description: totals.currencyEnabled
         ? `${t('Consumed in the last 24 hours')} (${totals.currencyLabel})`
         : t('Consumed in the last 24 hours'),
-      icon: Flame,
+      icon: Fire02Icon,
     },
     {
       key: 'usage',
@@ -135,7 +154,8 @@ export function useSummaryCardsConfig(totals: {
       description: totals.currencyEnabled
         ? `${t('Total consumed')} (${totals.currencyLabel})`
         : t('Total consumed quota'),
-      icon: TrendingUp,
+      // 总消耗额度=累计趋势（Chart01/AreaChart），与「近 24 小时消耗」的火焰区分。
+      icon: AreaChart,
     },
     {
       key: 'requests',

@@ -27,17 +27,14 @@ import { sideDrawerContentClassName } from '@/components/drawer-layout'
 import { GroupBadge } from '@/components/group-badge'
 import { PublicLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
-import { resolveLocalizedText } from '@/lib/localized-text'
 import {
   ArrowLeft,
+  ArrowUpFromLine,
   Blend,
   CalendarClock,
   Code2,
   Grid2X2,
-  HeartPulse,
-  Maximize2,
-  Sparkles,
-  Timer,
+  Layers,
   TrendingUp,
 } from '@/components/ui/hugeicon-adapter'
 import {
@@ -60,6 +57,7 @@ import {
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
 import { useIsSuperAdmin } from '@/hooks/use-admin'
 import { getLobeIcon, resolveModelIconKey } from '@/lib/lobe-icon'
+import { resolveLocalizedText } from '@/lib/localized-text'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -82,6 +80,7 @@ import {
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
 import { getAvailableGroups, isTokenBasedModel } from '../lib/model-helpers'
+import { PERFORMANCE_METRIC_ICONS } from '../lib/performance-metric-icons'
 import { withPluginPricing } from '../lib/plugin-pricing'
 import {
   formatFixedPrice,
@@ -293,17 +292,19 @@ function OverviewSummaryGrid(props: { model: PricingModel }) {
   return (
     <div className='bg-muted/20 grid overflow-hidden rounded-lg border sm:grid-cols-3 sm:divide-x'>
       <OverviewMetric
-        icon={Timer}
+        // TPS=吞吐速度，2026-12-12 决策用速度仪表盘，不再与延迟共用秒表。
+        icon={PERFORMANCE_METRIC_ICONS.tps}
         label='TPS'
         value={formatThroughput(avgTps)}
       />
       <OverviewMetric
-        icon={Timer}
+        // 平均延迟=单次耗时，用时钟表达，避免与 TPS 撞图。
+        icon={PERFORMANCE_METRIC_ICONS.latency}
         label={t('Average latency')}
         value={formatLatency(avgLatency)}
       />
       <OverviewMetric
-        icon={HeartPulse}
+        icon={PERFORMANCE_METRIC_ICONS.success}
         label={t('Success rate')}
         value={formatUptimePct(successRate)}
         valueClassName={getSuccessRateTextClass(successRate)}
@@ -398,7 +399,9 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   if (contextLength > 0) {
     stats.push({
       key: 'context',
-      icon: Maximize2,
+      // 上下文窗口=容量层叠（Layers）。Maximize2 在适配层是四角扩展箭头，
+      // 和「最大输出」共用同一图形，两个不同维度会看起来一样。
+      icon: Layers,
       label: t('Context'),
       value: formatCatalogTokenCount(contextLength),
       hint: t('Maximum input window'),
@@ -408,7 +411,8 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   if (maxOutput > 0) {
     stats.push({
       key: 'max-output',
-      icon: Maximize2,
+      // 最大输出=向外产出（ArrowUpFromLine），与「上下文」的容量层叠区分。
+      icon: ArrowUpFromLine,
       label: t('Max output'),
       value: formatCatalogTokenCount(maxOutput),
       hint: t('Maximum tokens per response'),
@@ -435,7 +439,8 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   if (knowledgeCutoff) {
     stats.push({
       key: 'knowledge',
-      icon: Sparkles,
+      // 知识截止=时间表节点（TimeSchedule01），比通用历史时钟更贴合「某个日期」。
+      icon: CalendarClock,
       label: t('Knowledge cutoff'),
       value: knowledgeCutoff,
     })

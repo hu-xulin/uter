@@ -49,7 +49,7 @@ import {
   ChevronDown,
   Combine,
   Eraser,
-  Layers,
+  Server,
 } from '@/components/ui/hugeicon-adapter'
 import { useTheme } from '@/context/theme-provider'
 import { Heading } from '@/design-system'
@@ -438,7 +438,7 @@ function PricingSidebarImpl(props: PricingSidebarProps) {
     return topVendorIcon ? (
       getLobeIcon(topVendorIcon, 16)
     ) : (
-      <Layers className='size-4' aria-hidden='true' />
+      <Server className='size-4' aria-hidden='true' />
     )
   }
   const channelOptions: FilterOption[] = [

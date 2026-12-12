@@ -18,10 +18,10 @@ For commercial licensing, please contact support@uter.ai
 */
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
-import { ChevronRight, CircleEllipsis } from '@/components/ui/hugeicon-adapter'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { ChevronRight, CircleEllipsis } from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<'nav'>) {

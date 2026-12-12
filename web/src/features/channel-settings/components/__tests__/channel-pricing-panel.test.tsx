@@ -291,7 +291,7 @@ test('renders official, channel and default-marked Uter prices separately', asyn
                 },
                 internal: {
                   mode: 'tiered_expr',
-                  billing_expr: '((tier("base", p * 10 + c * 50)) * 0.6) * 1.1',
+                  billing_expr: 'tier("base", p * 10 + c * 50)',
                   source: 'uterroute-discount',
                   discount_ratio: 0.6,
                 },

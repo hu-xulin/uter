@@ -265,7 +265,8 @@ function BrandPricePreviewTable(props: SixPricePreviewTableProps) {
               {canDisplayChannelPrice(item)
                 ? multiplierLabel(
                     amountsFromQuote(item.upstream_quote),
-                    amountsFromTier(channelOriginalTier)
+                    amountsFromTier(channelOriginalTier),
+                    true
                   )
                 : '—'}
             </span>
@@ -323,7 +324,8 @@ export function PricePreviewTable({
               {canDisplayChannelPrice(item)
                 ? multiplierLabel(
                     amountsFromQuote(item.upstream_quote),
-                    amountsFromTier(channelOriginalTier)
+                    amountsFromTier(channelOriginalTier),
+                    true
                   )
                 : '—'}
             </span>

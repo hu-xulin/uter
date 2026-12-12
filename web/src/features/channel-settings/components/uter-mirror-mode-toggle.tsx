@@ -135,7 +135,9 @@ export function UterMirrorModeToggle(props: UterMirrorModeToggleProps) {
           <div className='flex flex-wrap items-center gap-2'>
             <Label>{t(label)}</Label>
             <Badge variant={props.checked ? 'secondary' : 'outline'}>
-              {t(props.checked ? BRAND_ON[props.brand] : BRAND_OFF[props.brand])}
+              {t(
+                props.checked ? BRAND_ON[props.brand] : BRAND_OFF[props.brand]
+              )}
             </Badge>
           </div>
           <p className='text-muted-foreground text-sm'>

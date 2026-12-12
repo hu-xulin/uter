@@ -52,6 +52,8 @@ describe('system settings feature route API ids', () => {
     expect(source).toContain(
       "getRouteApi('/_authenticated/system-settings/model-settings/$section')"
     )
-    expect(source).not.toContain("getRouteApi('/_authenticated/models/$section')")
+    expect(source).not.toContain(
+      "getRouteApi('/_authenticated/models/$section')"
+    )
   })
 })

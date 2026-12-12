@@ -206,11 +206,14 @@ describe('vendor management', () => {
     await user.click(await screen.findByRole('option', { name: 'Google' }))
     await user.click(screen.getByRole('button', { name: 'Preview changes' }))
     await waitFor(() =>
-      expect(post).toHaveBeenCalledWith('/api/model-setting/vendors/operations/preview', {
-        action: 'merge',
-        vendor_ids: [4],
-        target_vendor_id: 3,
-      })
+      expect(post).toHaveBeenCalledWith(
+        '/api/model-setting/vendors/operations/preview',
+        {
+          action: 'merge',
+          vendor_ids: [4],
+          target_vendor_id: 3,
+        }
+      )
     )
     expect(post).toHaveBeenCalledTimes(1)
   })

@@ -74,7 +74,7 @@ export function providerTargetFromChannelType(
   return { kind: 'builtin', type }
 }
 
-/** 选择器 target 对应的真实渠道类型；Uter 家族用 type 区分 1001/1003/1004。 */
+/** 选择器 target 对应的真实渠道类型；1001/1003/1004 必须按 type 分别解析。 */
 export function channelTypeForProviderTarget(
   target: ChannelProviderTarget | null | undefined
 ): number | null {

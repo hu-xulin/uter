@@ -43,7 +43,7 @@ For commercial licensing, please contact support@uter.ai
 import {
   ArrowDownToLine,
   CircleHelp,
-  Layers,
+  GripVertical,
   Pause,
   Play,
 } from '@/components/ui/hugeicon-adapter'
@@ -150,7 +150,7 @@ export function ChannelPriorityGuide(props: {
             value='same'
             className='data-active:text-primary h-auto min-h-(--ds-control-md) px-2 py-2 text-xs whitespace-normal'
           >
-            <Layers className='size-4 shrink-0' aria-hidden />
+            <GripVertical className='size-4 shrink-0' aria-hidden />
             <span>{t('Join the same priority tier')}</span>
           </TabsTrigger>
           <TabsTrigger

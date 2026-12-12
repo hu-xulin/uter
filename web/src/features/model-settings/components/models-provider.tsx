@@ -41,6 +41,7 @@ type DialogType =
   | 'update-vendor'
   | 'missing-models'
   | 'sync-wizard'
+  | 'model-square-order'
   | 'prefill-groups'
   | 'description'
   | null

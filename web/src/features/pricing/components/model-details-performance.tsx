@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@uter.ai
 */
 import { useQuery } from '@tanstack/react-query'
-import { TriangleAlert, HeartPulse, Timer } from '@/components/ui/hugeicon-adapter'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -26,6 +25,11 @@ import {
   staticDataTableClassNames as tableStyles,
 } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
+import {
+  HeartPulse,
+  Timer,
+  TriangleAlert,
+} from '@/components/ui/hugeicon-adapter'
 import { getPerfMetrics } from '@/features/performance-metrics/api'
 import {
   formatLatency,
@@ -41,6 +45,7 @@ import { requireServerSuccess } from '@/lib/server-error-message'
 import { cn } from '@/lib/utils'
 
 import type { UptimeDayPoint } from '../lib/mock-stats'
+import { PERFORMANCE_METRIC_ICONS } from '../lib/performance-metric-icons'
 import type { PricingModel } from '../types'
 import { LatencyTrendChart, UptimeTrendChart } from './model-details-charts'
 import { UptimeSparkline } from './model-details-uptime-sparkline'
@@ -174,18 +179,18 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
     <div className='flex flex-col gap-4'>
       <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
         <StatCard
-          icon={Timer}
+          icon={PERFORMANCE_METRIC_ICONS.tps}
           label='TPS'
           value={formatThroughput(avgTps)}
           hint={t('Sustained tokens per second')}
         />
         <StatCard
-          icon={Timer}
+          icon={PERFORMANCE_METRIC_ICONS.latency}
           label={t('Average latency')}
           value={formatLatency(avgLatency)}
         />
         <StatCard
-          icon={HeartPulse}
+          icon={PERFORMANCE_METRIC_ICONS.success}
           label={t('Success rate')}
           value={formatUptimePct(successRate)}
           hint={

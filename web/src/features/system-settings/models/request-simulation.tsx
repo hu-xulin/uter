@@ -210,7 +210,7 @@ export function RequestSimulation(props: RequestSimulationProps) {
       className='rounded-md border p-3'
     >
       <CollapsibleTrigger
-        render={<Button type='button' variant='outline' size='sm'/>}
+        render={<Button type='button' variant='outline' size='sm' />}
       >
         {t('Request simulation')}
       </CollapsibleTrigger>

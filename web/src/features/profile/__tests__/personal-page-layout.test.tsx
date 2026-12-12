@@ -19,8 +19,24 @@ For commercial licensing, please contact support@uter.ai
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { Analytics01Icon, BarChart3 } from '@/components/ui/hugeicon-adapter'
+
 import { PersonalPageLayout } from '../components/personal-page-layout'
 import type { UserProfile } from '../types'
+
+/** The `<svg>` markup a given icon component renders, for glyph comparison. */
+function glyphOf(icon: Parameters<typeof render>[0]): string {
+  const { container } = render(icon)
+  return container.querySelector('svg')?.innerHTML ?? ''
+}
+
+/** Glyph bound to the stat card whose label is `label`. */
+function glyphForStat(label: string): string {
+  const text = screen.getByText(label)
+  // label → flex row → stat cell (which also holds the IconBadge).
+  const cell = text.parentElement?.parentElement
+  return cell?.querySelector('svg')?.innerHTML ?? ''
+}
 
 const profile: UserProfile = {
   id: 53,
@@ -58,5 +74,17 @@ describe('PersonalPageLayout', () => {
     expect(screen.getByText('Total Usage')).toBeVisible()
     expect(screen.getByText('API Requests')).toBeVisible()
     expect(screen.getByTestId('page-content')).toBeVisible()
+  })
+
+  it('draws total usage with the analytics glyph, not the bar chart', () => {
+    render(
+      <PersonalPageLayout title='兑换码' profile={profile} loading={false}>
+        <div data-testid='page-content'>Content</div>
+      </PersonalPageLayout>
+    )
+
+    // 「总用量」按 2026-12-12 决策用分析曲线（Analytics01），不再是柱状报表。
+    expect(glyphForStat('Total Usage')).toBe(glyphOf(<Analytics01Icon />))
+    expect(glyphForStat('Total Usage')).not.toBe(glyphOf(<BarChart3 />))
   })
 })

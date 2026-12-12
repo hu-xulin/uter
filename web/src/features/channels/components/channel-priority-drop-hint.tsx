@@ -16,12 +16,30 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@uter.ai
 */
-import { ArrowDownToLine, Layers } from '@/components/ui/hugeicon-adapter'
 import { useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
+/*
+Copyright (C) 2023-2026 Uter.ai
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@uter.ai
+*/
+import { ArrowDownToLine, Layers } from '@/components/ui/hugeicon-adapter'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -82,9 +100,7 @@ export function ChannelPriorityDropHint(props: {
             : t('Release to insert a new priority tier')}
         </span>
       </Badge>
-      <p className='text-muted-foreground mt-2 text-sm'>
-        {detail}
-      </p>
+      <p className='text-muted-foreground mt-2 text-sm'>{detail}</p>
     </div>,
     props.container
   )

@@ -18,6 +18,7 @@ For commercial licensing, please contact support@uter.ai
 */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import en from '@/i18n/locales/en.json'
@@ -45,7 +46,8 @@ const LEGACY_BRAND_KEYS = [
   'Custom API base URL. For official channels, New API has built-in addresses. Only fill this for third-party proxy sites or special endpoints. Do not add /v1 or trailing slash.',
 ]
 
-const HTML_ENTITY_KEY = 'Concatenate channel system prompt with user&apos;s prompt'
+const HTML_ENTITY_KEY =
+  'Concatenate channel system prompt with user&apos;s prompt'
 
 const SOURCE_ROOT = join(process.cwd(), 'src')
 

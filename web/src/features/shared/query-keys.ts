@@ -20,7 +20,10 @@ For commercial licensing, please contact support@uter.ai
 // a channel save changes the selectable model set, and Model Settings may do
 // the reverse. Keeping the key definitions here makes the shared layer the
 // single owner, so neither page imports the other's feature module.
-import type { GetModelsParams, SearchModelsParams } from '@/features/models/types'
+import type {
+  GetModelsParams,
+  SearchModelsParams,
+} from '@/features/models/types'
 
 export const modelsQueryKeys = {
   all: ['models'] as const,

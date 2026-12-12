@@ -86,6 +86,8 @@ export function backendComparisonDimensionKey(
       return 'image'
     case 'image_output':
       return 'image_output'
+    case 'image_cache':
+      return 'image_cache'
     case 'per_image':
       return 'per_image'
     case 'audio_input':
@@ -164,6 +166,8 @@ export function backendVerifiedVariableRatio(
       return backendVerifiedDimensionRatio(result, 'image')
     case 'img_o':
       return backendVerifiedDimensionRatio(result, 'image_output')
+    case 'img_cr':
+      return backendVerifiedDimensionRatio(result, 'image_cache')
     case 'ai':
       return backendVerifiedDimensionRatio(result, 'audio_input')
     case 'ao':

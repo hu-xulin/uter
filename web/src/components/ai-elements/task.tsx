@@ -18,7 +18,6 @@ For commercial licensing, please contact support@uter.ai
 */
 'use client'
 
-import { ChevronDownIcon, SearchIcon } from '@/components/ui/hugeicon-adapter'
 import type { ComponentProps } from 'react'
 
 import {
@@ -26,6 +25,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { ChevronDownIcon, SearchIcon } from '@/components/ui/hugeicon-adapter'
 import { cn } from '@/lib/utils'
 
 export type TaskItemFileProps = ComponentProps<'div'>

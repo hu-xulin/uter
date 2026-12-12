@@ -31,7 +31,6 @@ import {
 import { Button } from '@/components/ui/button'
 import {
   ArrowRight,
-  BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
@@ -41,8 +40,11 @@ import {
   FileText,
   Key,
   ListChecks,
+  DiscountTag01Icon,
   RadioTower,
+  Server,
   ShieldCheck,
+  Terminal,
   TerminalSquare,
   Timer,
   type LucideIcon,
@@ -540,7 +542,8 @@ export function OverviewDashboard() {
         title: t('Send a request'),
         description: t('Verify routing with Playground or your client'),
         to: '/playground',
-        icon: TerminalSquare,
+        // 验证路由=终端（Terminal），与「渠道」的服务器栈区分。
+        icon: Terminal,
         completed: requestCount > 0,
       },
     ],
@@ -559,7 +562,9 @@ export function OverviewDashboard() {
         title: t('Channels'),
         description: t('Configure upstream providers and routing.'),
         to: '/channels',
-        icon: RadioTower,
+        // 渠道=上游路由，与主侧边栏「渠道」同图标；广播塔只表达「在线」，
+        // 渠道=服务器栈（ServerStack01），强调「接了哪些上游实例」。
+        icon: Server,
         adminOnly: true,
       },
       {
@@ -572,7 +577,8 @@ export function OverviewDashboard() {
         title: t('Pricing'),
         description: t('Review model rates before scaling traffic'),
         to: '/pricing',
-        icon: BookOpen,
+        // 定价=折扣价签（DiscountTag01），比通用价签更贴近「价格与折扣」。
+        icon: DiscountTag01Icon,
       },
     ],
     [t]

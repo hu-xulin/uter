@@ -28,8 +28,12 @@ import {
   CHANNEL_TYPE_UTER_CLAUDE,
   CHANNEL_TYPE_UTER_GPT,
 } from '../../constants'
-import { setupWizardApiMocks, wizardOriginalAuth, type WizardMockState } from './wizard-harness-data'
 import { WizardHarness } from './wizard-harness'
+import {
+  setupWizardApiMocks,
+  wizardOriginalAuth,
+  type WizardMockState,
+} from './wizard-harness-data'
 
 type PreviewProviderCase = {
   label: string
@@ -95,16 +99,41 @@ function setupPreviewProvider(item: PreviewProviderCase) {
       return undefined
     },
   })
+  mocks.postSpy.mockImplementation(async (url: string) => {
+    if (url === '/api/channel-setting/fetch_models') {
+      return { data: { success: true, data: ['claude-a'] } }
+    }
+    return { data: { success: true, data: { created: 1 } } }
+  })
 }
 
 function previewCalls(): Array<{ group?: string; type?: number }> {
   return vi
     .mocked(api.get)
-    .mock.calls.filter(([url]) => url === '/api/channel-setting/uterapi/price-preview')
+    .mock.calls.filter(
+      ([url]) => url === '/api/channel-setting/uterapi/price-preview'
+    )
     .map(([, config]) => {
-      const params = (config as { params?: { group?: string; type?: number } } | undefined)
-        ?.params
+      const params = (
+        config as { params?: { group?: string; type?: number } } | undefined
+      )?.params
       return { group: params?.group, type: params?.type }
+    })
+}
+
+function discoveryCalls(): Array<{
+  upstream_group?: string
+  type?: number
+}> {
+  return mocks.postSpy.mock.calls
+    .filter(
+      (call: unknown[]) => call[0] === '/api/channel-setting/fetch_models'
+    )
+    .map((call: unknown[]) => {
+      const body = call[1] as
+        | { upstream_group?: string; type?: number }
+        | undefined
+      return { upstream_group: body?.upstream_group, type: body?.type }
     })
 }
 
@@ -126,14 +155,30 @@ describe('创建 Uter 品牌渠道时默认计费分组进入六价预览', () =
       const user = userEvent.setup()
       setupPreviewProvider(item)
 
-      render(<WizardHarness client={mocks.client} autoFillFromProviderSettings />)
-      await user.click(await screen.findByRole('option', { name: item.optionName }))
+      render(
+        <WizardHarness client={mocks.client} autoFillFromProviderSettings />
+      )
+      await user.click(
+        await screen.findByRole('option', { name: item.optionName })
+      )
 
       await waitFor(() => {
         const calls = previewCalls()
         expect(calls.length).toBeGreaterThan(0)
         expect(calls).toContainEqual({
           group: item.expectedGroup,
+          type: item.channelType,
+        })
+      })
+
+      // 回归：模型发现请求必须携带同一个分组，否则「从上游获取」会返回
+      // 当前分组无权计费的模型，创建提交时再逐项报 not authorized。
+      await user.click(
+        await screen.findByRole('button', { name: /Sync model information/i })
+      )
+      await waitFor(() => {
+        expect(discoveryCalls()).toContainEqual({
+          upstream_group: item.expectedGroup,
           type: item.channelType,
         })
       })

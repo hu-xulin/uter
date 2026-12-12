@@ -353,7 +353,9 @@ export function ChannelPricingScheduleSection(
       {props.channelId != null && syncSummaryQuery.isError && (
         <div className='border-destructive/40 bg-destructive-subtle text-destructive flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm'>
           <span>
-            {t('Could not load the sync summary. The panel below may be empty.')}
+            {t(
+              'Could not load the sync summary. The panel below may be empty.'
+            )}
           </span>
           <Button
             type='button'
