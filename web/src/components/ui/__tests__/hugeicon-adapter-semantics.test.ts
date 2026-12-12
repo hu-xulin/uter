@@ -59,8 +59,10 @@ const body = readFileSync(ADAPTER_PATH, 'utf8')
 
 /** 断言导出名绑定到指定的 hugeicons 节点。 */
 function expectBoundTo(exportName: string, iconName: string) {
+  // 允许 buildIcon( 与 HugeIcons 之间存在换行/空白：oxfmt 会按行宽把较长的
+  // 单行调用折成多行。这里校验的是语义绑定，不校验源码的具体排版。
   const re = new RegExp(
-    `export const ${exportName} = buildIcon\\(HugeIcons\\.(\\w+),`
+    `export const ${exportName} = buildIcon\\(\\s*HugeIcons\\.(\\w+),`
   )
   const match = body.match(re)
   expect(match, `适配层缺少导出 ${exportName}`).not.toBeNull()

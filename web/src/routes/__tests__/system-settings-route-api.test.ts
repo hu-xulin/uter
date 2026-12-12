@@ -38,22 +38,30 @@ function sourceOf(dir: string): string {
     .join('\n')
 }
 
+// oxfmt 会按行宽把较长的 getRouteApi('...') 折成多行；这里校验的是路由 id
+// 契约本身，不校验源码的具体排版，因此把括号内的空白归一化后再断言。
+function usesRouteApi(source: string, routeId: string): boolean {
+  const escaped = routeId.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`getRouteApi\\(\\s*'${escaped}'\\s*\\)`).test(source)
+}
+
 describe('system settings feature route API ids', () => {
   it('channel settings uses its own route id instead of the channels route id', () => {
     const source = sourceOf('features/channel-settings')
-    expect(source).toContain(
-      "getRouteApi('/_authenticated/system-settings/channel-settings/')"
-    )
-    expect(source).not.toContain("getRouteApi('/_authenticated/channels/')")
+    expect(
+      usesRouteApi(source, '/_authenticated/system-settings/channel-settings/')
+    ).toBe(true)
+    expect(usesRouteApi(source, '/_authenticated/channels/')).toBe(false)
   })
 
   it('model settings uses its own route id instead of the models route id', () => {
     const source = sourceOf('features/model-settings')
-    expect(source).toContain(
-      "getRouteApi('/_authenticated/system-settings/model-settings/$section')"
-    )
-    expect(source).not.toContain(
-      "getRouteApi('/_authenticated/models/$section')"
-    )
+    expect(
+      usesRouteApi(
+        source,
+        '/_authenticated/system-settings/model-settings/$section'
+      )
+    ).toBe(true)
+    expect(usesRouteApi(source, '/_authenticated/models/$section')).toBe(false)
   })
 })
