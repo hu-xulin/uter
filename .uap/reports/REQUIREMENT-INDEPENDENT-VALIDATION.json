@@ -1,35 +1,35 @@
 {
   "validator_id": "phase2.requirement_independent_validator",
-  "generated_at": "2026-12-07T15:45:40.156Z",
-  "execution_id": "UAP-EXEC-20261207151410-2894a9ba",
-  "git_head": "a475438ae45b54d6be22618f1b4b600d22f5bd28",
-  "worktree_fingerprint": "33788f1d77fb7c24b227ea2860ff5982f82974e38cc8325d99073b28069a330d",
+  "generated_at": "2026-12-12T16:20:01.929Z",
+  "execution_id": "UAP-EXEC-20261212161802-4f2e6709",
+  "git_head": "f3972ca534c443aba665e1a2a3fb15a31dc577c7",
+  "worktree_fingerprint": "3ba7d52e05e5b87fb73bdcaed72fc81f5a05ca36855a078d40fcc5b4a53b7a80",
   "ok": true,
   "checks": [
     {
       "name": "execution_identity_present",
       "ok": true,
-      "detail": "UAP-EXEC-20261207151410-2894a9ba @ a475438ae45b54d6be22618f1b4b600d22f5bd28"
+      "detail": "UAP-EXEC-20261212161802-4f2e6709 @ f3972ca534c443aba665e1a2a3fb15a31dc577c7"
     },
     {
       "name": "states_line_matches_matrix",
       "ok": true,
-      "detail": "derived={\"VERIFIED\":578,\"NOT_VERIFIED\":28,\"BLOCKED\":0,\"NOT_APPLICABLE\":0} emitted={\"VERIFIED\":578,\"NOT_VERIFIED\":28,\"BLOCKED\":0,\"NOT_APPLICABLE\":0}"
+      "detail": "derived={\"VERIFIED\":524,\"NOT_VERIFIED\":84,\"BLOCKED\":0,\"NOT_APPLICABLE\":0} emitted={\"VERIFIED\":524,\"NOT_VERIFIED\":84,\"BLOCKED\":0,\"NOT_APPLICABLE\":0}"
     },
     {
       "name": "registered_requirement_catalog_available",
       "ok": true,
-      "detail": "37 specs / 606 registered requirement IDs"
+      "detail": "37 specs / 608 registered requirement IDs"
     },
     {
       "name": "matrix_ids_match_registered_specifications",
       "ok": true,
-      "detail": "expected=606 actual=606 missing=0 unexpected=0 duplicates=0"
+      "detail": "expected=608 actual=608 missing=0 unexpected=0 duplicates=0"
     },
     {
       "name": "states_sum_to_total",
       "ok": true,
-      "detail": "sum=606 total=606"
+      "detail": "sum=608 total=608"
     },
     {
       "name": "verified_UAP-00-001-REQ-001_has_evidence_refs",
@@ -3952,166 +3952,6 @@
       "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
     },
     {
-      "name": "verified_UAP-07-001-REQ-001_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-001_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-002_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-002_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-003_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-003_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-004_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-004_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-005_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-005_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-006_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-006_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-007_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-007_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-008_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-008_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-009_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-009_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-010_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-010_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-011_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-011_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-012_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-REQ-012_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-ACC-001_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-ACC-001_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-ACC-002_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-ACC-002_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-ACC-003_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-ACC-003_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-07-001-ACC-004_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-07-001-ACC-004_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
       "name": "verified_UAP-07-002-REQ-001_has_evidence_refs",
       "ok": true,
       "detail": "1 refs"
@@ -5252,216 +5092,6 @@
       "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
     },
     {
-      "name": "verified_UAP-05-005-REQ-001_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-001_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-002_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-002_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-003_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-003_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-004_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-004_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-005_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-005_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-006_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-006_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-007_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-007_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-008_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-008_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-009_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-009_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-010_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-010_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-011_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-011_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-012_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-012_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-013_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-013_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-014_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-014_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-015_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-REQ-015_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-001_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-001_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-002_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-002_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-003_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-003_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-004_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-004_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-005_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-005_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-006_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-005-ACC-006_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
       "name": "verified_UAP-05-006-REQ-001_has_evidence_refs",
       "ok": true,
       "detail": "1 refs"
@@ -5642,184 +5272,14 @@
       "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
     },
     {
-      "name": "verified_UAP-05-007-REQ-001_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-001_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-002_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-002_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-003_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-003_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-004_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-004_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-005_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-005_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-006_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-006_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-007_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-007_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-008_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-008_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-009_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-009_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-010_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-010_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-011_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-011_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-012_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-REQ-012_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-ACC-001_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-ACC-001_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-ACC-002_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-ACC-002_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-ACC-003_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-ACC-003_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-ACC-004_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-ACC-004_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
-      "name": "verified_UAP-05-007-ACC-005_has_evidence_refs",
-      "ok": true,
-      "detail": "1 refs"
-    },
-    {
-      "name": "verified_UAP-05-007-ACC-005_has_real_actual_result",
-      "ok": true,
-      "detail": "node .uap/tools/requirement-behavior-suite.mjs -> exit 0; ob"
-    },
-    {
       "name": "verified_evidence_all_hash_bound",
       "ok": true,
-      "detail": "584 valid evidence refs / 578 VERIFIED rows"
+      "detail": "530 valid evidence refs / 524 VERIFIED rows"
     },
     {
       "name": "no_blanket_pass",
       "ok": true,
-      "detail": "578 VERIFIED rows, 584 distinct assertion keys"
+      "detail": "524 VERIFIED rows, 530 distinct assertion keys"
     },
     {
       "name": "all_non_verified_have_reason",
@@ -5829,12 +5289,12 @@
   ],
   "problems": [],
   "derived_states": {
-    "VERIFIED": 578,
-    "NOT_VERIFIED": 28,
+    "VERIFIED": 524,
+    "NOT_VERIFIED": 84,
     "BLOCKED": 0,
     "NOT_APPLICABLE": 0
   },
-  "checked_evidence_refs": 584,
-  "verified_rows": 578,
+  "checked_evidence_refs": 530,
+  "verified_rows": 524,
   "integrity_rule": "re-derive 4-state counts + recompute every VERIFIED evidence sha256 from disk + re-check execution binding + distinct assertions; fail closed on any disagreement"
 }
