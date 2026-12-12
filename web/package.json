@@ -49,6 +49,7 @@
     "components:registry:check": "node scripts/check-component-registry.mjs",
     "components:registry:strict": "node scripts/check-component-registry.mjs --strict",
     "test:business:e2e": "playwright test --config e2e/business/playwright.config.ts",
+    "verify:pricing:chain": "playwright test --config e2e/visual/playwright.config.ts e2e/visual/pricing-chain.spec.ts",
     "design:8:check": "node scripts/check-design-system-8.0.0.mjs"
   },
   "dependencies": {
