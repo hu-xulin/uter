@@ -832,6 +832,92 @@ func TestComparisonDimensionsAreIndependent(t *testing.T) {
 	}
 }
 
+// TestCardOriginalFlatRatioComparisonKeepsCacheDimensions 锁定两张浏览器截图
+// 的共同缺陷：Uter-Router 的 flat per_1m_token 行没有 billing_expr，③优特原价
+// 比价走 preferStaticFirstTier=true。旧实现把平面 cache_ratio 的回退分支也
+// 一并关掉，于是 input/output 有 -15%/-62%，缓存读/写却因优特价为空而
+// fail-closed 留空。cache_ratio / create_cache_ratio 本身就是已落库的静态
+// 首档系数，必须在③基准下同样参与逐维比较。
+func TestCardOriginalFlatRatioComparisonKeepsCacheDimensions(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	at := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+
+	cases := []struct {
+		name            string
+		modelRatio      float64
+		completionRatio float64
+		cacheRatio      *float64
+		createCache     *float64
+		cardInput       float64
+		cardOutput      float64
+		cardCache       float64
+		cardCacheWrite  float64
+		want            map[string]string
+	}{
+		{
+			name:            "gemini-3.1-flash-lite 平面倍率行",
+			modelRatio:      0.09375 / 2,
+			completionRatio: 6,
+			cacheRatio:      ptrFloat64ForTest(0.1),
+			cardInput:       0.25,
+			cardOutput:      1.5,
+			cardCache:       0.025,
+			want: map[string]string{
+				"input":      "0.3750",
+				"output":     "0.3750",
+				"cache_read": "0.3750",
+			},
+		},
+		{
+			name:            "gemini-4-neon 平面倍率行含缓存写",
+			modelRatio:      2.55 / 2,
+			completionRatio: 5,
+			cacheRatio:      ptrFloat64ForTest(0.05),
+			createCache:     ptrFloat64ForTest(1.25),
+			cardInput:       3,
+			cardOutput:      15,
+			cardCache:       0.15,
+			cardCacheWrite:  3.75,
+			want: map[string]string{
+				"input":       "0.8500",
+				"output":      "0.8500",
+				"cache_read":  "0.8500",
+				"cache_write": "0.8500",
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			view := model.Pricing{
+				ModelName:        tc.name,
+				ModelRatio:       tc.modelRatio,
+				CompletionRatio:  tc.completionRatio,
+				CacheRatio:       tc.cacheRatio,
+				CreateCacheRatio: tc.createCache,
+				CardOriginalPrice: &model.ChannelPricingTier{
+					Unit:                     "per_1m_token",
+					InputPerMillionUSD:       model.MoneyFromFloatPtr(ptrFloat64ForTest(tc.cardInput)),
+					OutputPerMillionUSD:      model.MoneyFromFloatPtr(ptrFloat64ForTest(tc.cardOutput)),
+					CachePerMillionUSD:       model.MoneyFromFloatPtr(ptrFloat64ForTest(tc.cardCache)),
+					CreateCachePerMillionUSD: model.MoneyFromFloatPtr(ptrFloat64ForTest(tc.cardCacheWrite)),
+				},
+			}
+			got := engine.CompareFromPricingViewWithEvidence(
+				&view, nil, 1, "", at,
+				ComparisonEvidence{OfficialBasisVerified: true, CardOriginalBasis: true},
+			)
+			for key, want := range tc.want {
+				dim, ok := got.Dimensions[key]
+				require.True(t, ok, "%s must be produced", key)
+				assert.Equal(t, string(model.PriceVerificationVerified), dim.Status, key)
+				assert.Equal(t, want, dim.Ratio, "%s ratio", key)
+				assert.NotEmpty(t, dim.Uter, "%s must have a sale price", key)
+			}
+		})
+	}
+}
+
 // TestTieredExprComparisonKeepsEveryTokenDimension 锁定 tiered_expr 行必须逐维
 // 回到表达式求值。
 //

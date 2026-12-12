@@ -507,7 +507,12 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 	uterCacheReadUSD := 0.0
 	if dynamic := displayFirstTierTokenDimensionUSD(view, at, "cache_read", preferStaticFirstTier); dynamic > 0 {
 		uterCacheReadUSD = dynamic
-	} else if !preferStaticFirstTier && view.CacheRatio != nil {
+	} else if view.CacheRatio != nil {
+		// 无 billing_expr 的平面倍率行（Uter-Router 的 per_1m_token 行）在
+		// ③优特原价比价下 preferStaticFirstTier=true，但 cache_ratio 本身就是
+		// 该行已落库的静态首档系数，不依赖表达式解析。旧代码用
+		// !preferStaticFirstTier 把这条分支挡掉，导致 input/output 有 -15%，
+		// 缓存读列却因优特价为空而 fail-closed 不显示折扣。
 		uterCacheReadUSD = uterInputUSD * *view.CacheRatio
 	}
 	if officialCacheReadUSD > 0 || uterCacheReadUSD > 0 {
@@ -520,7 +525,9 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 	uterCacheWriteUSD := 0.0
 	if dynamic := displayFirstTierTokenDimensionUSD(view, at, "cache_write", preferStaticFirstTier); dynamic > 0 {
 		uterCacheWriteUSD = dynamic
-	} else if !preferStaticFirstTier && view.CreateCacheRatio != nil {
+	} else if view.CreateCacheRatio != nil {
+		// 同 cache_read：平面倍率行的 create_cache_ratio 是静态首档系数，
+		// ③优特原价比价也必须读取，否则缓存写列折扣空白。
 		uterCacheWriteUSD = uterInputUSD * *view.CreateCacheRatio
 	}
 	if officialCacheWriteUSD > 0 || uterCacheWriteUSD > 0 {
