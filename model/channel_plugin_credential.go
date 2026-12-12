@@ -155,8 +155,21 @@ func UpdateTaskPluginChannelLocked(channelID int, update func(channel *Channel, 
 	var statusChanged bool
 	var enabled bool
 	err := DB.Transaction(func(tx *gorm.DB) error {
+		// A task-plugin channel created on the Channel Settings page lives in
+		// channel_settings. Lock and read the table that owns this id, then
+		// write the rotated credential back to the same table.
+		settingsOwned := IsChannelSettingID(channelID)
 		var channels []*Channel
-		if err := lockForUpdate(tx).Where("type = ?", constant.ChannelTypeTaskPlugin).Order("id").Find(&channels).Error; err != nil {
+		if settingsOwned {
+			var rows []ChannelSetting
+			if err := lockForUpdate(tx).Where("type = ?", constant.ChannelTypeTaskPlugin).Order("id").Find(&rows).Error; err != nil {
+				return err
+			}
+			channels = make([]*Channel, 0, len(rows))
+			for i := range rows {
+				channels = append(channels, rows[i].AsChannel())
+			}
+		} else if err := lockForUpdate(tx).Where("type = ?", constant.ChannelTypeTaskPlugin).Order("id").Find(&channels).Error; err != nil {
 			return err
 		}
 		var target *Channel
@@ -183,6 +196,9 @@ func UpdateTaskPluginChannelLocked(channelID int, update func(channel *Channel, 
 			"other_info":   target.OtherInfo,
 			"channel_info": target.ChannelInfo,
 		}
+		if settingsOwned {
+			return tx.Model(&ChannelSetting{}).Where("id = ?", channelID).Updates(updates).Error
+		}
 		return tx.Model(&Channel{}).Where("id = ?", channelID).Updates(updates).Error
 	})
 	if err != nil {
@@ -190,6 +206,9 @@ func UpdateTaskPluginChannelLocked(channelID int, update func(channel *Channel, 
 	}
 	defer BumpSyncTopic(SyncTopicChannels)
 	if statusChanged {
+		// Settings channels have no materialised abilities row: their ability is
+		// synthesised from channel_settings.status at read time, so this update
+		// legitimately affects zero rows and needs no id-space branch.
 		return UpdateAbilityStatus(channelID, enabled)
 	}
 	return nil

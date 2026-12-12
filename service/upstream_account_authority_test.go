@@ -296,25 +296,31 @@ func TestCostVerificationAuthorityHasNoRequestBodyPath(t *testing.T) {
 
 	authoritySource, err := os.ReadFile("upstream_account_authority.go")
 	require.NoError(t, err)
-	assert.Contains(t, string(authoritySource), "UterAPIFamilyChannelProviderCredentials(channel.Type)")
+	assert.Contains(t, string(authoritySource), "UterAPIChannelProviderCredentials()")
+	assert.Contains(t, string(authoritySource), "UterClaudeChannelProviderCredentials()")
+	assert.Contains(t, string(authoritySource), "UterGPTChannelProviderCredentials()")
+	assert.NotContains(t, string(authoritySource), "UterAPIFamilyChannelProviderCredentials")
 	assert.Contains(t, string(authoritySource), "upstreamAccountLogin(")
 	assert.Contains(t, string(authoritySource), "loginUpstreamConsole(")
 	assert.Contains(t, string(authoritySource), "/api/log/self")
 	assert.NotContains(t, string(authoritySource), "sk-")
 	assert.NotContains(t, string(authoritySource), `"password": password`)
 
-	// The resolver must still source credentials exclusively from server-side
-	// channel-provider settings. Families 66/67 use their own groups; every
-	// other Uter-API-family channel falls back to the subscription group.
+	// Each resolver sources credentials exclusively from its own server-side
+	// channel-provider settings. There is no family fallback.
 	resolverSource, err := os.ReadFile("channel_provider_credentials.go")
 	require.NoError(t, err)
-	resolverBody := goFunctionBody(string(resolverSource), "UterAPIFamilyChannelProviderCredentials")
-	require.NotEmpty(t, resolverBody, "UterAPIFamilyChannelProviderCredentials")
-	assert.Contains(t, resolverBody, "UterClaudeChannelProviderCredentials()")
-	assert.Contains(t, resolverBody, "UterGPTChannelProviderCredentials()")
-	assert.Contains(t, resolverBody, "SubscriptionChannelProviderCredentials()")
-	assert.NotContains(t, resolverBody, "sk-")
-	assert.NotContains(t, resolverBody, `"password":`)
+	for fn, want := range map[string]string{
+		"UterAPIChannelProviderCredentials":    "SubscriptionChannelProviderCredentials()",
+		"UterClaudeChannelProviderCredentials": "ChannelProviderUterClaudePrefix",
+		"UterGPTChannelProviderCredentials":    "ChannelProviderUterGPTPrefix",
+	} {
+		resolverBody := goFunctionBody(string(resolverSource), fn)
+		require.NotEmpty(t, resolverBody, fn)
+		assert.Contains(t, resolverBody, want)
+		assert.NotContains(t, resolverBody, "sk-")
+		assert.NotContains(t, resolverBody, `"password":`)
+	}
 
 	engineSource, err := os.ReadFile("channel_cost_verification.go")
 	require.NoError(t, err)

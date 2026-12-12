@@ -33,7 +33,6 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/uter-ai/uter/common"
-	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -75,29 +74,48 @@ func UterAPIUpstreamHost() string {
 // Group listing, model discovery and the creation wizard must all use this
 // function or a settings-only deployment ends up with an empty group list.
 func UterAPIEffectiveBaseURL() string {
-	return UterAPIEffectiveBaseURLForChannelType(constant.ChannelTypeUterAPI)
+	return UterAPIUpstreamBaseURLForChannel()
 }
 
-// UterAPIEffectiveBaseURLForChannelType resolves the API address from the
-// credential group owned by a Uter-API-family channel type. Type 64 keeps the
-// historical subscription group; 66/67 use their own independent settings.
-func UterAPIEffectiveBaseURLForChannelType(channelType int) string {
-	if value := strings.TrimSpace(UterAPIFamilyChannelProviderCredentials(channelType).APIURL); value != "" {
+// UterAPIUpstreamBaseURLForChannel is the isolated endpoint resolver for
+// 优特-API only.
+func UterAPIUpstreamBaseURLForChannel() string {
+	if value := strings.TrimSpace(UterAPIChannelProviderCredentials().APIURL); value != "" {
 		return value
 	}
 	return UterAPIUpstreamBaseURL()
 }
 
-// UterAPIEffectiveBaseURLForProvider maps a catalog provider identity to the
-// same per-brand API address resolver used by channel creation.
+// UterClaudeUpstreamBaseURLForChannel is the isolated endpoint resolver for
+// 优特-Claude only.
+func UterClaudeUpstreamBaseURLForChannel() string {
+	if value := strings.TrimSpace(UterClaudeChannelProviderCredentials().APIURL); value != "" {
+		return value
+	}
+	return UterAPIUpstreamBaseURL()
+}
+
+// UterGPTUpstreamBaseURLForChannel is the isolated endpoint resolver for
+// 优特-GPT only.
+func UterGPTUpstreamBaseURLForChannel() string {
+	if value := strings.TrimSpace(UterGPTChannelProviderCredentials().APIURL); value != "" {
+		return value
+	}
+	return UterAPIUpstreamBaseURL()
+}
+
+// UterAPIEffectiveBaseURLForProvider selects one explicit channel resolver.
+// There is no family fallback: an unknown provider has no endpoint.
 func UterAPIEffectiveBaseURLForProvider(providerID string) string {
 	switch providerID {
-	case "uterclaude":
-		return UterAPIEffectiveBaseURLForChannelType(constant.ChannelTypeUterClaude)
-	case "utergpt":
-		return UterAPIEffectiveBaseURLForChannelType(constant.ChannelTypeUterGPT)
+	case UterClaudeProviderID:
+		return UterClaudeUpstreamBaseURLForChannel()
+	case UterGPTProviderID:
+		return UterGPTUpstreamBaseURLForChannel()
+	case UterAPIProviderID:
+		return UterAPIUpstreamBaseURLForChannel()
 	default:
-		return UterAPIEffectiveBaseURLForChannelType(constant.ChannelTypeUterAPI)
+		return ""
 	}
 }
 
@@ -117,19 +135,39 @@ type UterAPIGroup struct {
 	Ratio float64 `json:"ratio"`
 }
 
-// FetchUterAPIPricingGroups reads the public uterapi pricing document and returns
-// its billing groups with their multipliers.
-func FetchUterAPIPricingGroups(ctx context.Context) ([]UterAPIGroup, error) {
-	return FetchUterAPIPricingGroupsForChannelType(ctx, constant.ChannelTypeUterAPI)
-}
-
-// FetchUterAPIPricingGroupsForChannelType reads the catalogue from the API
-// address owned by a Uter-API-family brand, so independent Uter-Claude /
-// Uter-GPT settings never fall back to the legacy subscription endpoint.
-func FetchUterAPIPricingGroupsForChannelType(ctx context.Context, channelType int) ([]UterAPIGroup, error) {
-	base := UterAPIEffectiveBaseURLForChannelType(channelType)
+// FetchUterAPIGroups reads only 优特-API's billing groups.
+func FetchUterAPIGroups(ctx context.Context) ([]UterAPIGroup, error) {
+	base := UterAPIUpstreamBaseURLForChannel()
 	if base == "" {
 		return nil, errors.New("Uter-API upstream endpoint is not configured")
+	}
+	pricingURL := strings.TrimRight(base, "/") + "/api/pricing"
+	payload, err := fetchCachedUterAPIPricingPayload(ctx, pricingURL, "")
+	if err != nil {
+		return nil, err
+	}
+	return uterapiGroupsFromPayload(payload), nil
+}
+
+// FetchUterClaudeGroups reads only 优特-Claude's billing groups.
+func FetchUterClaudeGroups(ctx context.Context) ([]UterAPIGroup, error) {
+	base := UterClaudeUpstreamBaseURLForChannel()
+	if base == "" {
+		return nil, errors.New("Uter-Claude upstream endpoint is not configured")
+	}
+	pricingURL := strings.TrimRight(base, "/") + "/api/pricing"
+	payload, err := fetchCachedUterAPIPricingPayload(ctx, pricingURL, "")
+	if err != nil {
+		return nil, err
+	}
+	return uterapiGroupsFromPayload(payload), nil
+}
+
+// FetchUterGPTGroups reads only 优特-GPT's billing groups.
+func FetchUterGPTGroups(ctx context.Context) ([]UterAPIGroup, error) {
+	base := UterGPTUpstreamBaseURLForChannel()
+	if base == "" {
+		return nil, errors.New("Uter-GPT upstream endpoint is not configured")
 	}
 	pricingURL := strings.TrimRight(base, "/") + "/api/pricing"
 	payload, err := fetchCachedUterAPIPricingPayload(ctx, pricingURL, "")

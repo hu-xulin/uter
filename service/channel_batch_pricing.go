@@ -359,14 +359,37 @@ func batchExpressionFactor(mode string, value float64) (float64, bool) {
 	}
 }
 
-// batchDiscountPlusExpressionFactor converts an executable channel expression
-// into the discount-plus sale expression. The channel branch of
-// resolveBatchBasePrice has already scaled the official rule by the upstream
-// discount ratio, so adding `value` points of the official rule means scaling
-// the channel rule by (discount + value) / discount. Both the rule and the
-// ratio must come from the same normalized row; without a ratio there is no
-// way to express the addition as one coefficient scale without guessing.
+// discount_plus is NOT a shared formula. Every Uter channel owns one isolated
+// implementation selected only by the price row's provider identity:
+//
+//	优特-Router   : Dreamrouter 口径，分母来自上游 DiscountRatio。
+//	优特-API      : xxapi.ai 口径，分母来自本渠道真实渠道折扣。
+//	优特-Claude   : xxapi.ai 口径，分母来自本渠道真实渠道折扣。
+//	优特-GPT      : xxapi.ai 口径，分母来自本渠道真实渠道折扣。
+//	优特-Bailian  : 独立计价体系，不走 discount_plus 表达式规则。
+//
+// 未知 provider 一律 fail-closed；不存在“通用兜底公式”。
 func batchDiscountPlusExpressionFactor(row model.ChannelModelPricing, value float64) (float64, bool) {
+	switch strings.ToLower(strings.TrimSpace(row.Provider)) {
+	case "uterroute":
+		return batchDiscountPlusExpressionFactorForUterRoute(row, value)
+	case UterAPIProviderID:
+		return batchDiscountPlusExpressionFactorForUterAPI(row, value)
+	case UterClaudeProviderID:
+		return batchDiscountPlusExpressionFactorForUterClaude(row, value)
+	case UterGPTProviderID:
+		return batchDiscountPlusExpressionFactorForUterGPT(row, value)
+	case UterBailianProviderID:
+		return 0, false
+	default:
+		return 0, false
+	}
+}
+
+// batchDiscountPlusExpressionFactorForUterRoute is the isolated Dreamrouter
+// rule for 优特-Router (1002). It must keep using the upstream group ratio and
+// must never read another channel's converted quote.
+func batchDiscountPlusExpressionFactorForUterRoute(row model.ChannelModelPricing, value float64) (float64, bool) {
 	var official model.ChannelOfficialPricing
 	if strings.TrimSpace(row.NormalizedPricing) == "" ||
 		common.UnmarshalJsonStr(row.NormalizedPricing, &official) != nil {
@@ -377,6 +400,60 @@ func batchDiscountPlusExpressionFactor(row model.ChannelModelPricing, value floa
 		return 0, false
 	}
 	factor := (*official.DiscountRatio + value) / *official.DiscountRatio
+	if factor < 0 || math.IsNaN(factor) || math.IsInf(factor, 0) {
+		return 0, false
+	}
+	return factor, true
+}
+
+// batchDiscountPlusExpressionFactorForUterAPI is the isolated 优特-API rule.
+func batchDiscountPlusExpressionFactorForUterAPI(row model.ChannelModelPricing, value float64) (float64, bool) {
+	var official model.ChannelOfficialPricing
+	if strings.TrimSpace(row.NormalizedPricing) == "" ||
+		common.UnmarshalJsonStr(row.NormalizedPricing, &official) != nil {
+		return 0, false
+	}
+	discount, ok := realChannelExprFactorForUterAPI(official.BillingExpr, official)
+	if !ok || discount <= 0 || math.IsNaN(discount) || math.IsInf(discount, 0) {
+		return 0, false
+	}
+	factor := (discount + value) / discount
+	if factor < 0 || math.IsNaN(factor) || math.IsInf(factor, 0) {
+		return 0, false
+	}
+	return factor, true
+}
+
+// batchDiscountPlusExpressionFactorForUterClaude is the isolated 优特-Claude rule.
+func batchDiscountPlusExpressionFactorForUterClaude(row model.ChannelModelPricing, value float64) (float64, bool) {
+	var official model.ChannelOfficialPricing
+	if strings.TrimSpace(row.NormalizedPricing) == "" ||
+		common.UnmarshalJsonStr(row.NormalizedPricing, &official) != nil {
+		return 0, false
+	}
+	discount, ok := realChannelExprFactorForUterClaude(official.BillingExpr, official)
+	if !ok || discount <= 0 || math.IsNaN(discount) || math.IsInf(discount, 0) {
+		return 0, false
+	}
+	factor := (discount + value) / discount
+	if factor < 0 || math.IsNaN(factor) || math.IsInf(factor, 0) {
+		return 0, false
+	}
+	return factor, true
+}
+
+// batchDiscountPlusExpressionFactorForUterGPT is the isolated 优特-GPT rule.
+func batchDiscountPlusExpressionFactorForUterGPT(row model.ChannelModelPricing, value float64) (float64, bool) {
+	var official model.ChannelOfficialPricing
+	if strings.TrimSpace(row.NormalizedPricing) == "" ||
+		common.UnmarshalJsonStr(row.NormalizedPricing, &official) != nil {
+		return 0, false
+	}
+	discount, ok := realChannelExprFactorForUterGPT(official.BillingExpr, official)
+	if !ok || discount <= 0 || math.IsNaN(discount) || math.IsInf(discount, 0) {
+		return 0, false
+	}
+	factor := (discount + value) / discount
 	if factor < 0 || math.IsNaN(factor) || math.IsInf(factor, 0) {
 		return 0, false
 	}
@@ -1897,16 +1974,9 @@ func batchBaseFromOfficialReference(modelName string, refs map[string]map[string
 	return base, true
 }
 
-// realChannelExprFactor returns the factor that turns a vendor official
-// billing expression into the channel's REAL quote. Some managed gateways
-// (Uter-API / xxapi.ai) persist the group-quote in `channel_price` after
-// converting credit dollars into real USD (official × group ratio × 充值成本率
-// ÷ USD rate). The group `discount_ratio` alone is not that factor: it omits
-// the currency conversion. When the real quote is present we derive the factor
-// from it (channel input ÷ official expression input) so every dimension keeps
-// the upstream proportions. Returns ok=false when no trustworthy converted
-// quote exists, so callers keep the legacy discount-ratio path and never guess.
-func realChannelExprFactor(expr string, official model.ChannelOfficialPricing) (float64, bool) {
+// realChannelExprFactorForUterAPI is the isolated 优特-API converted-quote
+// factor. Missing or invalid channel quotes fail closed.
+func realChannelExprFactorForUterAPI(expr string, official model.ChannelOfficialPricing) (float64, bool) {
 	var channelInput float64
 	switch {
 	case official.ChannelPrice != nil && official.ChannelPrice.InputPerMillionUSD != nil &&
@@ -1931,9 +2001,70 @@ func realChannelExprFactor(expr string, official model.ChannelOfficialPricing) (
 	}
 	factor := channelInput / officialInput
 	if factor <= 0 || factor >= 1 {
-		// A channel quote must be below the vendor list price. A factor >= 1
-		// means the two fields are not in the same unit; fail closed rather
-		// than silently inflating the sale price.
+		return 0, false
+	}
+	return factor, true
+}
+
+// realChannelExprFactorForUterClaude is the isolated 优特-Claude converted-quote
+// factor. It duplicates the conversion contract on purpose: no shared family
+// helper is allowed to drift into Router or Bailian pricing.
+func realChannelExprFactorForUterClaude(expr string, official model.ChannelOfficialPricing) (float64, bool) {
+	var channelInput float64
+	switch {
+	case official.ChannelPrice != nil && official.ChannelPrice.InputPerMillionUSD != nil &&
+		official.ChannelPrice.InputPerMillionUSD.Decimal().IsPositive():
+		channelInput = official.ChannelPrice.InputPerMillionUSD.Float64()
+	case len(official.ChannelPriceTiers) > 0 &&
+		official.ChannelPriceTiers[0].InputPerMillionUSD != nil &&
+		official.ChannelPriceTiers[0].InputPerMillionUSD.Decimal().IsPositive():
+		channelInput = official.ChannelPriceTiers[0].InputPerMillionUSD.Float64()
+	default:
+		return 0, false
+	}
+	officialTier, ok := upstreamExpressionTier(expr, 1, "base")
+	if !ok || officialTier.InputPerMillionUSD == nil ||
+		!officialTier.InputPerMillionUSD.Decimal().IsPositive() {
+		return 0, false
+	}
+	officialInput := officialTier.InputPerMillionUSD.Float64()
+	if officialInput <= 0 || math.IsNaN(channelInput) || math.IsInf(channelInput, 0) ||
+		math.IsNaN(officialInput) || math.IsInf(officialInput, 0) {
+		return 0, false
+	}
+	factor := channelInput / officialInput
+	if factor <= 0 || factor >= 1 {
+		return 0, false
+	}
+	return factor, true
+}
+
+// realChannelExprFactorForUterGPT is the isolated 优特-GPT converted-quote factor.
+func realChannelExprFactorForUterGPT(expr string, official model.ChannelOfficialPricing) (float64, bool) {
+	var channelInput float64
+	switch {
+	case official.ChannelPrice != nil && official.ChannelPrice.InputPerMillionUSD != nil &&
+		official.ChannelPrice.InputPerMillionUSD.Decimal().IsPositive():
+		channelInput = official.ChannelPrice.InputPerMillionUSD.Float64()
+	case len(official.ChannelPriceTiers) > 0 &&
+		official.ChannelPriceTiers[0].InputPerMillionUSD != nil &&
+		official.ChannelPriceTiers[0].InputPerMillionUSD.Decimal().IsPositive():
+		channelInput = official.ChannelPriceTiers[0].InputPerMillionUSD.Float64()
+	default:
+		return 0, false
+	}
+	officialTier, ok := upstreamExpressionTier(expr, 1, "base")
+	if !ok || officialTier.InputPerMillionUSD == nil ||
+		!officialTier.InputPerMillionUSD.Decimal().IsPositive() {
+		return 0, false
+	}
+	officialInput := officialTier.InputPerMillionUSD.Float64()
+	if officialInput <= 0 || math.IsNaN(channelInput) || math.IsInf(channelInput, 0) ||
+		math.IsNaN(officialInput) || math.IsInf(officialInput, 0) {
+		return 0, false
+	}
+	factor := channelInput / officialInput
+	if factor <= 0 || factor >= 1 {
 		return 0, false
 	}
 	return factor, true
@@ -2065,23 +2196,30 @@ func resolveBatchBasePriceWithReferences(
 		}
 		expr := strings.TrimSpace(official.BillingExpr)
 		if basis == BatchPricingBasisChannel {
-			// A channel quote that was materialized as a real channel price
-			// (Uter-API / xxapi.ai: official × group ratio × 充值成本率 ÷ USD
-			// rate) is authoritative. Scaling the official expression by the
-			// group ratio alone would drop the credit-dollar→USD conversion and
-			// derive the sale price from ~6.5x the actual channel cost. Derive
-			// the factor from the converted quote instead. Rows without a
-			// separate channel price (e.g. UterRoute) keep the discount-ratio
-			// behaviour below.
-			if factor, ok := realChannelExprFactor(expr, official); ok {
-				scaled, scaledOK := uterRouteScaleExpr(expr, factor)
+			// Channel-basis expression scaling is channel-specific:
+			// 优特-API / 优特-Claude / 优特-GPT use their own converted quotes;
+			// 优特-Router uses only the upstream group ratio; 优特-Bailian and
+			// unknown providers fail closed. No generic fallback exists.
+			provider := strings.ToLower(strings.TrimSpace(row.Provider))
+			var factor float64
+			var factorOK bool
+			switch provider {
+			case UterAPIProviderID:
+				factor, factorOK = realChannelExprFactorForUterAPI(expr, official)
+			case UterClaudeProviderID:
+				factor, factorOK = realChannelExprFactorForUterClaude(expr, official)
+			case UterGPTProviderID:
+				factor, factorOK = realChannelExprFactorForUterGPT(expr, official)
+			}
+			if factorOK {
+				scaled, scaledOK := scaleBatchExpression(expr, factor)
 				if !scaledOK {
 					return batchBasePrice{}, "channel price could not be applied to the billing expression"
 				}
 				expr = scaled
-			} else if official.DiscountRatio != nil &&
+			} else if provider == "uterroute" && official.DiscountRatio != nil &&
 				*official.DiscountRatio > 0 && *official.DiscountRatio != 1 {
-				scaled, ok := uterRouteScaleExpr(expr, *official.DiscountRatio)
+				scaled, ok := scaleBatchExpression(expr, *official.DiscountRatio)
 				if !ok {
 					return batchBasePrice{}, "channel discount could not be applied to the billing expression"
 				}

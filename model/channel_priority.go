@@ -55,11 +55,57 @@ func channelPriorityRevision(items []ChannelPriority) string {
 	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
 
+// loadChannelPriorityItems reads (id, priority) from the table that owns each id
+// and returns one merged, id-ordered list. The settings page drags the same
+// ordering UI as the relay page, so a relay-only read would drop every settings
+// channel from the list and make the whole reorder a no-op for them.
+// includeSettings is computed by the caller OUTSIDE the transaction: running a
+// Migrator lookup inside one needs a second pooled connection and deadlocks
+// when the pool is capped at a single connection.
+func loadChannelPriorityItems(tx *gorm.DB, lock bool, includeSettings bool) ([]ChannelPriority, error) {
+	relayQuery := tx.Model(&Channel{}).Select("id", "priority")
+	if lock {
+		relayQuery = lockForUpdate(relayQuery)
+	}
+	relayItems := []ChannelPriority{}
+	if err := relayQuery.Order("id").Find(&relayItems).Error; err != nil {
+		return nil, err
+	}
+	settingsItems := []ChannelPriority{}
+	if includeSettings {
+		settingsQuery := tx.Model(&ChannelSetting{}).Select("id", "priority")
+		if lock {
+			settingsQuery = lockForUpdate(settingsQuery)
+		}
+		if err := settingsQuery.Order("id").Find(&settingsItems).Error; err != nil {
+			return nil, err
+		}
+	}
+	items := make([]ChannelPriority, 0, len(relayItems)+len(settingsItems))
+	items = append(items, relayItems...)
+	items = append(items, settingsItems...)
+	slices.SortFunc(items, func(a, b ChannelPriority) int {
+		switch {
+		case a.ID < b.ID:
+			return -1
+		case a.ID > b.ID:
+			return 1
+		default:
+			return 0
+		}
+	})
+	return items, nil
+}
+
 func GetChannelPriorityOrder() (ChannelPriorityOrder, error) {
 	result := ChannelPriorityOrder{Items: []ChannelPriority{}, Changes: []ChannelPriorityChange{}}
-	err := DB.Model(&Channel{}).Select("id", "priority").Order("id").Find(&result.Items).Error
+	items, err := loadChannelPriorityItems(DB, false, DB.Migrator().HasTable(&ChannelSetting{}))
+	if err != nil {
+		return result, err
+	}
+	result.Items = items
 	result.Revision = channelPriorityRevision(result.Items)
-	return result, err
+	return result, nil
 }
 
 // ReorderChannelPriority updates only priorities, including the routing copy in
@@ -67,14 +113,15 @@ func GetChannelPriorityOrder() (ChannelPriorityOrder, error) {
 // clients; row locks serialize concurrent reorders on MySQL and PostgreSQL.
 func ReorderChannelPriority(move ChannelPriorityMove) (ChannelPriorityOrder, error) {
 	result := ChannelPriorityOrder{Items: []ChannelPriority{}, Changes: []ChannelPriorityChange{}}
+	// Resolve table availability before opening the transaction; see
+	// loadChannelPriorityItems for why this cannot happen inside it.
+	includeSettings := DB.Migrator().HasTable(&ChannelSetting{})
 	err := DB.Transaction(func(tx *gorm.DB) error {
-		query := tx.Model(&Channel{}).Select("id", "priority").Order("id")
-		if !move.Preview {
-			query = lockForUpdate(query)
-		}
-		if err := query.Find(&result.Items).Error; err != nil {
+		items, err := loadChannelPriorityItems(tx, !move.Preview, includeSettings)
+		if err != nil {
 			return err
 		}
+		result.Items = items
 		if move.Revision == "" || move.Revision != channelPriorityRevision(result.Items) {
 			return ErrChannelPriorityConflict
 		}
@@ -92,9 +139,12 @@ func ReorderChannelPriority(move ChannelPriorityMove) (ChannelPriorityOrder, err
 			if move.Preview {
 				continue
 			}
-			if err := tx.Model(&Channel{}).Where("id = ?", change.ID).Update("priority", change.Priority).Error; err != nil {
+			if err := UpdateChannelColumnsForPricingTx(tx, change.ID, map[string]any{"priority": change.Priority}); err != nil {
 				return err
 			}
+			// Settings channels have no materialised ability row: their routing
+			// copy is synthesised from channel_settings, so this legitimately
+			// affects zero rows for them.
 			if err := tx.Model(&Ability{}).Where("channel_id = ?", change.ID).Update("priority", change.Priority).Error; err != nil {
 				return err
 			}

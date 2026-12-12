@@ -61,7 +61,9 @@ func getInferenceChannelStatus(c *gin.Context, channelType int) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "Invalid channel id"})
 		return
 	}
-	channel, err := model.GetChannelById(id, true)
+	// Id-space aware read: a vLLM/SGLang channel created on the Channel
+	// Settings page lives in channel_settings, not in the relay channels table.
+	channel, err := model.GetChannelByIDForPricing(id, true)
 	if err != nil || channel == nil {
 		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "Channel not found"})
 		return

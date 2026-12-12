@@ -1,13 +1,13 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
 
 	"github.com/uter-ai/uter/common"
-	"github.com/uter-ai/uter/constant"
 )
 
 // Channel-provider connection settings are stored as individual option keys so
@@ -176,10 +176,15 @@ type ChannelProviderCredentials struct {
 // SlotForGroup returns the saved slot whose upstream group/key kind matches the
 // channel being created. A single saved slot also acts as the default because
 // providers without a group catalogue still need one usable credential.
+// System Settings may store either the upstream group key or the operator-facing
+// group name in Group/Label, so both fields are identities, not display-only data.
 func (c ChannelProviderCredentials) SlotForGroup(group string) (ChannelProviderCredentialSlot, bool) {
 	group = strings.TrimSpace(group)
 	for _, slot := range c.Slots {
-		if group != "" && group != "default" && strings.TrimSpace(slot.Group) == group {
+		if group == "" || group == "default" {
+			continue
+		}
+		if strings.TrimSpace(slot.Group) == group || strings.TrimSpace(slot.Label) == group {
 			return slot, true
 		}
 	}
@@ -187,6 +192,133 @@ func (c ChannelProviderCredentials) SlotForGroup(group string) (ChannelProviderC
 	// meaningful upstream group. Its single saved row is the default credential.
 	if (group == "" || group == "default") && len(c.Slots) == 1 {
 		return c.Slots[0], true
+	}
+	return ChannelProviderCredentialSlot{}, false
+}
+
+// ResolveUterRouteSlotForGroup resolves the 优特-Router saved credential.
+// Router has one feed slot and no billing-group catalogue; it must never read
+// another channel's group directory.
+func ResolveUterRouteSlotForGroup(credentials ChannelProviderCredentials, group string) (ChannelProviderCredentialSlot, bool) {
+	return credentials.SlotForGroup(strings.TrimSpace(group))
+}
+
+// ResolveUterBailianSlotForGroup resolves the 优特-Bailian saved credential.
+// Bailian has its own Model Studio settings and no xxapi.ai group catalogue.
+func ResolveUterBailianSlotForGroup(credentials ChannelProviderCredentials, group string) (ChannelProviderCredentialSlot, bool) {
+	return credentials.SlotForGroup(strings.TrimSpace(group))
+}
+
+// ResolveUterAPISlotForGroup resolves 优特-API saved credentials only through
+// the 优特-API group catalogue. The wizard submits a group key while System
+// Settings may store the display name; both identities are accepted, but only
+// from this channel's own catalogue.
+func ResolveUterAPISlotForGroup(
+	ctx context.Context,
+	credentials ChannelProviderCredentials,
+	group string,
+) (ChannelProviderCredentialSlot, bool) {
+	group = strings.TrimSpace(group)
+	if group == "" || group == "default" {
+		return credentials.SlotForGroup(group)
+	}
+	if slot, ok := credentials.SlotForGroup(group); ok {
+		return slot, true
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	groups, err := FetchUterAPIGroups(ctx)
+	if err != nil {
+		return ChannelProviderCredentialSlot{}, false
+	}
+	for _, candidate := range groups {
+		key, name := strings.TrimSpace(candidate.Key), strings.TrimSpace(candidate.Name)
+		if key != group && name != group {
+			continue
+		}
+		for _, alias := range []string{key, name} {
+			if alias != "" {
+				if slot, ok := credentials.SlotForGroup(alias); ok {
+					return slot, true
+				}
+			}
+		}
+	}
+	return ChannelProviderCredentialSlot{}, false
+}
+
+// ResolveUterClaudeSlotForGroup resolves 优特-Claude saved credentials only
+// through the 优特-Claude group catalogue. It must never consult 优特-API or
+// 优特-GPT groups, even when their display names look similar.
+func ResolveUterClaudeSlotForGroup(
+	ctx context.Context,
+	credentials ChannelProviderCredentials,
+	group string,
+) (ChannelProviderCredentialSlot, bool) {
+	group = strings.TrimSpace(group)
+	if group == "" || group == "default" {
+		return credentials.SlotForGroup(group)
+	}
+	if slot, ok := credentials.SlotForGroup(group); ok {
+		return slot, true
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	groups, err := FetchUterClaudeGroups(ctx)
+	if err != nil {
+		return ChannelProviderCredentialSlot{}, false
+	}
+	for _, candidate := range groups {
+		key, name := strings.TrimSpace(candidate.Key), strings.TrimSpace(candidate.Name)
+		if key != group && name != group {
+			continue
+		}
+		for _, alias := range []string{key, name} {
+			if alias != "" {
+				if slot, ok := credentials.SlotForGroup(alias); ok {
+					return slot, true
+				}
+			}
+		}
+	}
+	return ChannelProviderCredentialSlot{}, false
+}
+
+// ResolveUterGPTSlotForGroup resolves 优特-GPT saved credentials only through
+// the 优特-GPT group catalogue.
+func ResolveUterGPTSlotForGroup(
+	ctx context.Context,
+	credentials ChannelProviderCredentials,
+	group string,
+) (ChannelProviderCredentialSlot, bool) {
+	group = strings.TrimSpace(group)
+	if group == "" || group == "default" {
+		return credentials.SlotForGroup(group)
+	}
+	if slot, ok := credentials.SlotForGroup(group); ok {
+		return slot, true
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	groups, err := FetchUterGPTGroups(ctx)
+	if err != nil {
+		return ChannelProviderCredentialSlot{}, false
+	}
+	for _, candidate := range groups {
+		key, name := strings.TrimSpace(candidate.Key), strings.TrimSpace(candidate.Name)
+		if key != group && name != group {
+			continue
+		}
+		for _, alias := range []string{key, name} {
+			if alias != "" {
+				if slot, ok := credentials.SlotForGroup(alias); ok {
+					return slot, true
+				}
+			}
+		}
 	}
 	return ChannelProviderCredentialSlot{}, false
 }
@@ -321,16 +453,9 @@ func UterGPTChannelProviderCredentials() ChannelProviderCredentials {
 	return GetChannelProviderCredentials(ChannelProviderUterGPTPrefix)
 }
 
-// UterAPIFamilyChannelProviderCredentials is the single resolver for the
-// Uter-API pricing family. Type 64 keeps the legacy subscription settings;
-// brands 66/67 read their own independent groups.
-func UterAPIFamilyChannelProviderCredentials(channelType int) ChannelProviderCredentials {
-	switch channelType {
-	case constant.ChannelTypeUterClaude:
-		return UterClaudeChannelProviderCredentials()
-	case constant.ChannelTypeUterGPT:
-		return UterGPTChannelProviderCredentials()
-	default:
-		return SubscriptionChannelProviderCredentials()
-	}
+// UterAPIChannelProviderCredentials returns only 优特-API credentials.
+// 优特-API keeps the legacy subscription option group; no other channel may
+// read or write it.
+func UterAPIChannelProviderCredentials() ChannelProviderCredentials {
+	return SubscriptionChannelProviderCredentials()
 }

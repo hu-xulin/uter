@@ -107,15 +107,14 @@ func TestApplyUterAPICreditExchangeRateScalesChannelPriceOnly(t *testing.T) {
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &official))
 	require.InDelta(t, 2, official.Tiers[0].InputPerMillionUSD.Float64(), 1e-12,
 		"official reference price must stay as published")
-	// Real channel price = credit-dollar quote ÷ FX × recharge cost rate.
-	// internal_pricing carries FX only; the surcharge never reaches billing.
-	require.InDelta(t, 0.164864, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
-	// Extended dimensions must use the same credit→USD and recharge-cost
-	// factor; leaving any of these in credit dollars corrupts model pricing.
-	require.InDelta(t, 3.5*0.20608, official.ChannelPrice.CreateCache1hPerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 4.5*0.20608, official.ChannelPrice.CreateCache12hPerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 0.9*0.20608, official.ChannelPrice.ImageOutputPerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 0.4*0.20608, official.ChannelPrice.ImageCachePerMillionUSD.Float64(), 1e-12)
+	// 用户 2026-12-12 口径：④渠道售价 = 面值原价 ÷ USD汇率，不含充值成本率；
+	// 成本率只在⑤优特进价出现一次。本测试汇率=5，故 0.8 ÷ 5 = 0.16。
+	require.InDelta(t, 0.8/5, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
+	// 扩展维度同口径只除汇率；成本率不进入渠道售价任何维度。
+	require.InDelta(t, 3.5/5, official.ChannelPrice.CreateCache1hPerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 4.5/5, official.ChannelPrice.CreateCache12hPerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 0.9/5, official.ChannelPrice.ImageOutputPerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 0.4/5, official.ChannelPrice.ImageCachePerMillionUSD.Float64(), 1e-12)
 }
 
 func TestApplyUterAPICreditExchangeRateRejectsInvalidCostRate(t *testing.T) {
@@ -222,9 +221,10 @@ func TestPreviewUterAPIPriceCatalogFXIsIdempotent(t *testing.T) {
 	require.InDelta(t, firstPrice, secondPrice, 1e-12)
 }
 
-// 创建渠道前的价格预览必须与保存后的真实渠道价同源：只放大
-// ChannelPrice，内部计费价保持纯汇率换算。
-func TestPreviewUterAPIPriceCatalogAppliesCreditPurchaseCostRate(t *testing.T) {
+// 用户 2026-12-12 口径：④渠道售价只除汇率、不含充值成本率，改变充值成本率
+// 不得改变预览的渠道售价；⑤优特进价才含成本率，由采购合同链路单独验证。
+// 创建渠道前的预览必须与保存后的真实渠道价同源。
+func TestPreviewUterAPIPriceCatalogChannelPriceExcludesCreditPurchaseCostRate(t *testing.T) {
 	raw, _ := loadXXAPIPricingFixture(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/pricing" {
@@ -260,17 +260,17 @@ func TestPreviewUterAPIPriceCatalogAppliesCreditPurchaseCostRate(t *testing.T) {
 	require.NotNil(t, actualOfficial.ChannelPrice)
 	require.InDelta(
 		t,
-		baseOfficial.ChannelPrice.InputPerMillionUSD.Float64()*1.0304,
+		baseOfficial.ChannelPrice.InputPerMillionUSD.Float64(),
 		actualOfficial.ChannelPrice.InputPerMillionUSD.Float64(),
 		1e-12,
-		"preview channel price must include the real recharge cost rate",
+		"④渠道售价只除 USD 汇率，不得含充值成本率（用户 2026-12-12 口径）",
 	)
 
 	require.Equal(
 		t,
 		baseRecord.InternalPricing,
 		actualRecord.InternalPricing,
-		"billing price must stay on the FX-only basis",
+		"⑥优特售价保持纯汇率基准，不受成本率影响",
 	)
 }
 

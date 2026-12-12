@@ -249,6 +249,16 @@ func VerifyPricingRecordsBeforeWrite(
 			})
 			continue
 		}
+		// 同一份抓取即使两次完全一致，也必须是自洽的价格链。Uter-Router 的
+		// 卡片原价 / 渠道原价 / 渠道售价 / 优特售价在这里被逐维校验；其他渠道
+		// 返回 NOT_APPLICABLE，仍由上面的双抓取指纹门禁负责。
+		if verdict := VerifyChannelPricingRecordSelfConsistency(record, time.Now().UTC()); verdict.Status == ChannelPricingSelfCheckIncorrect {
+			report.Rejected = append(report.Rejected, PricingWriteRejection{
+				ModelName: record.ModelName, Identity: identity,
+				Kind: "selfcheck", Reason: strings.Join(verdict.Reasons, ","),
+			})
+			continue
+		}
 		if !hasPrice {
 			// 没有可计费价格（纯 needs_review 占位）无需比对，原样通过。
 			report.Passed = append(report.Passed, identity)
@@ -346,6 +356,24 @@ func VerifyAndFilterPricingRecords(
 	records []model.ChannelOfficialPricingRecord,
 	refetch func(context.Context) ([]model.ChannelOfficialPricingRecord, error),
 ) []model.ChannelOfficialPricingRecord {
+	if len(records) == 0 {
+		return nil
+	}
+	// 自洽门禁先于"是否有变化"短路执行：即使本轮抓取与库内快照完全一致，
+	// 已知的算术错误也不能被当作无需验证的数据继续下发。
+	selfChecked := make([]model.ChannelOfficialPricingRecord, 0, len(records))
+	for _, record := range records {
+		verdict := VerifyChannelPricingRecordSelfConsistency(record, time.Now().UTC())
+		if verdict.Status == ChannelPricingSelfCheckIncorrect {
+			common.SysError(common.LogText(
+				"channel %d pricing self-check rejected %s: %s",
+				channelID, record.ModelName, strings.Join(verdict.Reasons, ","),
+			))
+			continue
+		}
+		selfChecked = append(selfChecked, record)
+	}
+	records = selfChecked
 	if len(records) == 0 {
 		return nil
 	}

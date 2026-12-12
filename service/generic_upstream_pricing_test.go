@@ -978,13 +978,14 @@ func TestSyncPathEmitsCardOriginalPriceForBrandedRows(t *testing.T) {
 			BillingExpr: `tier("standard", p * 1 + cr * 0.1 + cc * 1.25 + cc1h * 2 + c * 5)`,
 		},
 	}
+	// 用户 2026-12-12 口径：三品牌渠道（含 Uter-API）统一发布六价，均写②面值原价。
 	cases := []struct {
 		provider string
 		wantCard bool
 	}{
 		{UterClaudeProviderID, true},
 		{UterGPTProviderID, true},
-		{UterAPIProviderID, false},
+		{UterAPIProviderID, true},
 	}
 	for _, tc := range cases {
 		records := GenericChannelPricingRecordsWithMapping(

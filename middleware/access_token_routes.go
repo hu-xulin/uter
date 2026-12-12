@@ -306,6 +306,10 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 
 	// router/channel-router.go: the key route is RootAuth, not Casbin-guarded.
 	"POST /api/channel/:id/key": accessTokenScopeRule(service.AccessTokenScopeOf(authz.ChannelSecretView)),
+	// router/channel_setting-router.go: the isolated brand-channel key route
+	// mirrors the relay guard set. It is RootAuth + secure verification, not
+	// Casbin-guarded, so it needs the same explicit token scope declaration.
+	"POST /api/channel-setting/:id/key": accessTokenScopeRule(service.AccessTokenScopeOf(authz.ChannelSecretView)),
 
 	// router/authz-router.go
 	"GET /api/authz/catalog": accessTokenScopeRule("user:read"),

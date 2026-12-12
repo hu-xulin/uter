@@ -398,11 +398,16 @@ func requireAuthoritativeUpstreamModelIDs(models []string) ([]string, error) {
 
 func collectPendingUpstreamModelChangesWithContext(ctx context.Context, channel *model.Channel, settings dto.ChannelOtherSettings) (pendingAddModels []string, pendingRemoveModels []string, err error) {
 	var upstreamModels []string
-	if constant.IsUterAPIFamilyChannelType(channel.Type) {
-		// Auto-update must use the same authorization contract as creation:
-		// every enabled key's model list intersected with enable_groups.
+	// Auto-update must use each channel's own authorization contract: every
+	// enabled key's model list intersected with that channel's enable_groups.
+	switch channel.Type {
+	case constant.ChannelTypeUterAPI:
 		upstreamModels, err = fetchAuthorizedUterAPIUpdateModelIDsWithContext(ctx, channel)
-	} else {
+	case constant.ChannelTypeUterClaude:
+		upstreamModels, err = fetchAuthorizedUterClaudeUpdateModelIDsWithContext(ctx, channel)
+	case constant.ChannelTypeUterGPT:
+		upstreamModels, err = fetchAuthorizedUterGPTUpdateModelIDsWithContext(ctx, channel)
+	default:
 		// Creation may use a built-in catalog when an upstream is unreachable;
 		// destructive auto-removal must use a live source response only.
 		upstreamModels, err = fetchAuthoritativeChannelUpstreamModelIDs(ctx, channel)
@@ -418,7 +423,9 @@ func collectPendingUpstreamModelChangesWithContext(ctx context.Context, channel 
 	// Uter-API discovery already intersects every enabled key's /v1/models
 	// with the pricing document's enable_groups. The name-prefix heuristic is
 	// both redundant and wrong for custom group names, so skip it here.
-	if !constant.IsUterAPIFamilyChannelType(channel.Type) {
+	if !constant.IsUterAPIChannelType(channel.Type) &&
+		!constant.IsUterClaudeChannelType(channel.Type) &&
+		!constant.IsUterGPTChannelType(channel.Type) {
 		if group := service.GetGenericUpstreamBillingGroup(channel.Id); group != "" {
 			upstreamModels = service.FilterModelNamesByUpstreamGroup(group, upstreamModels)
 		} else {
@@ -775,8 +782,13 @@ func fetchChannelUpstreamModelIDsFromUpstreamWithContext(ctx context.Context, ch
 	// create flow and the "Sync model information" button must resolve models
 	// through the same key-scoped /v1/models endpoint, so this branch has to
 	// run before the generic empty-baseURL guard below.
-	if constant.IsUterAPIFamilyChannelType(channel.Type) {
+	switch channel.Type {
+	case constant.ChannelTypeUterAPI:
 		return fetchUterAPIModelIDs(channel)
+	case constant.ChannelTypeUterClaude:
+		return fetchUterClaudeModelIDs(channel)
+	case constant.ChannelTypeUterGPT:
+		return fetchUterGPTModelIDs(channel)
 	}
 	// The public control-plane catalogue is the full model list; the
 	// key-scoped /v1/models only exposes the subset enabled for one key.
@@ -1002,6 +1014,110 @@ func fetchAuthorizedUterAPIUpdateModelIDsWithContext(ctx context.Context, channe
 	return filtered, nil
 }
 
+// fetchUterClaudeModelIDs uses only Uter-Claude's own endpoint and provider.
+func fetchUterClaudeModelIDs(channel *model.Channel) ([]string, error) {
+	if channel == nil {
+		return nil, errors.New("Uter-Claude channel is required")
+	}
+	base := strings.TrimSpace(uterapiBaseURLForChannelType(channel.Type))
+	if base == "" {
+		base = strings.TrimSpace(channel.GetBaseURL())
+	}
+	if base == "" {
+		return nil, errors.New("Uter-Claude upstream endpoint is not configured")
+	}
+	key, _, apiErr := channel.GetNextEnabledKey()
+	if apiErr != nil {
+		return nil, fmt.Errorf("failed to get channel key: %w", apiErr)
+	}
+	key = strings.TrimSpace(key)
+	models, err := service.OpenAIModelIDsWithUterAPICache(context.Background(), base, key)
+	if err != nil {
+		return nil, sanitizeFetchModelsError(err, key)
+	}
+	return normalizeModelNames(models), nil
+}
+
+// fetchUterGPTModelIDs uses only Uter-GPT's own endpoint and provider.
+func fetchUterGPTModelIDs(channel *model.Channel) ([]string, error) {
+	if channel == nil {
+		return nil, errors.New("Uter-GPT channel is required")
+	}
+	base := strings.TrimSpace(uterapiBaseURLForChannelType(channel.Type))
+	if base == "" {
+		base = strings.TrimSpace(channel.GetBaseURL())
+	}
+	if base == "" {
+		return nil, errors.New("Uter-GPT upstream endpoint is not configured")
+	}
+	key, _, apiErr := channel.GetNextEnabledKey()
+	if apiErr != nil {
+		return nil, fmt.Errorf("failed to get channel key: %w", apiErr)
+	}
+	key = strings.TrimSpace(key)
+	models, err := service.OpenAIModelIDsWithUterAPICache(context.Background(), base, key)
+	if err != nil {
+		return nil, sanitizeFetchModelsError(err, key)
+	}
+	return normalizeModelNames(models), nil
+}
+
+// fetchAuthorizedUterClaudeUpdateModelIDsWithContext is Claude's own auto-update
+// discovery path; it must not mutate or read Uter-API/GPT state.
+func fetchAuthorizedUterClaudeUpdateModelIDsWithContext(ctx context.Context, channel *model.Channel) ([]string, error) {
+	if channel == nil {
+		return nil, errors.New("Uter-Claude channel is required")
+	}
+	base := strings.TrimSpace(uterapiBaseURLForChannelType(channel.Type))
+	if base == "" {
+		base = strings.TrimSpace(channel.GetBaseURL())
+	}
+	if base == "" {
+		return nil, errors.New("Uter-Claude upstream endpoint is not configured")
+	}
+	group := strings.TrimSpace(service.GetGenericUpstreamBillingGroup(channel.Id))
+	if group == "" {
+		return nil, errors.New("Uter-Claude upstream billing group is not configured")
+	}
+	models, err := service.DiscoverAuthorizedUterAPIModels(ctx, base, group, service.EnabledUterAPIKeys(channel))
+	if err != nil {
+		return nil, err
+	}
+	filtered, err := filterModelNamesForChannel(channel, normalizeModelNames(models))
+	if err != nil {
+		return nil, err
+	}
+	return filtered, nil
+}
+
+// fetchAuthorizedUterGPTUpdateModelIDsWithContext is GPT's own auto-update
+// discovery path; it must not mutate or read Uter-API/Claude state.
+func fetchAuthorizedUterGPTUpdateModelIDsWithContext(ctx context.Context, channel *model.Channel) ([]string, error) {
+	if channel == nil {
+		return nil, errors.New("Uter-GPT channel is required")
+	}
+	base := strings.TrimSpace(uterapiBaseURLForChannelType(channel.Type))
+	if base == "" {
+		base = strings.TrimSpace(channel.GetBaseURL())
+	}
+	if base == "" {
+		return nil, errors.New("Uter-GPT upstream endpoint is not configured")
+	}
+	group := strings.TrimSpace(service.GetGenericUpstreamBillingGroup(channel.Id))
+	if group == "" {
+		return nil, errors.New("Uter-GPT upstream billing group is not configured")
+	}
+	models, err := service.DiscoverAuthorizedUterAPIModels(ctx, base, group, service.EnabledUterAPIKeys(channel))
+	if err != nil {
+		return nil, err
+	}
+	filtered, err := filterModelNamesForChannel(channel, normalizeModelNames(models))
+	if err != nil {
+		return nil, err
+	}
+	return filtered, nil
+}
+
 func fetchAdvancedCustomUpstreamModelIDs(channel *model.Channel, baseURL string) ([]string, error) {
 	return fetchAdvancedCustomUpstreamModelIDsWithContext(context.Background(), channel, baseURL)
 }
@@ -1049,7 +1165,10 @@ func updateChannelUpstreamModelSettings(channel *model.Channel, settings dto.Cha
 	if updateModels {
 		updates["models"] = channel.Models
 	}
-	return model.DB.Model(&model.Channel{}).Where("id = ?", channel.Id).Updates(updates).Error
+	// Write to the table that owns this id: a settings channel has no relay
+	// channels row, so a bare channels update would report success while the
+	// detected models and ignore list stay unchanged.
+	return model.UpdateChannelColumnsForPricing(channel.Id, updates)
 }
 
 func checkAndPersistChannelUpstreamModelUpdates(
@@ -1200,8 +1319,13 @@ func checkAndPersistChannelUpstreamModelUpdatesWithContext(
 	}
 
 	if modelsChanged {
-		if err = channel.UpdateAbilities(nil); err != nil {
-			return true, autoAdded, err
+		// Settings channels synthesise their routing entries from
+		// channel_settings at read time. Materialising them into abilities here
+		// would duplicate every entry the synthesis already produces.
+		if !model.IsChannelSettingID(channel.Id) {
+			if err = channel.UpdateAbilities(nil); err != nil {
+				return true, autoAdded, err
+			}
 		}
 		// The changed channel abilities bump the channel topic, so every node
 		// reloads the channel cache within seconds.
@@ -1702,8 +1826,12 @@ func applyChannelUpstreamModelUpdates(
 	}
 
 	if modelsChanged {
-		if err := channel.UpdateAbilities(nil); err != nil {
-			return addModels, removeModels, remainingModels, remainingRemoveModels, true, err
+		// Same rule as checkAndPersistChannelUpstreamModelUpdates: never
+		// materialise abilities for a settings channel.
+		if !model.IsChannelSettingID(channel.Id) {
+			if err := channel.UpdateAbilities(nil); err != nil {
+				return addModels, removeModels, remainingModels, remainingRemoveModels, true, err
+			}
 		}
 	}
 	return addModels, removeModels, remainingModels, remainingRemoveModels, modelsChanged, nil
@@ -1714,16 +1842,44 @@ func collectPendingApplyUpstreamModelChanges(settings dto.ChannelOtherSettings) 
 }
 
 func findEnabledChannelsAfterID(lastID int, batchSize int) ([]*model.Channel, error) {
-	var channels []*model.Channel
-	query := model.DB.
-		Select(channelUpstreamModelUpdateSelectFields).
-		Where("status = ?", common.ChannelStatusEnabled).
-		Order("id asc").
-		Limit(batchSize)
-	if lastID > 0 {
-		query = query.Where("id > ?", lastID)
+	// Both administration pages feed this sweep. Relay ids stay below
+	// ChannelSettingIDBase, so the union can be walked in one id-ordered pass
+	// without duplicates: drain the relay table first, then channel_settings.
+	channels := make([]*model.Channel, 0, batchSize)
+	if lastID < model.ChannelSettingIDBase {
+		relayQuery := model.DB.
+			Select(channelUpstreamModelUpdateSelectFields).
+			Where("status = ?", common.ChannelStatusEnabled).
+			Order("id asc").
+			Limit(batchSize)
+		if lastID > 0 {
+			relayQuery = relayQuery.Where("id > ?", lastID)
+		}
+		var relay []*model.Channel
+		if err := relayQuery.Find(&relay).Error; err != nil {
+			return nil, err
+		}
+		channels = append(channels, relay...)
 	}
-	return channels, query.Find(&channels).Error
+	if len(channels) < batchSize && model.DB.Migrator().HasTable(&model.ChannelSetting{}) {
+		settingsQuery := model.DB.
+			Model(&model.ChannelSetting{}).
+			Select(channelUpstreamModelUpdateSelectFields).
+			Where("status = ?", common.ChannelStatusEnabled).
+			Order("id asc").
+			Limit(batchSize - len(channels))
+		if lastID >= model.ChannelSettingIDBase {
+			settingsQuery = settingsQuery.Where("id > ?", lastID)
+		}
+		var rows []model.ChannelSetting
+		if err := settingsQuery.Find(&rows).Error; err != nil {
+			return nil, err
+		}
+		for i := range rows {
+			channels = append(channels, rows[i].AsChannel())
+		}
+	}
+	return channels, nil
 }
 
 func ApplyAllChannelUpstreamModelUpdates(c *gin.Context) {

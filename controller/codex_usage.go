@@ -64,7 +64,10 @@ func fetchCodexChannelWhamData(
 		return
 	}
 
-	ch, err := model.GetChannelById(channelId, true)
+	// Resolve the channel through the id-space-aware entry point: a Codex
+	// channel created on the Channel Settings page lives in channel_settings
+	// (id >= ChannelSettingIDBase) and is absent from the relay channels table.
+	ch, err := model.GetChannelByIDForPricing(channelId, true)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -132,7 +135,10 @@ func fetchCodexChannelWhamData(
 
 			encoded, encErr := common.Marshal(oauthKey)
 			if encErr == nil {
-				_ = model.DB.Model(&model.Channel{}).Where("id = ?", ch.Id).Update("key", string(encoded)).Error
+				// Write the refreshed OAuth key back to the table that owns this
+				// id. A bare channels update would silently miss a settings
+				// channel and leave the expired token in place.
+				_ = model.UpdateChannelColumnsForPricing(ch.Id, map[string]any{"key": string(encoded)})
 				// The rewritten channel key bumps the channel topic, so every
 				// node reloads the channel cache within seconds.
 				model.BumpSyncTopic(model.SyncTopicChannels)

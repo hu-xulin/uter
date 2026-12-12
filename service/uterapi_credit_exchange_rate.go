@@ -73,15 +73,15 @@ func applyUterAPICreditExchangeRateForProvider(records []model.ChannelOfficialPr
 	}
 	factor := decimal.NewFromInt(1).Div(decimal.NewFromFloat(rate))
 	channelFactor := factor.Mul(decimal.NewFromFloat(costRate))
-	// 2026-12-10 六价口径（三品牌渠道统一）：
-	//   ②渠道原价 = billing_expr 首档系数原值（factor=1，不含分组倍率）
+	// 2026-12-12 六价口径（用户最终裁决，三品牌渠道统一，含 "uterapi"）：
+	//   ②面值原价 = billing_expr 首档系数原值（factor=1，不含分组倍率）
 	//   ③优特原价 = ②（不计算充值成本率，也不计算汇率）
-	//   ④渠道售价 = ② × group_ratio ÷ USD汇率（成本率移出到⑤）
+	//   ④渠道售价 = ② × group_ratio ÷ USD汇率（不含充值成本率）
 	//   ⑤优特进价 = ④ × 充值成本率（见 attachGenericGroupPurchaseCost）
 	//   ⑥优特售价 = 定价规则产物（本函数用纯汇率 factor 缩放，不引入成本率）
 	// 充值成本率只允许出现在⑤，绝不能同时出现在③或④，否则同一笔采购成本
-	// 会被重复计入两次。legacy 渠道（uterapi / newapi-compatible）不发布六价，
-	// 保持旧口径 ④=②×group_ratio×成本率÷汇率，存量价格行不变。
+	// 会被重复计入两次。newapi-compatible 等非品牌渠道仍走旧口径
+	// ④=②×group_ratio×成本率÷汇率，存量价格行不变。
 	branded := isBrandedUterSixPriceProvider(provider)
 	if branded {
 		// ③ = ②：只复制首档系数原值，不乘任何成本率/汇率因子。

@@ -99,3 +99,56 @@ func TestResolveBatchBasePriceUterAPIChannelBasisUsesRealChannelPrice(t *testing
 	require.NotNil(t, officialBase.inputUSD)
 	require.InDelta(t, 4, *officialBase.inputUSD, 1e-3)
 }
+
+// TestBatchDiscountPlusExpressionFactorUsesRealChannelDiscount locks the
+// Claude-Basic regression: the upstream group ratio is 0.9 while the real
+// channel quote is only 0.13454 of the official list price. A 0.07 discount-plus
+// must add seven list-price points to the 0.13 channel discount (0.13 → 0.20),
+// not 0.07 of the 0.9 group multiplier (which produced 0.15).
+func TestBatchDiscountPlusExpressionFactorUsesRealChannelDiscount(t *testing.T) {
+	official := model.ChannelOfficialPricing{
+		Currency:         "USD",
+		Unit:             "per_1m_token",
+		PriceKind:        "OFFICIAL_LIST",
+		BillingExpr:      `tier("standard", p * 5 + cr * 0.5 + c * 25)`,
+		ExpressionStatus: "EXECUTABLE",
+		Tiers: []model.ChannelPricingTier{{
+			RangeName:           "Default",
+			Unit:                "per_1m_token",
+			InputPerMillionUSD:  model.MoneyFromFloatPtr(floatPtr(5)),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(floatPtr(25)),
+		}},
+		DiscountGroup: "Claude-kiro",
+		DiscountRatio: floatPtr(0.9),
+		ChannelPrice: &model.ChannelPricingTier{
+			RangeName:           "channel",
+			Unit:                "per_1m_token",
+			InputPerMillionUSD:  model.MoneyFromFloatPtr(floatPtr(0.6727)),
+			OutputPerMillionUSD: model.MoneyFromFloatPtr(floatPtr(3.3635)),
+		},
+		Source: "uter-official-reference",
+	}
+	encoded, err := common.Marshal(official)
+	require.NoError(t, err)
+	row := model.ChannelModelPricing{
+		ModelName:         "claude-opus-4-6",
+		Provider:          "uterclaude",
+		NormalizedPricing: string(encoded),
+		PricingSource:     "uterclaude:/api/pricing",
+	}
+
+	channelDiscount := 0.6727 / 5
+	factor, ok := batchDiscountPlusExpressionFactor(row, 0.07)
+	require.True(t, ok)
+	require.InDelta(t, (channelDiscount+0.07)/channelDiscount, factor, 1e-3)
+	require.Greater(t, factor, 1.4, "must not fall back to the 0.9 group ratio")
+
+	// A row without a trustworthy converted quote must fail closed instead of
+	// borrowing the upstream group ratio from another channel's contract.
+	official.ChannelPrice = nil
+	encoded, err = common.Marshal(official)
+	require.NoError(t, err)
+	row.NormalizedPricing = string(encoded)
+	_, ok = batchDiscountPlusExpressionFactor(row, 0.1)
+	require.False(t, ok)
+}

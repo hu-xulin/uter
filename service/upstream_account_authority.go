@@ -35,6 +35,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/uter-ai/uter/common"
+	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
 
@@ -107,7 +108,17 @@ func verifyUpstreamAccountAuthorityLive(channelID int, requestIDs []string) (Ups
 	if err != nil || channel == nil || !isUterAPICreditUSDChannel(channel) {
 		return UpstreamAccountAuthority{}, fmt.Errorf("%s: channel is not an Uter-API account", upstreamAccountAuthorityErrPrefix)
 	}
-	credentials := UterAPIFamilyChannelProviderCredentials(channel.Type)
+	credentials := ChannelProviderCredentials{}
+	switch channel.Type {
+	case constant.ChannelTypeUterAPI:
+		credentials = UterAPIChannelProviderCredentials()
+	case constant.ChannelTypeUterClaude:
+		credentials = UterClaudeChannelProviderCredentials()
+	case constant.ChannelTypeUterGPT:
+		credentials = UterGPTChannelProviderCredentials()
+	default:
+		return UpstreamAccountAuthority{}, fmt.Errorf("%s: unsupported Uter channel type", upstreamAccountAuthorityErrPrefix)
+	}
 	username := strings.TrimSpace(credentials.Username)
 	password := decryptStoredChannelProviderSecret(credentials.Password)
 	if username == "" || password == "" {

@@ -251,6 +251,24 @@ func IsChannelSettingID(id int) bool {
 	return id >= ChannelSettingIDBase
 }
 
+// SplitChannelIDsBySpace partitions a mixed id list into relay ids and settings
+// ids, preserving order within each half. Batch handlers that accept ids from
+// both administration pages use it so each write reaches the table that owns
+// the id instead of silently skipping the other half.
+func SplitChannelIDsBySpace(ids []int) (relay []int, settings []int) {
+	for _, id := range ids {
+		if id <= 0 {
+			continue
+		}
+		if IsChannelSettingID(id) {
+			settings = append(settings, id)
+		} else {
+			relay = append(relay, id)
+		}
+	}
+	return relay, settings
+}
+
 // GetChannelByIDForPricing resolves a channel id from the table that owns it:
 // Channel Settings ids (>= ChannelSettingIDBase) come from channel_settings
 // projected into the relay Channel shape, everything else from channels. This
@@ -292,6 +310,38 @@ func GetChannelByIDForPricingInTx(tx *gorm.DB, id int, includeKey bool) (*Channe
 		return nil, err
 	}
 	return &channel, nil
+}
+
+// UpdateChannelColumnsForPricing writes the given columns to the table that
+// owns the id. Handlers shared by the relay Channels page and the Channel
+// Settings page must use it instead of a bare `DB.Model(&Channel{})` update:
+// a settings id (>= ChannelSettingIDBase) never exists in the relay channels
+// table, so a write there silently affects zero rows while the handler still
+// reports success.
+func UpdateChannelColumnsForPricing(id int, updates map[string]any) error {
+	if id <= 0 || len(updates) == 0 {
+		return nil
+	}
+	if IsChannelSettingID(id) {
+		return UpdateChannelSettingColumns(id, updates)
+	}
+	return DB.Model(&Channel{}).Where("id = ?", id).Updates(updates).Error
+}
+
+// UpdateChannelColumnsForPricingTx is the transaction-bound twin of
+// UpdateChannelColumnsForPricing: an identity check and the row it guards must
+// observe the same transaction.
+func UpdateChannelColumnsForPricingTx(tx *gorm.DB, id int, updates map[string]any) error {
+	if id <= 0 || len(updates) == 0 {
+		return nil
+	}
+	if tx == nil {
+		return UpdateChannelColumnsForPricing(id, updates)
+	}
+	if IsChannelSettingID(id) {
+		return tx.Model(&ChannelSetting{}).Where("id = ?", id).Updates(updates).Error
+	}
+	return tx.Model(&Channel{}).Where("id = ?", id).Updates(updates).Error
 }
 
 // channelSettingFromChannel is the inverse of AsChannel. It copies every

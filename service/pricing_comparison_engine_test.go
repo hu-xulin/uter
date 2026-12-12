@@ -1039,3 +1039,81 @@ func TestTimeGatedMultiTierBadgeUsesCurrentTier(t *testing.T) {
 	require.NotEmpty(t, cache.Uter)
 	assert.True(t, CompareDecimal(cache.Uter, "0.140000"))
 }
+
+// TestComparisonDimensionsCoverVisibleDiscountRows 锁定展示层交叉验证：
+// 卡片上每个有③原价与⑥售价的维度，后端统一比较结果都必须给出同口径
+// VERIFIED ratio。此前 image_output 的售价侧被硬编码为空，按秒多档模型
+// 完全没有 tier:* 维度，导致角标与逐维折扣来自同一价格却表现不一致。
+func TestComparisonDimensionsCoverVisibleDiscountRows(t *testing.T) {
+	engine := PricingComparisonEngine{}
+	at := time.Date(2026, 12, 12, 3, 0, 0, 0, time.UTC)
+	evidence := ComparisonEvidence{
+		OfficialBasisVerified: true,
+		CardOriginalBasis:     true,
+	}
+
+	t.Run("gemini image output and cache", func(t *testing.T) {
+		view := model.Pricing{
+			ModelName:   "gemini-3.1-flash-image",
+			BillingExpr: `tier("base", p * 0.25 + c * 0.375 + cr * 0.25 + cc * 0.375 + img_o * 60 + img_cr * 10)`,
+			CardOriginalPrice: &model.ChannelPricingTier{
+				Unit:                     "per_1m_token",
+				InputPerMillionUSD:       model.MoneyFromFloatPtr(ptrFloat64ForTest(0.5)),
+				OutputPerMillionUSD:      model.MoneyFromFloatPtr(ptrFloat64ForTest(0.75)),
+				CachePerMillionUSD:       model.MoneyFromFloatPtr(ptrFloat64ForTest(0.5)),
+				CreateCachePerMillionUSD: model.MoneyFromFloatPtr(ptrFloat64ForTest(0.75)),
+				ImageOutputPerMillionUSD: model.MoneyFromFloatPtr(ptrFloat64ForTest(120)),
+				ImageCachePerMillionUSD:  model.MoneyFromFloatPtr(ptrFloat64ForTest(20)),
+			},
+		}
+		result := engine.CompareFromPricingViewWithEvidence(
+			&view, nil, 1, "", at, evidence,
+		)
+		require.True(t, result.Badge.Visible)
+		assert.Equal(t, "0.5000", result.Badge.Ratio)
+
+		imageOutput := result.Dimensions["image_output"]
+		require.Equal(t, string(model.PriceVerificationVerified), imageOutput.Status)
+		assert.True(t, CompareDecimal(imageOutput.Official, "120.000000"), imageOutput.Official)
+		assert.True(t, CompareDecimal(imageOutput.Uter, "60.000000"), imageOutput.Uter)
+		assert.Equal(t, "0.5000", imageOutput.Ratio, "角标与图像输出折扣必须同口径")
+
+		imageCache := result.Dimensions["image_cache"]
+		require.Equal(t, string(model.PriceVerificationVerified), imageCache.Status)
+		assert.True(t, CompareDecimal(imageCache.Official, "20.000000"), imageCache.Official)
+		assert.True(t, CompareDecimal(imageCache.Uter, "10.000000"), imageCache.Uter)
+		assert.Equal(t, "0.5000", imageCache.Ratio)
+	})
+
+	t.Run("minimax per second tiers", func(t *testing.T) {
+		view := model.Pricing{
+			ModelName:   "MiniMax-H3-Max",
+			BillingExpr: `has(lower(param("size")), "480") ? tier("480p", duration * 0.0295522388) : tier("768p", duration * 0.0447761195)`,
+			CardOriginalPrice: &model.ChannelPricingTier{
+				Unit:       "per_second",
+				PerUnitUSD: model.MoneyFromFloatPtr(ptrFloat64ForTest(0.0746268657)),
+			},
+			CardOriginalTiers: []model.PricingOfficialTier{
+				{Label: "480p", USD: 0.0492537313, Dimension: "per_second"},
+				{Label: "768p", USD: 0.0746268657, Dimension: "per_second"},
+			},
+		}
+		result := engine.CompareFromPricingViewWithEvidence(
+			&view, nil, 1, "", at, evidence,
+		)
+		require.True(t, result.Badge.Visible)
+		assert.Equal(t, "0.6000", result.Badge.Ratio)
+
+		for _, tc := range []struct {
+			label string
+			key   string
+		}{
+			{label: "480p", key: "tier:480p"},
+			{label: "768p", key: "tier:768p"},
+		} {
+			dimension := result.Dimensions[tc.key]
+			require.Equal(t, string(model.PriceVerificationVerified), dimension.Status, tc.label)
+			assert.Equal(t, "0.6000", dimension.Ratio, tc.label)
+		}
+	})
+}

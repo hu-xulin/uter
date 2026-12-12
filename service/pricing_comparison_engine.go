@@ -546,10 +546,19 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 			decimalString(uterInputUSD**view.ImageRatio))
 	}
 	if officialImageOutput := positiveOr(official["image_output_ratio"], derefFloat(view.ChannelOfficialImageOutputRatio)); officialImageOutput > 0 {
-		// 官方图像输出倍率相对于 input 基准。显示契约当前没有独立的渠道
-		// 图像输出倍率字段，绝不拿图像输入倍率冒充输出价；缺少售价侧时
-		// 只记录官方价并保持 UNVERIFIED，前端不会显示该维度的折扣。
-		put("image_output", decimalString(officialInputUSD*officialImageOutput), "")
+		// 图像输出价必须从同一条 billing_expr 首档独立求值。显示契约没有
+		// 独立的平面售价倍率字段，过去把售价侧硬编码为空，导致卡片显示
+		// ③优特原价 $120 / ⑥优特售价 $60，但比较结果里 image_output 没有
+		// VERIFIED ratio，前端按唯一真源规则静默不渲染 -50%。
+		uterImageOutputUSD := displayFirstTierTokenDimensionUSD(view, at, "image_output", preferStaticFirstTier)
+		put("image_output", decimalString(officialInputUSD*officialImageOutput), decimalString(uterImageOutputUSD))
+	}
+	if officialImageCache := positiveOr(official["image_cache_ratio"], derefFloat(view.ChannelOfficialImageCacheRatio)); officialImageCache > 0 {
+		// 图像缓存与图像输入/输出是独立计费维度；售价只能从同一条
+		// billing_expr 首档独立求值，缺值时保持 UNVERIFIED，绝不能借用
+		// 图像输入或普通缓存的倍率凑出一个折扣。
+		uterImageCacheUSD := displayFirstTierTokenDimensionUSD(view, at, "image_cache", preferStaticFirstTier)
+		put("image_cache", decimalString(officialInputUSD*officialImageCache), decimalString(uterImageCacheUSD))
 	}
 	if view.AudioRatio != nil {
 		put("audio_input",
@@ -570,6 +579,11 @@ func (PricingComparisonEngine) CompareFromPricingViewWithEvidence(
 	if requestPrice := official["model_price"]; requestPrice > 0 {
 		put("request", decimalString(requestPrice), decimalString(view.ModelPrice))
 	}
+	// 多档折扣行和角标必须同源：卡片逐档展示 billing_expr 的各档售价，
+	// 这里同步下发后端计算的同档 ratio。过去后端完全没有 tier:* 维度，
+	// 前端唯一真源里没有逐档倍率，MiniMax-H3 这类按秒多档卡片的原价行
+	// 只能静默不显示 -40%，形成「角标有折扣、逐档没有折扣」的分叉。
+	addComparisonTierDimensions(view, put, preferStaticFirstTier)
 
 	// ②卡片原价存在完整多档时，首档角标只在②自己的档位集合内匹配；
 	// 不借用同模型的官网档位或上一渠道残留档位。单档行仍由首档静态解析兜底。
@@ -960,6 +974,80 @@ func matchComparisonOfficialTier(keys []string, tiers []model.PricingOfficialTie
 	return tiers[bestIndex], true
 }
 
+var comparisonTierKeyPattern = regexp.MustCompile(`[^a-z0-9]`)
+
+// comparisonTierDimensionKey 与前端 backend-comparison.ts 的 tier 归一化保持
+// 完全一致：只保留小写字母和数字，避免 480P / 480p / qima_output_1k 这类
+// 标签差异让同一档位拿到两个不同的比较维度。
+func comparisonTierDimensionKey(label string) string {
+	return "tier:" + comparisonTierKeyPattern.ReplaceAllString(
+		strings.ToLower(strings.TrimSpace(label)), "")
+}
+
+// comparisonTierOfficialCandidates 只保留可作为「按输出档位售价」分母的官方档。
+// 多模态档位里 input_image 是提示词图片价，不能给输出档背书；存在显式
+// output_image 档时只使用它，避免跨维度串档。
+func comparisonTierOfficialCandidates(tiers []model.PricingOfficialTier) []model.PricingOfficialTier {
+	outputImage := make([]model.PricingOfficialTier, 0, len(tiers))
+	for _, tier := range tiers {
+		if tier.Dimension == "output_image" {
+			outputImage = append(outputImage, tier)
+		}
+	}
+	if len(outputImage) > 0 {
+		return outputImage
+	}
+	generic := make([]model.PricingOfficialTier, 0, len(tiers))
+	for _, tier := range tiers {
+		if tier.Dimension == "input_image" || tier.USD <= 0 ||
+			math.IsNaN(tier.USD) || math.IsInf(tier.USD, 0) {
+			continue
+		}
+		generic = append(generic, tier)
+	}
+	return generic
+}
+
+// addComparisonTierDimensions 为卡片逐档折扣行下发后端权威 ratio。售价一律
+// 来自 billing_expr 原文中的 tier 系数，原价来自当前渠道行的③优特原价档位
+// （②卡片原价比价）或同基准官方档位；档位严格按 label 匹配，绝不按下标对齐。
+func addComparisonTierDimensions(
+	view *model.Pricing,
+	put func(key, officialUSD, uterUSD string),
+	preferStaticFirstTier bool,
+) {
+	if view == nil || strings.TrimSpace(view.BillingExpr) == "" {
+		return
+	}
+	saleTiers := billingexpr.ParseAllTiers(view.BillingExpr)
+	if len(saleTiers) < 2 {
+		return
+	}
+	officialTiers := view.ChannelOfficialTiers
+	if preferStaticFirstTier && len(view.CardOriginalTiers) > 0 {
+		officialTiers = view.CardOriginalTiers
+	}
+	officialTiers = comparisonTierOfficialCandidates(officialTiers)
+	if len(officialTiers) == 0 {
+		return
+	}
+	for _, saleTier := range saleTiers {
+		if !saleTier.OK || saleTier.UnitAmount <= 0 ||
+			math.IsNaN(saleTier.UnitAmount) || math.IsInf(saleTier.UnitAmount, 0) {
+			continue
+		}
+		matched, ok := matchComparisonOfficialTier([]string{saleTier.Label}, officialTiers)
+		if !ok || matched.USD <= 0 || math.IsNaN(matched.USD) || math.IsInf(matched.USD, 0) {
+			continue
+		}
+		put(
+			comparisonTierDimensionKey(saleTier.Label),
+			decimal.NewFromFloat(matched.USD).StringFixed(6),
+			decimal.NewFromFloat(saleTier.UnitAmount).StringFixed(6),
+		)
+	}
+}
+
 // comparisonNonTokenInputVars 会让 token 输入的单位价格无法独立归因：
 // u()/param()/header() 依赖请求上下文，duration/image_count 是任务计费变量，
 // fixed() 把表达式切到按请求单位。这些表达式不得用 token 向量推导角标。
@@ -978,6 +1066,7 @@ var comparisonTokenDimensionVars = map[string]string{
 	"cache_write_12h": "cc12h",
 	"image":           "img",
 	"image_output":    "img_o",
+	"image_cache":     "img_cr",
 	"audio_input":     "ai",
 	"audio_output":    "ao",
 }
@@ -1122,6 +1211,8 @@ func comparisonTokenDimensionParams(key string) (billingexpr.TokenParams, bool) 
 		return billingexpr.TokenParams{Img: 1, Len: 1}, true
 	case "image_output":
 		return billingexpr.TokenParams{ImgO: 1, Len: 1}, true
+	case "image_cache":
+		return billingexpr.TokenParams{ImgCR: 1, Len: 1}, true
 	case "audio_input":
 		return billingexpr.TokenParams{AI: 1, Len: 1}, true
 	case "audio_output":

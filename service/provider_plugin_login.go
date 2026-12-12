@@ -138,7 +138,9 @@ func StartPluginLogin(ctx context.Context, identity PluginLoginIdentity, channel
 	if add && keyIndex != nil {
 		return PluginLoginResult{}, common.NewMessage("Adding an account cannot target an existing credential")
 	}
-	channel, err := model.GetChannelById(channelID, true)
+	// Id-space aware read: plugin login must work for a channel created on the
+	// Channel Settings page, whose row lives in channel_settings.
+	channel, err := model.GetChannelByIDForPricing(channelID, true)
 	if err != nil {
 		return PluginLoginResult{}, common.NewMessage("Channel does not exist")
 	}
@@ -347,7 +349,9 @@ func loadPluginLoginFlow(identity PluginLoginIdentity, token, pluginKey string) 
 	if err = common.UnmarshalJsonStr(stored.Payload, &payload); err != nil {
 		return nil, invalid
 	}
-	channel, err := model.GetChannelById(payload.ChannelID, true)
+	// Same id-space rule as StartPluginLogin: the flow may belong to a settings
+	// channel, so the callback must not look it up in the relay channels table.
+	channel, err := model.GetChannelByIDForPricing(payload.ChannelID, true)
 	if err != nil {
 		return nil, invalid
 	}

@@ -204,7 +204,17 @@ func genericUpstreamBillingGroupFromCredentialSlot(channelID int) string {
 	if len(keys) == 0 {
 		return ""
 	}
-	credentials := UterAPIFamilyChannelProviderCredentials(channel.Type)
+	var credentials ChannelProviderCredentials
+	switch channel.Type {
+	case constant.ChannelTypeUterAPI:
+		credentials = UterAPIChannelProviderCredentials()
+	case constant.ChannelTypeUterClaude:
+		credentials = UterClaudeChannelProviderCredentials()
+	case constant.ChannelTypeUterGPT:
+		credentials = UterGPTChannelProviderCredentials()
+	default:
+		return ""
+	}
 	if len(credentials.Slots) == 0 {
 		return ""
 	}
@@ -1011,13 +1021,15 @@ func upstreamExpressionTier(expr string, factor float64, rangeName string) (mode
 }
 
 // isBrandedUterSixPriceProvider marks channels that publish the full six-price
-// contract. Legacy Uter-API channels (64) are explicitly excluded so existing
-// rows stay byte-for-byte unchanged. Uter Route (65) publishes ②渠道原价 from
-// its own billing_expr catalogue and ③优特原价 as an exact copy of ②, so it
-// belongs here even though its ④渠道售价 comes from the discount-group engine.
+// contract. 用户 2026-12-12 裁决：优特-API/优特-Claude/优特-GPT 三渠道上游同为
+// xxapi.ai，统一实现六价（官网原价/面值原价/优特原价/渠道售价/优特进价/优特售价），
+// 故 "uterapi" 与另两个品牌渠道一并纳入。此前把 "uterapi" 当 legacy 排除、让
+// ④渠道售价多乘一次充值成本率（b×r×c÷A）的口径已作废；现在 ④=面值原价×group_ratio
+// ÷USD汇率（不含成本率），充值成本率只在 ⑤优特进价出现一次。Uter Route (1002) 仍用
+// 自己的 Dreamrouter 公式（④不除汇率、⑤=④×6.886÷6.69），仅共享"发布六价"身份。
 func isBrandedUterSixPriceProvider(providerID string) bool {
 	switch strings.TrimSpace(providerID) {
-	case "uterclaude", "utergpt", "uterroute":
+	case "uterapi", "uterclaude", "utergpt", "uterroute":
 		return true
 	default:
 		return false
@@ -1025,14 +1037,13 @@ func isBrandedUterSixPriceProvider(providerID string) bool {
 }
 
 // canWriteUterOfficialPrice marks providers that publish a first-hand
-// billing_expr whose coefficients are the model's own official unit prices.
-// It deliberately excludes the cost/FX chain: a provider may write ②渠道原价
-// without being eligible for ⑤优特进价 = ④渠道售价 × 充值成本率.
-// 优特-Router publishes the expression and its discount group, so it belongs
-// here even though its channel price is derived by a separate engine.
+// billing_expr whose coefficients are the model's own official unit prices
+// (②面值原价). 用户 2026-12-12 裁决后三品牌渠道（含 "uterapi"）都写②；
+// ⑤优特进价 = ④渠道售价 × 充值成本率 由 attachGenericGroupPurchaseCost 独立判定，
+// 与本函数无关。Uter-Router 的渠道售价由 discount-group 引擎派生，但同样发布②。
 func canWriteUterOfficialPrice(providerID string) bool {
 	switch strings.TrimSpace(providerID) {
-	case "uterclaude", "utergpt", "uterroute":
+	case "uterapi", "uterclaude", "utergpt", "uterroute":
 		return true
 	default:
 		return false

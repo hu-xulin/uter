@@ -1277,3 +1277,62 @@ func TestFetchChannelSettingModelsCreatePreviewFiltersByType(t *testing.T) {
 	require.True(t, response.Success)
 	assertClaudeOnlyCatalog(t, response.Data)
 }
+
+// 创建态模型发现必须与创建接口使用同一个上游计费分组。上游 key 可见 19 个
+// Claude 模型，但 Claude-kiro 分组只授权其中 10 个；预览必须只返回授权的
+// 10 个，否则「全部选择」会在创建时被逐项拒绝。
+func TestFetchChannelSettingModelsUterClaudeUsesGroupAuthorizedCatalog(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/models":
+			_, _ = w.Write([]byte(`{"data":[
+				{"id":"claude-opus-5-5"},
+				{"id":"claude-sonnet-5-5"},
+				{"id":"claude-fable-5-5"}
+			]}`))
+		case "/api/pricing":
+			_, _ = w.Write([]byte(`{"success":true,"data":[
+				{"model_name":"claude-opus-5-5","enable_groups":["Claude-kiro"],"billing_mode":"tiered_expr","billing_expr":"p"},
+				{"model_name":"claude-sonnet-5-5","enable_groups":["Claude-kiro"],"billing_mode":"tiered_expr","billing_expr":"p"},
+				{"model_name":"claude-fable-5-5","enable_groups":["Claude-max"],"billing_mode":"tiered_expr","billing_expr":"p"}
+			],"group_ratio":{"Claude-kiro":0.13,"Claude-max":0.8}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	previousOptions := common.OptionMap
+	options := make(map[string]string, len(previousOptions)+3)
+	for key, value := range previousOptions {
+		options[key] = value
+	}
+	options[service.ChannelProviderUterClaudeAPIKeyOption] = "sk-uter-claude-test"
+	options[service.ChannelProviderUterClaudeAPIURLOption] = server.URL
+	options[service.UterAPIUpstreamURLOption] = server.URL
+	common.OptionMap = options
+	t.Cleanup(func() { common.OptionMap = previousOptions })
+
+	body, err := common.Marshal(fetchModelsRequest{
+		Name:          "Claude-Basic",
+		Type:          constant.ChannelTypeUterClaude,
+		UpstreamGroup: "Claude-kiro",
+	})
+	require.NoError(t, err)
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/api/channel-setting/fetch_models", bytes.NewReader(body))
+	ctx.Request.Header.Set("Content-Type", "application/json")
+	FetchChannelSettingModels(ctx)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+
+	var response struct {
+		Success bool     `json:"success"`
+		Data    []string `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
+	require.True(t, response.Success)
+	assert.Equal(t, []string{"claude-opus-5-5", "claude-sonnet-5-5"}, response.Data)
+	assert.NotContains(t, response.Data, "claude-fable-5-5", "another group's model must not be selectable")
+}

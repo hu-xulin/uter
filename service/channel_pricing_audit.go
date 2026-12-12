@@ -137,7 +137,9 @@ func BuildChannelPricingAudit(
 
 // AuditChannelPricing loads one channel's pricing rows.
 func AuditChannelPricing(channelID int) (*ChannelPricingAudit, error) {
-	channel, err := model.GetChannelById(channelID, false)
+	// Id-space aware read: a settings channel has no relay channels row, and its
+	// pricing rows are keyed by the same bare id.
+	channel, err := model.GetChannelByIDForPricing(channelID, false)
 	if err != nil || channel == nil {
 		return nil, fmt.Errorf("channel not found")
 	}
@@ -172,6 +174,20 @@ func AuditAllChannelPricing() ([]ChannelPricingAudit, error) {
 			break
 		}
 		start += len(channels)
+	}
+	// Settings channels keep their pricing rows in the same per-channel tables
+	// keyed by the bare id, so a relay-only sweep silently omits every one of
+	// them from the audit.
+	settingsChannels, err := model.GetAllChannelSettingsAsChannels()
+	if err != nil {
+		return nil, err
+	}
+	for _, channel := range settingsChannels {
+		rows, err := model.ListChannelModelPricing(channel.Id)
+		if err != nil {
+			return nil, err
+		}
+		audits = append(audits, BuildChannelPricingAudit(channel.Id, channel.Name, channel.GetOtherSettings().PricingMode, rows))
 	}
 	return audits, nil
 }

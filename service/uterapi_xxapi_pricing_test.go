@@ -105,8 +105,9 @@ func TestXXAPISnapshotExpressionsProduceOfficialAndChannelTiers(t *testing.T) {
 	require.Equal(t, 15, imageModels)
 }
 
-// 分组倍率与汇率只折后上游报价（channel_price）；网关表达式不得写入官方价，
-// 图片模型同口径按每张折算。
+// 分组倍率与汇率只折后上游报价（channel_price）；渠道售价=b×r÷USD汇率，
+// 不含充值成本率（成本率只在⑤优特进价出现一次，用户 2026-12-12 口径）。
+// 网关表达式不得写入官方价，图片模型同口径按每张折算。
 func TestXXAPIPricePreviewAppliesGroupRatioToOfficialAndImagePrices(t *testing.T) {
 	raw, _ := loadXXAPIPricingFixture(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -122,9 +123,9 @@ func TestXXAPIPricePreviewAppliesGroupRatioToOfficialAndImagePrices(t *testing.T
 	previousOptions := common.OptionMap
 	common.OptionMap = map[string]string{UterAPIUpstreamURLOption: server.URL}
 	t.Cleanup(func() { common.OptionMap = previousOptions })
-	// The upstream quotes credit dollars (¥1 buys $1). Pin the market rate and
-	// the measured recharge cost so the converted channel price is deterministic;
-	// official tiers must stay at the published dollar figures.
+	// The upstream quotes credit dollars (¥1 buys $1). Pin the market rate so
+	// the converted channel price is deterministic; 2026-12-12 口径下渠道售价
+	// 只除汇率、不含充值成本率。官方档位保持上游面值原样。
 	const fxRate = 6.68
 	previousFX := operation_setting.USDExchangeRate
 	operation_setting.USDExchangeRate = fxRate
@@ -142,10 +143,10 @@ func TestXXAPIPricePreviewAppliesGroupRatioToOfficialAndImagePrices(t *testing.T
 	require.Empty(t, token.Tiers, "gateway expression must not be written to the official price side")
 	require.NotNil(t, token.ChannelPrice)
 	require.Equal(t, "per_1m_token", token.ChannelPrice.Unit)
-	require.InDelta(t, 0.8*costRate/fxRate, token.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 4*costRate/fxRate, token.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 0.04*costRate/fxRate, token.ChannelPrice.CachePerMillionUSD.Float64(), 1e-12)
-	require.InDelta(t, 1*costRate/fxRate, token.ChannelPrice.CreateCachePerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 0.8/fxRate, token.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 4/fxRate, token.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 0.04/fxRate, token.ChannelPrice.CachePerMillionUSD.Float64(), 1e-12)
+	require.InDelta(t, 1/fxRate, token.ChannelPrice.CreateCachePerMillionUSD.Float64(), 1e-12)
 	require.Equal(t, "Codex Pro", token.DiscountGroup)
 	require.NotNil(t, token.DiscountRatio)
 	require.InDelta(t, 0.4, *token.DiscountRatio, 1e-12)
@@ -159,7 +160,7 @@ func TestXXAPIPricePreviewAppliesGroupRatioToOfficialAndImagePrices(t *testing.T
 	require.Empty(t, image.Tiers, "gateway expression must not be written to the official price side")
 	require.NotNil(t, image.ChannelPrice)
 	require.Equal(t, "per_image", image.ChannelPrice.Unit)
-	require.InDelta(t, 0.35*costRate/fxRate, image.ChannelPrice.PerUnitUSD.Float64(), 1e-12)
+	require.InDelta(t, 0.35/fxRate, image.ChannelPrice.PerUnitUSD.Float64(), 1e-12)
 	require.Equal(t, "image 4K 图像", image.DiscountGroup)
 	require.NotNil(t, image.DiscountRatio)
 	require.InDelta(t, 7, *image.DiscountRatio, 1e-12)
@@ -307,12 +308,13 @@ func TestSyncUterAPIChannelPricingHighClaudeGroupResolvesRedirectAliases(t *test
 	require.NoError(t, common.UnmarshalJsonStr(first.NormalizedPricing, &official))
 	require.Empty(t, official.Tiers, "gateway expression must not occupy the official tier")
 	require.NotNil(t, official.ChannelPrice)
-	assert.InDelta(t, baseTier.InputPerMillionUSD.Float64()*groupRatio*costRate/fxRate,
+	// ④渠道售价 = 面值原价 × group_ratio ÷ USD汇率，不含充值成本率
+	// （用户 2026-12-12 口径；成本率只在⑤优特进价出现一次）。
+	assert.InDelta(t, baseTier.InputPerMillionUSD.Float64()*groupRatio/fxRate,
 		official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-12)
 
-	// 重定向后仍必须能按别名冻结采购合同。采购合同按用户授权口径必须与
-	// 展示的渠道价同源：credit dollars → 真实美元含充值成本率，再乘分组倍率。
-	// 旧的「纯汇率换算」口径会系统性低估采购成本 3.04%，已废弃。
+	// 重定向后仍必须能按别名冻结采购合同。⑤优特进价 = ④渠道售价 × 充值成本率
+	// = 面值原价 × group_ratio × 成本率 ÷ 汇率，成本率只在此处出现一次。
 	cost := model.ParseChannelPurchaseCost(first.PurchasePricing)
 	require.NotNil(t, cost, "redirected alias must keep a group purchase contract")
 	assert.Contains(t, cost.Pricing.BillingExpr, "* 3.5")

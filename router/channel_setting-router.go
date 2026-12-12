@@ -36,6 +36,19 @@ func registerChannelSettingRoutes(apiRouter *gin.RouterGroup) {
 		handlePermissionRoute(group, route.method, route.path, route.permission, route.handler)
 		registered[key] = true
 	}
+
+	// Plaintext key reveal sits OUTSIDE channelPermissionRoutes in
+	// registerChannelRoutes because it needs root auth plus a fresh secure
+	// verification, so the inheritance loop above can never reach it and the
+	// copied page's "view key" action answered 404. Mirror the exact guard set
+	// here with a handler that reads channel_settings only.
+	group.POST("/:id/key",
+		middleware.RootAuth(),
+		middleware.CriticalRateLimit(),
+		middleware.DisableCache(),
+		middleware.SecureVerificationRequired(),
+		controller.GetChannelSettingKey,
+	)
 }
 
 var channelSettingPermissionRoutes = []permissionRoute{

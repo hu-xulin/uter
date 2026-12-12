@@ -176,19 +176,43 @@ func SeedChannelSettingUterAPIPricePreview(c *gin.Context) {
 		common.ApiErrorT(c, "Channel not found")
 		return
 	}
-	if !constant.IsUterAPIFamilyChannelType(channel.Type) {
+	if !constant.IsUterAPIChannelType(channel.Type) &&
+		!constant.IsUterClaudeChannelType(channel.Type) &&
+		!constant.IsUterGPTChannelType(channel.Type) {
 		common.ApiErrorT(c, "Only Uter-API channels can seed a price preview")
 		return
 	}
-	keys := make([]string, 0)
-	credentials := service.UterAPIFamilyChannelProviderCredentials(channel.Type)
-	if slot, ok := credentials.SlotForGroup(group); ok {
-		keys = append(keys, slot.Keys...)
-	}
-	if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
-		keys = append(keys, credentials.APIKey)
-	}
 	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
+	keys := make([]string, 0)
+	switch channel.Type {
+	case constant.ChannelTypeUterAPI:
+		credentials := service.UterAPIChannelProviderCredentials()
+		if slot, ok := service.ResolveUterAPISlotForGroup(ctx, credentials, group); ok {
+			keys = append(keys, slot.Keys...)
+		}
+		if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+			keys = append(keys, credentials.APIKey)
+		}
+	case constant.ChannelTypeUterClaude:
+		credentials := service.UterClaudeChannelProviderCredentials()
+		if slot, ok := service.ResolveUterClaudeSlotForGroup(ctx, credentials, group); ok {
+			keys = append(keys, slot.Keys...)
+		}
+		if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+			keys = append(keys, credentials.APIKey)
+		}
+	case constant.ChannelTypeUterGPT:
+		credentials := service.UterGPTChannelProviderCredentials()
+		if slot, ok := service.ResolveUterGPTSlotForGroup(ctx, credentials, group); ok {
+			keys = append(keys, slot.Keys...)
+		}
+		if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+			keys = append(keys, credentials.APIKey)
+		}
+	default:
+		common.ApiErrorT(c, "Only Uter-API channels can seed a price preview")
+		return
+	}
 	models := uterAPISeedModels(channel.GetModels(), req.Models)
 	written, err := service.SeedUterAPIPreviewPricingWithMapping(
 		ctx, channelID, uterapiBaseURLForChannelType(channel.Type), group, models, channel.GetModelMapping(), keys...,

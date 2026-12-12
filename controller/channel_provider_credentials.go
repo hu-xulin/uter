@@ -108,11 +108,17 @@ func applyChannelProviderCredentialsDetailed(channel *model.Channel) (channelPro
 		switch channel.Type {
 		case constant.ChannelTypeUterRoute:
 			apiURL = service.UterRouteUpstreamBaseURL()
-		case constant.ChannelTypeUterAPI, constant.ChannelTypeUterClaude, constant.ChannelTypeUterGPT:
-			apiURL = service.UterAPIUpstreamBaseURL()
+		case constant.ChannelTypeUterAPI:
+			apiURL = service.UterAPIUpstreamBaseURLForChannel()
+		case constant.ChannelTypeUterClaude:
+			apiURL = service.UterClaudeUpstreamBaseURLForChannel()
+		case constant.ChannelTypeUterGPT:
+			apiURL = service.UterGPTUpstreamBaseURLForChannel()
 		}
 	}
-	if apiURL != "" && constant.IsUterAPIFamilyChannelType(channel.Type) {
+	if apiURL != "" && (constant.IsUterAPIChannelType(channel.Type) ||
+		constant.IsUterClaudeChannelType(channel.Type) ||
+		constant.IsUterGPTChannelType(channel.Type)) {
 		// Uter-API is a managed gateway. Its key belongs to the endpoint stored
 		// in System Settings; a generic create form must never redirect that
 		// key to an operator-typed or stale base URL.

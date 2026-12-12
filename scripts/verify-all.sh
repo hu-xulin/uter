@@ -146,6 +146,10 @@ if command -v bun >/dev/null 2>&1 && [ -d "$ROOT/web" ]; then
     # 「缺产物」变成硬失败，而不是交给下游测试去间接暴露。文档站已退役，
     # 没有第二个构建步骤，也没有可以 SKIP 的独立工程。
     step "原生文档产物完整性" '"$ROOT/scripts/verify-docs-artifacts.sh" "$ROOT/web/dist" 2>&1'
+    # 定价链路必须逐段交叉验证：上游表达式/落库自洽/比较 API/卡片 DOM。
+    # 这里跑确定性链路；带真实登录态的浏览器逐卡复核用
+    # ./scripts/verify-pricing-chain.sh --browser 单独执行并附截图。
+    step "定价全链路只读交叉验证" '"$ROOT/scripts/verify-pricing-chain.sh" 2>&1'
   fi
 else
   skip "前端全部门禁" "未检测到 bun 或 web/ 目录"

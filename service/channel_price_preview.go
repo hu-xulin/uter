@@ -21,12 +21,27 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 	"strings"
 	"time"
 
+	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
 )
+
+// PreviewPricingRule is the wizard's uncommitted pricing rule. It is applied in
+// memory only: the preview must show the same Uter sale price the create path
+// will persist, but it must never write a channel, price row or version.
+type PreviewPricingRule struct {
+	Basis           string             `json:"basis"`
+	BasePriceKind   string             `json:"base_price_kind"`
+	Mode            string             `json:"mode"`
+	Value           float64            `json:"value"`
+	Dimensions      []string           `json:"dimensions"`
+	DimensionValues map[string]float64 `json:"dimension_values"`
+}
 
 // ChannelPricePreviewInput describes an unsaved channel exactly as the create
 // wizard holds it in the form. No channel row exists yet, so every field the
@@ -39,6 +54,226 @@ type ChannelPricePreviewInput struct {
 	DiscountGroup string
 	Models        []string
 	ModelMapping  string
+	Rule          *PreviewPricingRule
+}
+
+// Preview rules are channel-specific entry points. Each Uter channel selects
+// exactly one function; there is no family dispatcher and no shared fallback.
+func applyUterRoutePreviewRule(rows []model.ChannelModelPricing, rule *PreviewPricingRule) error {
+	return nil
+}
+
+func applyUterAPIPreviewRule(rows []model.ChannelModelPricing, rule *PreviewPricingRule) error {
+	return applyPreviewPricingRule(rows, rule)
+}
+
+func applyUterClaudePreviewRule(rows []model.ChannelModelPricing, rule *PreviewPricingRule) error {
+	return applyPreviewPricingRule(rows, rule)
+}
+
+func applyUterGPTPreviewRule(rows []model.ChannelModelPricing, rule *PreviewPricingRule) error {
+	return applyPreviewPricingRule(rows, rule)
+}
+
+func applyUterBailianPreviewRule(rows []model.ChannelModelPricing, rule *PreviewPricingRule) error {
+	return nil
+}
+
+func applyExternalPreviewRule(rows []model.ChannelModelPricing, rule *PreviewPricingRule) error {
+	return nil
+}
+
+// applyPreviewPricingRule applies the wizard rule to read-only preview rows.
+// It is intentionally in-memory: the create wizard must show the same Uter sale
+// price the authoritative create pipeline will persist, without creating a
+// draft channel or touching a price row/version.
+func applyPreviewPricingRule(rows []model.ChannelModelPricing, rule *PreviewPricingRule) error {
+	if rule == nil || strings.TrimSpace(rule.Mode) == "" {
+		return nil
+	}
+	basis := strings.TrimSpace(rule.Basis)
+	if !isValidBatchPricingBasis(basis) {
+		return fmt.Errorf("preview pricing basis %q is invalid", rule.Basis)
+	}
+	if reason := validateDeclaredBasePriceKind(rule.BasePriceKind, basis); reason != "" {
+		return fmt.Errorf("preview pricing rule: %s", reason)
+	}
+	if err := validateBatchRule(rule.Mode, rule.Value); err != nil {
+		return err
+	}
+	if rule.Mode == BatchPricingModeDiscountPlus && basis == BatchPricingBasisCurrent {
+		return errors.New("discount plus rebases the channel price on the official price; choose the official or channel basis")
+	}
+	dimensionSelected := func(dimension string) bool {
+		if len(rule.Dimensions) == 0 {
+			return true
+		}
+		for _, candidate := range rule.Dimensions {
+			if strings.TrimSpace(candidate) == dimension {
+				return true
+			}
+		}
+		return false
+	}
+	for _, dimension := range rule.Dimensions {
+		dimension = strings.TrimSpace(dimension)
+		known := false
+		for _, allowed := range BatchPricingDimensions {
+			if dimension == allowed {
+				known = true
+				break
+			}
+		}
+		if !known {
+			return fmt.Errorf("preview pricing dimension %q is invalid", dimension)
+		}
+	}
+
+	for index := range rows {
+		row := rows[index]
+		base, reason := resolveBatchBasePrice(row, basis)
+		if reason != "" {
+			return fmt.Errorf("preview pricing for %s: %s", row.ModelName, reason)
+		}
+		note := fmt.Sprintf("preview batch: %s %s %.4f", basis, rule.Mode, rule.Value)
+		if base.mode == model.ChannelPricingModeTieredExpr && strings.TrimSpace(base.expr) != "" {
+			factor, ok := batchExpressionFactor(rule.Mode, rule.Value)
+			if rule.Mode == BatchPricingModeDiscountPlus {
+				factor, ok = batchDiscountPlusExpressionFactor(row, rule.Value)
+			}
+			if !ok {
+				return fmt.Errorf("preview pricing for %s: rule cannot be applied to the billing expression", row.ModelName)
+			}
+			scaled := base.expr
+			if factor != 1 {
+				scaled, ok = scaleBatchExpression(base.expr, factor)
+				if !ok {
+					return fmt.Errorf("preview pricing for %s: billing expression could not be scaled", row.ModelName)
+				}
+			}
+			if !NormalizeUpstreamExpression(scaled).Executable {
+				return fmt.Errorf("preview pricing for %s: scaled expression is not executable", row.ModelName)
+			}
+			internal := model.ChannelInternalPricing{
+				Mode:        model.ChannelPricingModeTieredExpr,
+				BillingExpr: scaled, Note: note, Source: "batch-preview",
+				UpdatedAt: row.UpdatedAt,
+			}
+			encoded, err := common.Marshal(internal)
+			if err != nil {
+				return err
+			}
+			rows[index].InternalPricing = string(encoded)
+			continue
+		}
+
+		var officialBase batchBasePrice
+		if rule.Mode == BatchPricingModeDiscountPlus {
+			officialBase, reason = resolveBatchDiscountPlusOfficialBase(row)
+			if reason != "" {
+				return fmt.Errorf("preview pricing for %s: %s", row.ModelName, reason)
+			}
+		}
+		applyAmount := func(raw *float64, dimension string) (*float64, error) {
+			if raw == nil {
+				return nil, nil
+			}
+			if !dimensionSelected(dimension) {
+				unchanged := *raw
+				return &unchanged, nil
+			}
+			effective := batchDimensionValue(rule.DimensionValues, dimension, rule.Value)
+			if rule.Mode == BatchPricingModeDiscountPlus {
+				official := officialBase.dimensionValue(dimension)
+				if official == nil || *official <= 0 || math.IsNaN(*official) || math.IsInf(*official, 0) {
+					if *raw == 0 {
+						return raw, nil
+					}
+					return nil, fmt.Errorf("discount plus needs the official price for %s", dimension)
+				}
+				out := *raw + *official*effective
+				if math.IsNaN(out) || math.IsInf(out, 0) || out < 0 {
+					return nil, fmt.Errorf("rule produced an invalid price for %s", dimension)
+				}
+				rounded := roundPrice(out)
+				return &rounded, nil
+			}
+			out, ok := applyBatchRule(*raw, rule.Mode, effective)
+			if !ok || math.IsNaN(out) || math.IsInf(out, 0) || out < 0 {
+				return nil, fmt.Errorf("rule produced an invalid price for %s", dimension)
+			}
+			rounded := roundPrice(out)
+			return &rounded, nil
+		}
+		internal := model.ChannelInternalPricing{
+			Mode: base.mode, Note: note, Source: "batch-preview", UpdatedAt: row.UpdatedAt,
+		}
+		set := func(raw *float64, dimension string, target **model.Money) error {
+			next, err := applyAmount(raw, dimension)
+			if err != nil {
+				return fmt.Errorf("preview pricing for %s: %w", row.ModelName, err)
+			}
+			*target = model.MoneyFromFloatPtr(next)
+			return nil
+		}
+		if err := set(base.inputUSD, "input", &internal.InputUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.outputUSD, "output", &internal.OutputUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.cacheUSD, "cache_read", &internal.CacheUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.cacheWriteUSD, "cache_write", &internal.CreateCacheUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.audioInputUSD, "audio_input", &internal.AudioInputUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.audioOutputUSD, "audio_output", &internal.AudioOutputUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.imageInputUSD, "image_input", &internal.ImageInputUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.thinkingInputUSD, "thinking_input", &internal.ThinkingInputUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.thinkingOutputUSD, "thinking_output", &internal.ThinkingOutputUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.thinkingCacheUSD, "thinking_cache", &internal.ThinkingCacheUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.thinkingCreateCacheUSD, "thinking_create_cache", &internal.ThinkingCreateCacheUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.thinkingImageInputUSD, "thinking_image_input", &internal.ThinkingImageInputUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.multiInputOutputUSD, "multi_input_output", &internal.MultiInputOutputUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.thinkingMultiInputOutputUSD, "thinking_multi_input_output", &internal.ThinkingMultiInputOutputUSDPerMillion); err != nil {
+			return err
+		}
+		if err := set(base.perCallUSD, "per_call", &internal.PerCallUSD); err != nil {
+			return err
+		}
+		if err := set(base.perSecondUSD, "per_second", &internal.PerSecondUSD); err != nil {
+			return err
+		}
+		if err := set(base.perMinuteUSD, "per_minute", &internal.PerMinuteUSD); err != nil {
+			return err
+		}
+		encoded, err := common.Marshal(internal)
+		if err != nil {
+			return err
+		}
+		rows[index].InternalPricing = string(encoded)
+	}
+	return nil
 }
 
 // PreviewChannelPriceRows fetches official and channel quotes for an unsaved
@@ -91,9 +326,13 @@ func PreviewChannelPriceRows(
 		if recordErr != nil {
 			return nil, recordErr
 		}
-		return filterPreviewRowsToModels(
+		previewRows := filterPreviewRowsToModels(
 			previewRowsFromRecords(rows), models,
-		), nil
+		)
+		if err := applyUterRoutePreviewRule(previewRows, input.Rule); err != nil {
+			return nil, err
+		}
+		return previewRows, nil
 
 	case usesUterCatalogPricingEngine(channel):
 		providerID := catalogProviderIDForChannel(channel)
@@ -117,26 +356,44 @@ func PreviewChannelPriceRows(
 			return nil, errors.New("billing group is required")
 		}
 		if len(keys) == 0 {
-			// Keys live in System Settings, never in the browser. The two Uter
-			// channels use DIFFERENT credential groups: Uter-API (64) reads the
-			// Uter-API (subscription option group) slots, UterRoute (65) reads the 优特精选
-			// (featured) slots. Using the wrong group here made UterRoute preview
-			// fetch dreamrouter.ai with xxapi.ai keys and report "no model is
-			// authorized", leaving the create wizard with an empty price table.
-			credentials := SubscriptionChannelProviderCredentials()
+			// Each channel owns its credential source. No family fallback and no
+			// host-based borrowing: a wrong key source previously made Router
+			// preview call xxapi.ai and report "no model is authorized".
 			switch providerID {
+			case UterAPIProviderID:
+				credentials := UterAPIChannelProviderCredentials()
+				if slot, ok := ResolveUterAPISlotForGroup(ctx, credentials, group); ok {
+					keys = append(keys, slot.Keys...)
+				}
+				if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+					keys = append(keys, credentials.APIKey)
+				}
+			case UterClaudeProviderID:
+				credentials := UterClaudeChannelProviderCredentials()
+				if slot, ok := ResolveUterClaudeSlotForGroup(ctx, credentials, group); ok {
+					keys = append(keys, slot.Keys...)
+				}
+				if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+					keys = append(keys, credentials.APIKey)
+				}
+			case UterGPTProviderID:
+				credentials := UterGPTChannelProviderCredentials()
+				if slot, ok := ResolveUterGPTSlotForGroup(ctx, credentials, group); ok {
+					keys = append(keys, slot.Keys...)
+				}
+				if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+					keys = append(keys, credentials.APIKey)
+				}
 			case "uterroute":
-				credentials = FeaturedChannelProviderCredentials()
-			case "uterclaude":
-				credentials = UterClaudeChannelProviderCredentials()
-			case "utergpt":
-				credentials = UterGPTChannelProviderCredentials()
-			}
-			if slot, ok := credentials.SlotForGroup(group); ok {
-				keys = append(keys, slot.Keys...)
-			}
-			if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
-				keys = append(keys, credentials.APIKey)
+				credentials := FeaturedChannelProviderCredentials()
+				if slot, ok := ResolveUterRouteSlotForGroup(credentials, group); ok {
+					keys = append(keys, slot.Keys...)
+				}
+				if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+					keys = append(keys, credentials.APIKey)
+				}
+			default:
+				return nil, fmt.Errorf("unsupported Uter catalog provider %q", providerID)
 			}
 		}
 		base := baseURL
@@ -155,7 +412,23 @@ func PreviewChannelPriceRows(
 		rows := previewRowsFromRecords(mapPreviewRecordsToSellingModels(
 			preview.Records, models, input.ModelMapping,
 		))
-		return filterPreviewRowsToModels(rows, models), nil
+		previewRows := filterPreviewRowsToModels(rows, models)
+		switch providerID {
+		case UterAPIProviderID:
+			err = applyUterAPIPreviewRule(previewRows, input.Rule)
+		case UterClaudeProviderID:
+			err = applyUterClaudePreviewRule(previewRows, input.Rule)
+		case UterGPTProviderID:
+			err = applyUterGPTPreviewRule(previewRows, input.Rule)
+		case "uterroute":
+			err = applyUterRoutePreviewRule(previewRows, input.Rule)
+		default:
+			return nil, fmt.Errorf("unsupported Uter catalog provider %q", providerID)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return previewRows, nil
 
 	case constant.IsBailianCustomWizardChannelType(input.Type) && IsBailianBaseURL(baseURL):
 		if len(keys) == 0 {
@@ -175,9 +448,13 @@ func PreviewChannelPriceRows(
 		if len(targets) == 0 {
 			targets = bailianCatalogModelNames(catalog)
 		}
-		return previewRowsFromRecords(
+		previewRows := previewRowsFromRecords(
 			BailianPricingRecords(catalog, targets, input.ModelMapping),
-		), nil
+		)
+		if err := applyUterBailianPreviewRule(previewRows, input.Rule); err != nil {
+			return nil, err
+		}
+		return previewRows, nil
 
 	default:
 		if baseURL == "" {
@@ -214,7 +491,11 @@ func PreviewChannelPriceRows(
 				}
 			}
 		}
-		return previewRowsFromRecords(records), nil
+		previewRows := previewRowsFromRecords(records)
+		if err := applyExternalPreviewRule(previewRows, input.Rule); err != nil {
+			return nil, err
+		}
+		return previewRows, nil
 	}
 }
 

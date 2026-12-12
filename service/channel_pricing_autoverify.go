@@ -429,8 +429,13 @@ func AppendChannelModelNames(channel *model.Channel, names []string) (int, error
 	if err := channel.Update(); err != nil {
 		return 0, err
 	}
-	if err := channel.UpdateAbilities(nil); err != nil {
-		common.SysError(common.LogText("update abilities after auto model add failed: channel_id=%d error=%v", channel.Id, err))
+	// Settings channels synthesise their routing entries from channel_settings;
+	// writing abilities rows for them would leave unreachable duplicates that
+	// the relay inner join can never read.
+	if !model.IsChannelSettingID(channel.Id) {
+		if err := channel.UpdateAbilities(nil); err != nil {
+			common.SysError(common.LogText("update abilities after auto model add failed: channel_id=%d error=%v", channel.Id, err))
+		}
 	}
 	model.BumpSyncTopic(model.SyncTopicChannels)
 	return len(added), nil

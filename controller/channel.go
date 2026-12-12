@@ -1010,7 +1010,9 @@ func AddChannel(c *gin.Context) {
 	// ChannelTypeAli channels keep their existing creation behaviour.
 	bailianPending := constant.IsBailianCustomWizardChannelType(addChannelRequest.Channel.Type) &&
 		service.IsBailianBaseURL(addChannelRequest.Channel.GetBaseURL())
-	if constant.IsUterAPIFamilyChannelType(addChannelRequest.Channel.Type) || bailianPending {
+	if constant.IsUterAPIChannelType(addChannelRequest.Channel.Type) ||
+		constant.IsUterClaudeChannelType(addChannelRequest.Channel.Type) ||
+		constant.IsUterGPTChannelType(addChannelRequest.Channel.Type) || bailianPending {
 		settings := addChannelRequest.Channel.GetOtherSettings()
 		settings.PricingMode = dto.ChannelPricingModeScopedPending
 		addChannelRequest.Channel.SetOtherSettings(settings)
@@ -1106,7 +1108,9 @@ func AddChannel(c *gin.Context) {
 		}
 		batch := []model.Channel{channels[i]}
 		var err error
-		if constant.IsUterAPIFamilyChannelType(channels[i].Type) ||
+		if constant.IsUterAPIChannelType(channels[i].Type) ||
+			constant.IsUterClaudeChannelType(channels[i].Type) ||
+			constant.IsUterGPTChannelType(channels[i].Type) ||
 			(constant.IsBailianCustomWizardChannelType(channels[i].Type) && service.IsBailianBaseURL(channels[i].GetBaseURL())) {
 			// A Bailian or type-64 channel must never be visible as enabled
 			// before its channel-scoped price has been verified. This insert is
@@ -1139,7 +1143,9 @@ func AddChannel(c *gin.Context) {
 	}
 	uterAPIIDs := make([]int, 0, len(ids))
 	for i, created := range channels {
-		if constant.IsUterAPIFamilyChannelType(created.Type) && ids[i] > 0 {
+		if (constant.IsUterAPIChannelType(created.Type) ||
+			constant.IsUterClaudeChannelType(created.Type) ||
+			constant.IsUterGPTChannelType(created.Type)) && ids[i] > 0 {
 			uterAPIIDs = append(uterAPIIDs, ids[i])
 		}
 	}
@@ -1817,8 +1823,17 @@ func UpdateChannel(c *gin.Context) {
 	}
 	// Uter-API keys belong to the managed upstream endpoint. An edit payload
 	// cannot point a saved subscription key at an arbitrary host.
-	if constant.IsUterAPIFamilyChannelType(keptType) {
-		if base := service.UterAPIEffectiveBaseURLForChannelType(keptType); base != "" {
+	switch keptType {
+	case constant.ChannelTypeUterAPI:
+		if base := service.UterAPIUpstreamBaseURLForChannel(); base != "" {
+			channel.BaseURL = &base
+		}
+	case constant.ChannelTypeUterClaude:
+		if base := service.UterClaudeUpstreamBaseURLForChannel(); base != "" {
+			channel.BaseURL = &base
+		}
+	case constant.ChannelTypeUterGPT:
+		if base := service.UterGPTUpstreamBaseURLForChannel(); base != "" {
 			channel.BaseURL = &base
 		}
 	}
@@ -1828,7 +1843,9 @@ func UpdateChannel(c *gin.Context) {
 	// has re-fetched and re-checked every served model.
 	var uterAPIEditPending bool
 	var uterAPIEditRestoreStatus int
-	if constant.IsUterAPIFamilyChannelType(keptType) && channel.Id > 0 &&
+	if (constant.IsUterAPIChannelType(keptType) ||
+		constant.IsUterClaudeChannelType(keptType) ||
+		constant.IsUterGPTChannelType(keptType)) && channel.Id > 0 &&
 		!originChannel.GetOtherSettings().Draft &&
 		(upstreamBillingGroupChanged || uterAPIPricingInputsChanged(&channel, originChannel, requestData)) {
 		uterAPIEditPending = true
@@ -1927,7 +1944,9 @@ func UpdateChannel(c *gin.Context) {
 	// Persist the group option before any re-verification starts. A failed
 	// write must not leave a channel enabled with prices derived from another
 	// group, so the pending state written above remains authoritative.
-	if upstreamBillingGroupProvided && constant.IsUterAPIFamilyChannelType(keptType) {
+	if upstreamBillingGroupProvided && (constant.IsUterAPIChannelType(keptType) ||
+		constant.IsUterClaudeChannelType(keptType) ||
+		constant.IsUterGPTChannelType(keptType)) {
 		if groupErr := service.SetGenericUpstreamBillingGroup(channel.Id, requestedUpstreamBillingGroup); groupErr != nil {
 			common.ApiError(c, groupErr)
 			return
@@ -2160,11 +2179,15 @@ func equalStringPtr(a, b *string) bool {
 }
 
 type fetchModelsRequest struct {
-	ChannelID      int     `json:"channel_id"`
-	Name           string  `json:"name"`
-	BaseURL        *string `json:"base_url"`
-	Type           int     `json:"type"`
-	Key            string  `json:"key"`
+	ChannelID int     `json:"channel_id"`
+	Name      string  `json:"name"`
+	BaseURL   *string `json:"base_url"`
+	Type      int     `json:"type"`
+	Key       string  `json:"key"`
+	// UpstreamGroup is the selected billing-group key for the managed Uter
+	// channels. Only the channel-specific discovery branches consume it; other
+	// channel types keep their existing preview contract.
+	UpstreamGroup  string  `json:"upstream_group,omitempty"`
 	AdvancedCustom *string `json:"advanced_custom"`
 	HeaderOverride *string `json:"header_override"`
 	Proxy          *string `json:"proxy"`

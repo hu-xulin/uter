@@ -81,8 +81,10 @@ func CollectPriceUpdateSnapshot(channel *model.Channel) (model.PriceUpdateSnapsh
 
 	// 账号身份只记录摘要，绝不把 Key 明文写进 run/snapshot/日志。
 	keys := append([]string(nil), channel.GetKeys()...)
-	if constant.IsUterAPIFamilyChannelType(channel.Type) {
-		// Routing only uses enabled Uter-API-family keys. Hashing the full key list
+	if constant.IsUterAPIChannelType(channel.Type) ||
+		constant.IsUterClaudeChannelType(channel.Type) ||
+		constant.IsUterGPTChannelType(channel.Type) {
+		// Routing only uses enabled keys from this channel's own credential group. Hashing the full key list
 		// would miss a health/disable transition that changes the authorized
 		// account set without changing the underlying secret values.
 		keys = enabledUterAPIKeys(channel)

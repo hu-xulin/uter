@@ -136,6 +136,11 @@ type channelModelPricingView struct {
 	// PurchaseTruth 是第 11 章采购成本真实性的展示投影。它只表达状态、证据与
 	// 使用限制，不副本化成本金额、也不参与计费；金额仍以 Purchase 字段为准。
 	PurchaseTruth *purchaseCostTruthView `json:"purchase_truth,omitempty"`
+	// SelfCheckState 是后端只读自洽核验的结果：CORRECT / INCORRECT /
+	// NOT_APPLICABLE。价格预览列表和复核列表共用同一字段，禁止前端各自判定。
+	SelfCheckState    string   `json:"self_check_state,omitempty"`
+	SelfCheckReasons  []string `json:"self_check_reasons,omitempty"`
+	SelfCheckWarnings []string `json:"self_check_warnings,omitempty"`
 }
 
 // purchaseCostTruthView 是采购成本真实性在管理端的展示契约（§11.7）。
@@ -366,6 +371,17 @@ func channelModelPricingToViewWithStaleAfter(row model.ChannelModelPricing, stal
 	}
 	view.Purchase = model.ParseChannelPurchaseCost(row.PurchasePricing)
 	view.PurchaseTruth = buildPurchaseCostTruthView(view.Purchase, row.ModelName, time.Now().Unix())
+	selfCheck := service.VerifyChannelPricingRecordSelfConsistency(model.ChannelOfficialPricingRecord{
+		ChannelId:         row.ChannelId,
+		Provider:          row.Provider,
+		ModelName:         row.ModelName,
+		ConditionKey:      row.ConditionKey,
+		NormalizedPricing: row.NormalizedPricing,
+		InternalPricing:   row.InternalPricing,
+	}, time.Now().UTC())
+	view.SelfCheckState = selfCheck.Status
+	view.SelfCheckReasons = selfCheck.Reasons
+	view.SelfCheckWarnings = selfCheck.Warnings
 	return view
 }
 
@@ -940,12 +956,16 @@ func BatchChannelModelPricing(c *gin.Context) {
 // the PENDING channel atomically. Other channel types, drafts and channels an
 // operator disabled explicitly are never touched here.
 func maybeActivatePendingUterAPIAfterBatchPricing(c *gin.Context, channelID int) (bool, error) {
-	channel, err := model.GetChannelById(channelID, true)
+	// Id-space aware read: a settings channel never has a relay channels row,
+	// so the promotion loop used to give up silently for those channels.
+	channel, err := model.GetChannelByIDForPricing(channelID, true)
 	if err != nil || channel == nil {
 		return false, nil
 	}
 	settings := channel.GetOtherSettings()
-	if !constant.IsUterAPIFamilyChannelType(channel.Type) ||
+	if !constant.IsUterAPIChannelType(channel.Type) &&
+		!constant.IsUterClaudeChannelType(channel.Type) &&
+		!constant.IsUterGPTChannelType(channel.Type) ||
 		channel.Status != common.ChannelStatusUnknown ||
 		settings.Draft ||
 		settings.PricingMode != dto.ChannelPricingModeScopedPending {

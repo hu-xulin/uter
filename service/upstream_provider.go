@@ -289,7 +289,13 @@ type brandedUterAPIAdapter struct {
 
 func (a brandedUterAPIAdapter) Descriptor() UpstreamProvider {
 	descriptor := uterapiAdapter{}.Descriptor()
-	base := UterAPIEffectiveBaseURLForChannelType(a.channelType)
+	base := ""
+	switch a.channelType {
+	case constant.ChannelTypeUterClaude:
+		base = UterClaudeUpstreamBaseURLForChannel()
+	case constant.ChannelTypeUterGPT:
+		base = UterGPTUpstreamBaseURLForChannel()
+	}
 	pricingURL := ""
 	modelsURL := ""
 	if base != "" {

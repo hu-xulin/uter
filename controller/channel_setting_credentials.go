@@ -20,16 +20,19 @@ package controller
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/pkg/jsplugin"
 	"github.com/uter-ai/uter/relay/channel/ollama"
 	"github.com/uter-ai/uter/service"
 	"github.com/uter-ai/uter/service/authz"
@@ -54,6 +57,40 @@ func GetChannelSettingPluginCredentials(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, gin.H{"items": service.PluginCredentialViews(channel)})
+}
+
+// GetChannelSettingKey is the Channel Settings twin of GetChannelKey. The relay
+// route is registered outside channelPermissionRoutes because it needs root
+// auth plus a fresh secure verification, so the settings group never inherited
+// it and the copy page's "view key" action answered 404. This handler reads
+// channel_settings only and never falls back to the relay table.
+func GetChannelSettingKey(c *gin.Context) {
+	channelID, ok := pluginLoginChannelID(c)
+	if !ok {
+		return
+	}
+	if !model.IsChannelSettingID(channelID) {
+		common.ApiErrorT(c, "Channel does not exist")
+		return
+	}
+	row, err := model.GetChannelSettingById(channelID, true)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		common.ApiErrorT(c, "Channel does not exist")
+		return
+	}
+	if err != nil {
+		writeSecurityOperationError(c, err)
+		return
+	}
+	// 记录操作审计日志（高危：查看渠道密钥）
+	recordManageAudit(c, "channel_setting.key_view", map[string]any{
+		"id":   channelID,
+		"name": row.Name,
+	})
+	// 插件凭证只显示摘要，绝不回显密钥。
+	common.ApiSuccessT(c, "Fetched successfully", map[string]any{
+		"key": jsplugin.RedactCredentialLines(row.Key),
+	})
 }
 
 // OllamaPullModelForSetting is the Channel Settings twin of OllamaPullModel. It reads the

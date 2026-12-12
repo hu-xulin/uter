@@ -120,46 +120,130 @@ func GetPricingAbilitiesWithChannels() ([]AbilityWithChannel, error) {
 	return abilities, nil
 }
 
-// GetEnabledChannelNamesForGroups 返回在给定分组内可用、且处于启用状态的
-// 渠道展示名（去重后按名称排序）。空名渠道不会出现在结果里。
-func GetEnabledChannelNamesForGroups(groups []string) []string {
+// userVisibleChannelAbility is the projection shared by the user-facing
+// channel/model directory. It carries only the display name, group and model —
+// never a key, base URL or any other credential — so a Uter channel created on
+// the Channel Settings page can appear in the same picker as a relay channel
+// without leaking settings-only data to an end user.
+type userVisibleChannelAbility struct {
+	ChannelName string
+	Group       string
+	Model       string
+}
+
+// getUserVisibleChannelAbilities returns the (channel name, group, model)
+// pairs a user may see, merged from both administration surfaces:
+//
+//   - relay channels: abilities joined with the channels table (existing
+//     contract, unchanged);
+//   - Uter channels: channel_settings rows projected into the same shape,
+//     because those channels never get an abilities row of their own.
+//
+// Both sources are filtered to enabled channels, non-empty names/models and
+// the caller's usable groups. A failed settings-table lookup degrades to the
+// relay view only (mirroring GetPricingAbilitiesWithChannels), so a minimal
+// deployment without channel_settings never loses its relay picker.
+func getUserVisibleChannelAbilities(groups []string) []userVisibleChannelAbility {
 	if len(groups) == 0 {
-		return []string{}
+		return nil
 	}
-	names := make([]string, 0)
+	allowed := make(map[string]struct{}, len(groups))
+	for _, group := range groups {
+		group = strings.TrimSpace(group)
+		if group != "" {
+			allowed[group] = struct{}{}
+		}
+	}
+	if len(allowed) == 0 {
+		return nil
+	}
+
+	out := make([]userVisibleChannelAbility, 0)
+	relay := make([]AbilityWithChannel, 0)
 	err := DB.Table("abilities").
-		Distinct("channels.name").
+		Select("abilities.*, channels.name as channel_name, channels.status as channel_status").
 		Joins("join channels on abilities.channel_id = channels.id").
 		Where("abilities.enabled = ?", true).
 		Where("channels.status = ?", common.ChannelStatusEnabled).
 		Where("channels.name <> ''").
-		Where("abilities."+commonGroupCol+" IN ?", groups).
-		Pluck("channels.name", &names).Error
+		Scan(&relay).Error
 	if err != nil {
 		common.SysError(common.LogText("list user channels error: %v", err))
-		return []string{}
+		return nil
+	}
+	for _, ability := range relay {
+		group := strings.TrimSpace(ability.Group)
+		model := strings.TrimSpace(ability.Model)
+		name := strings.TrimSpace(ability.ChannelName)
+		if _, ok := allowed[group]; !ok || name == "" || model == "" {
+			continue
+		}
+		out = append(out, userVisibleChannelAbility{ChannelName: name, Group: group, Model: model})
+	}
+
+	settingsChannels, settingsErr := GetAllChannelSettingsAsChannels()
+	if settingsErr != nil {
+		common.SysLog(common.LogText("load channel settings for user channel directory failed: %v", settingsErr))
+		return out
+	}
+	for _, channel := range settingsChannels {
+		if channel == nil || !IsChannelSettingID(channel.Id) {
+			continue
+		}
+		if channel.Status != common.ChannelStatusEnabled || strings.TrimSpace(channel.Name) == "" {
+			continue
+		}
+		name := strings.TrimSpace(channel.Name)
+		for _, group := range channel.GetGroups() {
+			group = strings.TrimSpace(group)
+			if _, ok := allowed[group]; !ok {
+				continue
+			}
+			for _, model := range channel.GetModels() {
+				model = strings.TrimSpace(model)
+				if model == "" {
+					continue
+				}
+				out = append(out, userVisibleChannelAbility{ChannelName: name, Group: group, Model: model})
+			}
+		}
+	}
+	return out
+}
+
+// GetEnabledChannelNamesForGroups 返回在给定分组内可用、且处于启用状态的
+// 渠道展示名（去重后按名称排序）。空名渠道不会出现在结果里。同时覆盖 relay
+// 渠道与渠道设置页里的 Uter 渠道，让调试台与 token 分组限制看到同一批渠道。
+func GetEnabledChannelNamesForGroups(groups []string) []string {
+	abilities := getUserVisibleChannelAbilities(groups)
+	nameSet := make(map[string]struct{}, len(abilities))
+	for _, ability := range abilities {
+		nameSet[ability.ChannelName] = struct{}{}
+	}
+	names := make([]string, 0, len(nameSet))
+	for name := range nameSet {
+		names = append(names, name)
 	}
 	slices.Sort(names)
 	return names
 }
 
 // GetChannelEnabledModels 返回某个渠道在给定分组内提供的模型（去重排序）。
+// 渠道设置页里的 Uter 渠道按同样的展示名参与筛选。
 func GetChannelEnabledModels(channelName string, groups []string) []string {
-	if channelName == "" || len(groups) == 0 {
+	if channelName == "" {
 		return []string{}
 	}
-	models := make([]string, 0)
-	err := DB.Table("abilities").
-		Distinct("abilities.model").
-		Joins("join channels on abilities.channel_id = channels.id").
-		Where("abilities.enabled = ?", true).
-		Where("channels.status = ?", common.ChannelStatusEnabled).
-		Where("channels.name = ?", channelName).
-		Where("abilities."+commonGroupCol+" IN ?", groups).
-		Pluck("abilities.model", &models).Error
-	if err != nil {
-		common.SysError(common.LogText("list channel models error: %v", err))
-		return []string{}
+	abilities := getUserVisibleChannelAbilities(groups)
+	modelSet := make(map[string]struct{})
+	for _, ability := range abilities {
+		if ability.ChannelName == channelName {
+			modelSet[ability.Model] = struct{}{}
+		}
+	}
+	models := make([]string, 0, len(modelSet))
+	for model := range modelSet {
+		models = append(models, model)
 	}
 	slices.Sort(models)
 	return models
@@ -179,6 +263,56 @@ func GetEnabledModels() []string {
 	return models
 }
 
+// settingsChannelAbilities synthesizes the abilities an Uter channel would
+// have if it lived in the relay tables. Settings-page channels never get a
+// row in `abilities`, so the direct (no-memory-cache) selector must build
+// them from channel_settings or those channels stay unroutable. Only enabled,
+// named channels are considered; no key is read or returned.
+func settingsChannelAbilities(group, model string) []Ability {
+	// Minimal deployments and isolated unit tests migrate only the relay
+	// tables. A missing settings table must degrade to the relay view, never
+	// fail channel selection (mirroring GetPricingAbilitiesWithChannels).
+	if DB == nil || !DB.Migrator().HasTable(&ChannelSetting{}) {
+		return nil
+	}
+	settingsChannels, err := GetAllChannelSettingsAsChannels()
+	if err != nil {
+		common.SysLog(common.LogText("load channel settings for routing abilities failed: %v", err))
+		return nil
+	}
+	out := make([]Ability, 0)
+	for _, channel := range settingsChannels {
+		if channel == nil || !IsChannelSettingID(channel.Id) {
+			continue
+		}
+		if channel.Status != common.ChannelStatusEnabled || strings.TrimSpace(channel.Name) == "" {
+			continue
+		}
+		groupMatch := false
+		for _, candidate := range channel.GetGroups() {
+			if strings.TrimSpace(candidate) == group {
+				groupMatch = true
+				break
+			}
+		}
+		if !groupMatch {
+			continue
+		}
+		for _, candidate := range channel.GetModels() {
+			if strings.TrimSpace(candidate) != model {
+				continue
+			}
+			ability := Ability{Group: group, Model: model, ChannelId: channel.Id, Enabled: true}
+			ability.Priority = channel.Priority
+			if channel.Weight != nil {
+				ability.Weight = *channel.Weight
+			}
+			out = append(out, ability)
+		}
+	}
+	return out
+}
+
 func GetChannel(
 	group string,
 	model string,
@@ -190,14 +324,17 @@ func GetChannel(
 	if err != nil {
 		return nil, err
 	}
+	abilities = append(abilities, settingsChannelAbilities(group, model)...)
 	abilities = filterAbilitiesByConstraints(abilities, model, filters)
 	// Like the memory cache, retry with the routing name (for example without
 	// @ modifiers) when no channel serves the exact name.
 	if normalized := ratio_setting.RoutingMatchModelName(model); len(abilities) == 0 && normalized != "" && normalized != model {
-		err = DB.Where(commonGroupCol+" = ? and model = ? and enabled = ?", group, normalized, true).Order("priority DESC, weight DESC").Find(&abilities).Error
-		if err != nil {
+		var retryAbilities []Ability
+		if err = DB.Where(commonGroupCol+" = ? and model = ? and enabled = ?", group, normalized, true).Order("priority DESC, weight DESC").Find(&retryAbilities).Error; err != nil {
 			return nil, err
 		}
+		retryAbilities = append(retryAbilities, settingsChannelAbilities(group, normalized)...)
+		abilities = retryAbilities
 		abilities = filterAbilitiesByConstraints(abilities, model, filters)
 	}
 	if len(abilities) > 0 {
@@ -242,8 +379,24 @@ func GetChannel(
 	} else {
 		return nil, nil
 	}
-	err = DB.First(&channel, "id = ?", channel.Id).Error
-	return &channel, err
+	// Resolve from the table that owns the id. A settings-page Uter channel
+	// (id >= ChannelSettingIDBase) is absent from the channels table, so a
+	// plain First() would fail after the selector picked it. In isolated tests
+	// that only migrate the relay tables, fall back to the channels table so
+	// an id outside the real settings namespace still resolves as before.
+	// Try the settings table first for a real Uter id; if the row is absent
+	// (isolated tests reusing a high id, or a stale cache entry), fall back to
+	// the relay table rather than failing the whole selection.
+	if IsChannelSettingID(channel.Id) && DB.Migrator().HasTable(&ChannelSetting{}) {
+		if resolved, err := GetChannelSettingAsChannel(channel.Id, true); err == nil && resolved != nil {
+			return resolved, nil
+		}
+	}
+	resolved := Channel{}
+	if err = DB.First(&resolved, "id = ?", channel.Id).Error; err != nil {
+		return nil, err
+	}
+	return &resolved, nil
 }
 
 // filterAbilitiesByConstraints applies the same ChannelSatisfiesFilters
@@ -275,6 +428,19 @@ func filterAbilitiesByConstraints(abilities []Ability, modelName string, filters
 	channelsByID := make(map[int]*Channel, len(channels))
 	for _, channel := range channels {
 		channelsByID[channel.Id] = channel
+	}
+	// Settings-page Uter channels have no row in the channels table, so the
+	// lookup above cannot find them. Resolve those ids from the authoritative
+	// table pair so a playground path filter (or any other constraint) is
+	// applied to the real channel instead of a nil one.
+	canReadSettings := DB != nil && DB.Migrator().HasTable(&ChannelSetting{})
+	for _, id := range channelIds {
+		if _, ok := channelsByID[id]; ok || !IsChannelSettingID(id) || !canReadSettings {
+			continue
+		}
+		if channel, err := GetChannelSettingAsChannel(id, false); err == nil && channel != nil {
+			channelsByID[id] = channel
+		}
 	}
 
 	filtered := make([]Ability, 0, len(abilities))

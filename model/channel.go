@@ -312,6 +312,15 @@ func (channel *Channel) GetNextEnabledKey() (string, int, *types.NewAPIError) {
 }
 
 func (channel *Channel) SaveChannelInfo() error {
+	if channel == nil || channel.Id <= 0 {
+		return nil
+	}
+	// Multi-key polling advances channel_info. A settings channel is projected
+	// into the Channel shape, so Model(channel) would target the relay table and
+	// silently update zero rows, leaving the polling cursor frozen.
+	if IsChannelSettingID(channel.Id) {
+		return UpdateChannelSettingColumns(channel.Id, map[string]any{"channel_info": channel.ChannelInfo})
+	}
 	return DB.Model(channel).Update("channel_info", channel.ChannelInfo).Error
 }
 
@@ -813,12 +822,23 @@ func activateVerifiedChannelWithStatus(channelID int, settings string, guard *Ch
 		}
 	}()
 
+	// A settings channel lives in channel_settings. Reading and writing the
+	// relay table here would find no row, so the promotion loop that repairs a
+	// pending Uter-API channel would report success while changing nothing.
+	settingsOwned := IsChannelSettingID(channelID)
 	var channel Channel
 	query := tx.Where("id = ?", channelID)
 	if common.UsingMainDatabase(common.DatabaseTypeMySQL) || common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
 		query = query.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
-	if err := query.First(&channel).Error; err != nil {
+	if settingsOwned {
+		var row ChannelSetting
+		if err := query.First(&row).Error; err != nil {
+			tx.Rollback()
+			return err
+		}
+		channel = *row.AsChannel()
+	} else if err := query.First(&channel).Error; err != nil {
 		tx.Rollback()
 		return err
 	}
@@ -856,7 +876,11 @@ func activateVerifiedChannelWithStatus(channelID int, settings string, guard *Ch
 		settings = mergeActivationSettings(channel.OtherSettings, settings)
 		updates["settings"] = settings
 	}
-	if err := tx.Model(&Channel{}).Where("id = ?", channelID).Updates(updates).Error; err != nil {
+	writeQuery := tx.Model(&Channel{}).Where("id = ?", channelID)
+	if settingsOwned {
+		writeQuery = tx.Model(&ChannelSetting{}).Where("id = ?", channelID)
+	}
+	if err := writeQuery.Updates(updates).Error; err != nil {
 		tx.Rollback()
 		return err
 	}
@@ -1011,36 +1035,24 @@ func (channel *Channel) Update() error {
 			keyStr = channel.Key
 		} else {
 			// If key is not provided, read the existing key from the database
-			if existing, err := GetChannelById(channel.Id, true); err == nil {
+			if existing, err := GetChannelByIDForPricing(channel.Id, true); err == nil && existing != nil {
 				keyStr = existing.Key
 			}
 		}
-		// Parse the key list (supports newline separation or JSON array)
-		keys := []string{}
-		if keyStr != "" {
-			trimmed := strings.TrimSpace(keyStr)
-			if strings.HasPrefix(trimmed, "[") {
-				var arr []json.RawMessage
-				if err := common.Unmarshal([]byte(trimmed), &arr); err == nil {
-					keys = make([]string, len(arr))
-					for i, v := range arr {
-						keys[i] = string(v)
-					}
-				}
-			}
-			if len(keys) == 0 { // fallback to newline split
-				keys = strings.Split(strings.Trim(keyStr, "\n"), "\n")
-			}
+		channel.normalizeMultiKeyInfo(keyStr)
+	}
+	// A settings channel is projected into the Channel shape, so a bare
+	// Model(channel) write would target the relay table and update zero rows.
+	// Persist it back to channel_settings and skip the materialised abilities
+	// rebuild, which does not apply to synthesised abilities.
+	if IsChannelSettingID(channel.Id) {
+		if err := UpdateChannelSetting(channelSettingFromChannel(channel)); err != nil {
+			return err
 		}
-		channel.ChannelInfo.MultiKeySize = len(keys)
-		// Clean up status data that exceeds the new key count to prevent index out of range
-		if channel.ChannelInfo.MultiKeyStatusList != nil {
-			for idx := range channel.ChannelInfo.MultiKeyStatusList {
-				if idx >= channel.ChannelInfo.MultiKeySize {
-					delete(channel.ChannelInfo.MultiKeyStatusList, idx)
-				}
-			}
+		if got, err := GetChannelSettingAsChannel(channel.Id, true); err == nil && got != nil {
+			*channel = *got
 		}
+		return nil
 	}
 	var err error
 	err = DB.Model(channel).Updates(channel).Error
@@ -1050,6 +1062,38 @@ func (channel *Channel) Update() error {
 	DB.Model(channel).First(channel, "id = ?", channel.Id)
 	err = channel.UpdateAbilities(nil)
 	return err
+}
+
+// normalizeMultiKeyInfo recomputes MultiKeySize from the key list and drops
+// per-key status entries beyond the new size. Both persistence paths share it
+// so a settings channel and a relay channel derive the same channel_info.
+func (channel *Channel) normalizeMultiKeyInfo(keyStr string) {
+	// Parse the key list (supports newline separation or JSON array)
+	keys := []string{}
+	if keyStr != "" {
+		trimmed := strings.TrimSpace(keyStr)
+		if strings.HasPrefix(trimmed, "[") {
+			var arr []json.RawMessage
+			if err := common.Unmarshal([]byte(trimmed), &arr); err == nil {
+				keys = make([]string, len(arr))
+				for i, v := range arr {
+					keys[i] = string(v)
+				}
+			}
+		}
+		if len(keys) == 0 { // fallback to newline split
+			keys = strings.Split(strings.Trim(keyStr, "\n"), "\n")
+		}
+	}
+	channel.ChannelInfo.MultiKeySize = len(keys)
+	// Clean up status data that exceeds the new key count to prevent index out of range
+	if channel.ChannelInfo.MultiKeyStatusList != nil {
+		for idx := range channel.ChannelInfo.MultiKeyStatusList {
+			if idx >= channel.ChannelInfo.MultiKeySize {
+				delete(channel.ChannelInfo.MultiKeyStatusList, idx)
+			}
+		}
+	}
 }
 
 func (channel *Channel) UpdateResponseTime(responseTime int64) {
@@ -1332,6 +1376,13 @@ func EnableChannelByTag(tag string) error {
 	if err != nil {
 		return err
 	}
+	// The settings page can carry the same tag; update it too, otherwise a
+	// tag-level enable silently skips every settings channel.
+	if DB.Migrator().HasTable(&ChannelSetting{}) {
+		if err := DB.Model(&ChannelSetting{}).Where("tag = ?", tag).Update("status", common.ChannelStatusEnabled).Error; err != nil {
+			return err
+		}
+	}
 	err = UpdateAbilityStatusByTag(tag, true)
 	return err
 }
@@ -1356,6 +1407,13 @@ func DisableChannelByTag(tag string) error {
 	err := DB.Model(&Channel{}).Where("tag = ?", tag).Update("status", common.ChannelStatusManuallyDisabled).Error
 	if err != nil {
 		return err
+	}
+	// Mirror the disable onto the settings table for the same reason as
+	// EnableChannelByTag: the tag can span both tables.
+	if DB.Migrator().HasTable(&ChannelSetting{}) {
+		if err := DB.Model(&ChannelSetting{}).Where("tag = ?", tag).Update("status", common.ChannelStatusManuallyDisabled).Error; err != nil {
+			return err
+		}
 	}
 	err = UpdateAbilityStatusByTag(tag, false)
 	return err
@@ -1405,6 +1463,28 @@ func EditChannelByTag(tag string, newTag *string, modelMapping *string, models *
 	err := DB.Model(&Channel{}).Where("tag = ?", tag).Updates(updateData).Error
 	if err != nil {
 		return err
+	}
+	// Mirror the tag-scoped edit onto channel_settings. Without this a tag
+	// rename / model / priority edit reports success while every settings
+	// channel carrying that tag stays unchanged.
+	if DB.Migrator().HasTable(&ChannelSetting{}) {
+		settingsUpdate := ChannelSetting{
+			Tag:            updateData.Tag,
+			ModelMapping:   updateData.ModelMapping,
+			Priority:       updateData.Priority,
+			Weight:         updateData.Weight,
+			ParamOverride:  updateData.ParamOverride,
+			HeaderOverride: updateData.HeaderOverride,
+		}
+		if updateData.Models != "" {
+			settingsUpdate.Models = updateData.Models
+		}
+		if updateData.Group != "" {
+			settingsUpdate.Group = updateData.Group
+		}
+		if err := DB.Model(&ChannelSetting{}).Where("tag = ?", tag).Updates(settingsUpdate).Error; err != nil {
+			return err
+		}
 	}
 	if shouldReCreateAbilities {
 		channels, err := GetChannelsByTag(updatedTag, false, false)
@@ -1708,6 +1788,13 @@ func BatchSetChannelTag(ids []int, tag *string) error {
 	// A write to the channels bumps its sync topic, so every node reloads
 	// the channel cache within seconds.
 	defer BumpSyncTopic(SyncTopicChannels)
+	if len(ids) == 0 {
+		return nil
+	}
+	// The settings page shows its own channels in the same table UI, so a batch
+	// tag edit can carry ids from both tables. Split them: a single
+	// `UPDATE channels` would silently skip every settings channel.
+	relayIDs, settingIDs := SplitChannelIDsBySpace(ids)
 	// 开启事务
 	tx := DB.Begin()
 	if tx.Error != nil {
@@ -1715,24 +1802,35 @@ func BatchSetChannelTag(ids []int, tag *string) error {
 	}
 
 	// 更新标签
-	err := tx.Model(&Channel{}).Where("id in (?)", ids).Update("tag", tag).Error
-	if err != nil {
-		tx.Rollback()
-		return err
+	if len(relayIDs) > 0 {
+		if err := tx.Model(&Channel{}).Where("id in (?)", relayIDs).Update("tag", tag).Error; err != nil {
+			tx.Rollback()
+			return err
+		}
+	}
+	if len(settingIDs) > 0 {
+		if err := tx.Model(&ChannelSetting{}).Where("id in (?)", settingIDs).Update("tag", tag).Error; err != nil {
+			tx.Rollback()
+			return err
+		}
 	}
 
-	// update ability status
-	channels, err := GetChannelsByIds(ids)
-	if err != nil {
-		tx.Rollback()
-		return err
-	}
-
-	for _, channel := range channels {
-		err = channel.UpdateAbilities(tx)
+	// update ability status. Settings channels have no materialised ability row:
+	// their abilities are synthesised from channel_settings, so only the relay
+	// half needs rebuilding.
+	if len(relayIDs) > 0 {
+		channels, err := GetChannelsByIds(relayIDs)
 		if err != nil {
 			tx.Rollback()
 			return err
+		}
+
+		for _, channel := range channels {
+			err = channel.UpdateAbilities(tx)
+			if err != nil {
+				tx.Rollback()
+				return err
+			}
 		}
 	}
 

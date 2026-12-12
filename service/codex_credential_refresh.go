@@ -41,7 +41,9 @@ func parseCodexOAuthKey(raw string) (*CodexOAuthKey, error) {
 }
 
 func RefreshCodexChannelCredential(ctx context.Context, channelID int, opts CodexCredentialRefreshOptions) (*CodexOAuthKey, *model.Channel, error) {
-	ch, err := model.GetChannelById(channelID, true)
+	// Id-space aware read: a Codex channel created on the Channel Settings page
+	// lives in channel_settings, not in the relay channels table.
+	ch, err := model.GetChannelByIDForPricing(channelID, true)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -92,7 +94,9 @@ func RefreshCodexChannelCredential(ctx context.Context, channelID int, opts Code
 		return nil, nil, err
 	}
 
-	if err := model.DB.Model(&model.Channel{}).Where("id = ?", ch.Id).Update("key", string(encoded)).Error; err != nil {
+	// Write the rotated key back to the table that owns this id, otherwise a
+	// settings channel would keep serving the expired token.
+	if err := model.UpdateChannelColumnsForPricing(ch.Id, map[string]any{"key": string(encoded)}); err != nil {
 		return nil, nil, err
 	}
 

@@ -149,7 +149,9 @@ func TestBailianFamilyChannelTypes(t *testing.T) {
 	assert.False(t, IsBailianFamilyChannelType(ChannelTypeAdvancedCustom))
 	assert.False(t, IsBailianFamilyChannelType(ChannelTypeOpenAI))
 	assert.False(t, IsUterRelayProtocolChannelType(ChannelTypeUterBailian))
-	assert.False(t, IsUterAPIFamilyChannelType(ChannelTypeUterBailian))
+	assert.False(t, IsUterAPIChannelType(ChannelTypeUterBailian))
+	assert.False(t, IsUterClaudeChannelType(ChannelTypeUterBailian))
+	assert.False(t, IsUterGPTChannelType(ChannelTypeUterBailian))
 	assert.Equal(t, 1005, ChannelTypeUterBailian)
 	assert.Equal(t, "Uter-Bailian", GetChannelTypeName(ChannelTypeUterBailian))
 }

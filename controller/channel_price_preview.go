@@ -30,13 +30,14 @@ import (
 )
 
 type channelPricePreviewRequest struct {
-	Type          int      `json:"type"`
-	BaseURL       string   `json:"base_url"`
-	Key           string   `json:"key"`
-	Group         string   `json:"group"`
-	DiscountGroup string   `json:"discount_group"`
-	Models        []string `json:"models"`
-	ModelMapping  string   `json:"model_mapping"`
+	Type          int                         `json:"type"`
+	BaseURL       string                      `json:"base_url"`
+	Key           string                      `json:"key"`
+	Group         string                      `json:"group"`
+	DiscountGroup string                      `json:"discount_group"`
+	Models        []string                    `json:"models"`
+	ModelMapping  string                      `json:"model_mapping"`
+	PricingRule   *service.PreviewPricingRule `json:"pricing_rule"`
 }
 
 // enrichChannelPreviewOfficial applies the shared global official-price
@@ -75,6 +76,7 @@ func PreviewChannelPrices(c *gin.Context) {
 			DiscountGroup: req.DiscountGroup,
 			Models:        req.Models,
 			ModelMapping:  req.ModelMapping,
+			Rule:          req.PricingRule,
 		},
 	)
 	if err != nil {

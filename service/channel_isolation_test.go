@@ -206,10 +206,15 @@ func TestChannelIsolationCredentialGroupsAreDistinct(t *testing.T) {
 	seen := make(map[string]string)
 	for _, tc := range resolvers {
 		var creds ChannelProviderCredentials
-		if tc.channelType == constant.ChannelTypeUterRoute {
+		switch tc.channelType {
+		case constant.ChannelTypeUterRoute:
 			creds = FeaturedChannelProviderCredentials()
-		} else {
-			creds = UterAPIFamilyChannelProviderCredentials(tc.channelType)
+		case constant.ChannelTypeUterAPI:
+			creds = UterAPIChannelProviderCredentials()
+		case constant.ChannelTypeUterClaude:
+			creds = UterClaudeChannelProviderCredentials()
+		case constant.ChannelTypeUterGPT:
+			creds = UterGPTChannelProviderCredentials()
 		}
 		require.Equal(t, tc.want, creds.APIKey, "%s must read its own credential group", tc.name)
 		require.Empty(t, seen[tc.want], "%s shares credential group with %s", tc.name, seen[tc.want])

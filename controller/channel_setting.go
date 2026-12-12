@@ -9,6 +9,7 @@ import (
 	"github.com/uter-ai/uter/common"
 	"github.com/uter-ai/uter/constant"
 	"github.com/uter-ai/uter/model"
+	"github.com/uter-ai/uter/service"
 )
 
 // AddChannelSettingRequest is the write contract of the Channel Settings page.
@@ -511,6 +512,43 @@ func FetchChannelSettingModels(c *gin.Context) {
 		settings := channel.GetSetting()
 		settings.Proxy = strings.TrimSpace(*req.Proxy)
 		channel.SetSetting(settings)
+	}
+
+	// Managed Uter channels must preview exactly the models their own billing
+	// group authorizes at create time. Without this group-scoped path the
+	// picker showed every model visible to the account key, and the final
+	// create request then rejected names outside the selected group.
+	if group := strings.TrimSpace(req.UpstreamGroup); group != "" {
+		var (
+			names []string
+			err   error
+		)
+		ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
+		switch req.Type {
+		case constant.ChannelTypeUterAPI:
+			names, err = fetchUterAPISettingsGroupAuthorizedModels(ctx, group, req.Key)
+		case constant.ChannelTypeUterClaude:
+			names, err = fetchUterClaudeSettingsGroupAuthorizedModels(ctx, group, req.Key)
+		case constant.ChannelTypeUterGPT:
+			names, err = fetchUterGPTSettingsGroupAuthorizedModels(ctx, group, req.Key)
+		}
+		if err != nil {
+			common.ApiErrorT(c, "Failed to fetch models: {{error}}", map[string]any{"error": err.Error()})
+			return
+		}
+		if names != nil {
+			names, err = filterModelNamesForChannel(channel, names)
+			if err != nil {
+				common.ApiErrorT(c, "Failed to fetch models: {{error}}", map[string]any{"error": err.Error()})
+				return
+			}
+			c.JSON(http.StatusOK, gin.H{
+				"success": true,
+				"message": "",
+				"data":    names,
+			})
+			return
+		}
 	}
 
 	// Editing previews intentionally omit the plaintext key; fill it from the

@@ -529,8 +529,13 @@ func applyChannelSettingUpstreamModelUpdates(
 	}
 
 	if modelsChanged {
-		if err := channel.UpdateAbilities(nil); err != nil {
-			return addModels, removeModels, remainingModels, remainingRemoveModels, true, err
+		// A settings channel's abilities are synthesised from channel_settings
+		// at read time. Materialising them here would leave rows the relay inner
+		// join can never reach, so the write is skipped on purpose.
+		if !model.IsChannelSettingID(channel.Id) {
+			if err := channel.UpdateAbilities(nil); err != nil {
+				return addModels, removeModels, remainingModels, remainingRemoveModels, true, err
+			}
 		}
 	}
 	return addModels, removeModels, remainingModels, remainingRemoveModels, modelsChanged, nil

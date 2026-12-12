@@ -87,7 +87,13 @@ func TestApplyCreditExchangeRateUterAPIUsesSubscriptionRate(t *testing.T) {
 
 	var official model.ChannelOfficialPricing
 	require.NoError(t, common.UnmarshalJsonStr(records[0].NormalizedPricing, &official))
-	require.InDelta(t, 1.0304/7.3, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+	// 用户 2026-12-12 口径：④渠道售价只除汇率、不含成本率。
+	require.InDelta(t, 1/7.3, official.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+	// "使用订阅成本率"的语义移到⑤优特进价因子：utera pi 必须用订阅率
+	// (1.0304)，不得误用优特-Router 的 route 率 (6.886)。
+	factor, err := currentUterAPICreditChannelFactorForProvider("uterapi")
+	require.NoError(t, err)
+	require.InDelta(t, 1.0304/7.3, factor.InexactFloat64(), 1e-9)
 }
 
 func TestUterAPICreditUSDToRealUSDFactorForProvider(t *testing.T) {
@@ -127,7 +133,7 @@ func TestUterAPICreditUSDToRealUSDFactorForProvider(t *testing.T) {
 	}
 }
 
-func TestApplyCreditExchangeRateUterAPIFamilyUsesOwnRates(t *testing.T) {
+func TestApplyCreditExchangeRateEachUterBrandUsesOwnRate(t *testing.T) {
 	withFXRate(t, 7.3)
 	withCreditCostRate(t, 1.0304)
 	withRouteCreditCostRate(t, 6.886)
@@ -140,12 +146,15 @@ func TestApplyCreditExchangeRateUterAPIFamilyUsesOwnRates(t *testing.T) {
 	operation_setting.SetUterClaudeCreditPurchaseCostRate(2.5)
 	operation_setting.SetUterGPTCreditPurchaseCostRate(3.5)
 
+	// 用户 2026-12-12 口径：三品牌渠道（含优特-API）④渠道售价统一只除汇率，
+	// provider 各自的充值成本率只在⑤优特进价因子中生效。
 	cases := []struct {
 		provider string
 		costRate float64
 	}{
 		{"uterclaude", 2.5},
 		{"utergpt", 3.5},
+		{"uterapi", 1.0304},
 	}
 	for _, tc := range cases {
 		t.Run(tc.provider, func(t *testing.T) {

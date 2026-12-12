@@ -133,14 +133,19 @@ func IsUterRelayProtocolChannelType(channelType int) bool {
 		channelType == ChannelTypeUterGPT
 }
 
-// IsUterAPIFamilyChannelType reports whether a channel uses the Uter-API
-// catalogue contract. Type 1001 is the original shared channel; 1003/1004 are the
-// independent Uter-Claude / Uter-GPT brands and must inherit its group/credential
-// semantics without sharing its provider identity or recharge cost rate.
-func IsUterAPIFamilyChannelType(channelType int) bool {
-	return channelType == ChannelTypeUterAPI ||
-		channelType == ChannelTypeUterClaude ||
-		channelType == ChannelTypeUterGPT
+// IsUterAPIChannelType identifies only the independent Uter-API channel (1001).
+func IsUterAPIChannelType(channelType int) bool {
+	return channelType == ChannelTypeUterAPI
+}
+
+// IsUterClaudeChannelType identifies only the independent Uter-Claude channel (1003).
+func IsUterClaudeChannelType(channelType int) bool {
+	return channelType == ChannelTypeUterClaude
+}
+
+// IsUterGPTChannelType identifies only the independent Uter-GPT channel (1004).
+func IsUterGPTChannelType(channelType int) bool {
+	return channelType == ChannelTypeUterGPT
 }
 
 // IsCustomPricingChannelType reports whether a channel has its own pricing

@@ -85,20 +85,56 @@ type uterapiCreatePricingRule struct {
 	DimensionValues map[string]float64 `json:"dimension_values,omitempty"`
 }
 
-// resolveUterAPICreateChannelType accepts the original Uter-API channel, the two
-// independent brands and Uter-Router. Unknown types fail closed: creating a type
-// 64 channel when the operator selected 66/67/65 would silently share the wrong
-// provider identity and recharge cost rate.
+// Each Uter channel has its own create-type validator. There is no family
+// resolver and no default type: an omitted or unknown type must fail closed
+// instead of silently creating another channel's provider identity.
 func resolveUterAPICreateChannelType(channelType int) (int, bool) {
-	switch channelType {
-	case 0, constant.ChannelTypeUterAPI, constant.ChannelTypeUterClaude, constant.ChannelTypeUterGPT, constant.ChannelTypeUterRoute:
-		if channelType == 0 {
-			return constant.ChannelTypeUterAPI, true
-		}
-		return channelType, true
-	default:
-		return 0, false
+	if channelType == constant.ChannelTypeUterAPI {
+		return constant.ChannelTypeUterAPI, true
 	}
+	return 0, false
+}
+
+func resolveUterClaudeCreateChannelType(channelType int) (int, bool) {
+	if channelType == constant.ChannelTypeUterClaude {
+		return constant.ChannelTypeUterClaude, true
+	}
+	return 0, false
+}
+
+func resolveUterGPTCreateChannelType(channelType int) (int, bool) {
+	if channelType == constant.ChannelTypeUterGPT {
+		return constant.ChannelTypeUterGPT, true
+	}
+	return 0, false
+}
+
+func resolveUterRouteCreateChannelType(channelType int) (int, bool) {
+	if channelType == constant.ChannelTypeUterRoute {
+		return constant.ChannelTypeUterRoute, true
+	}
+	return 0, false
+}
+
+func resolveRequestedUterCreateChannelType(channelType int) (int, bool) {
+	// Legacy callers of the Uter-API endpoint omit `type`; they explicitly mean
+	// 优特-API (1001), never another channel family.
+	if channelType == 0 {
+		return constant.ChannelTypeUterAPI, true
+	}
+	if _, ok := resolveUterAPICreateChannelType(channelType); ok {
+		return channelType, true
+	}
+	if _, ok := resolveUterClaudeCreateChannelType(channelType); ok {
+		return channelType, true
+	}
+	if _, ok := resolveUterGPTCreateChannelType(channelType); ok {
+		return channelType, true
+	}
+	if _, ok := resolveUterRouteCreateChannelType(channelType); ok {
+		return channelType, true
+	}
+	return 0, false
 }
 
 // uterapiBrandingForGroup resolves the built-in channel logo pair for a Uter-API
@@ -225,9 +261,8 @@ func uterapiChannelResult(channel model.Channel) gin.H {
 	return entry
 }
 
-// resolvedUterapiSlot is a submission slot after system-settings fallback and
-// Add Mode expansion. The create wizard already expands explicit rows; saved
-// grouped credentials are expanded here because the browser only sees masks.
+// resolvedUterapiSlot is the shared submission DTO only. Pricing, credentials
+// and group resolution are never shared: each channel owns its resolver below.
 type resolvedUterapiSlot struct {
 	Name     string
 	Group    string
@@ -240,34 +275,27 @@ func resolveUterAPICreateSlots(
 	submitted []uterapiKeySlot,
 	credentials service.ChannelProviderCredentials,
 ) []resolvedUterapiSlot {
-	resolved, _ := resolveUterAPICreateSlotsWithSkipped(submitted, credentials)
+	resolved, _ := resolveUterAPICreateSlotsWithSkipped(context.Background(), submitted, credentials)
 	return resolved
 }
 
-// resolveUterAPICreateSlotsWithSkipped also returns the slots that could not
-// produce a channel. The wizard must see a per-slot reason instead of silently
-// creating fewer channels than were submitted.
 func resolveUterAPICreateSlotsWithSkipped(
+	ctx context.Context,
 	submitted []uterapiKeySlot,
 	credentials service.ChannelProviderCredentials,
 ) ([]resolvedUterapiSlot, []uterapiKeySlot) {
 	resolved := make([]resolvedUterapiSlot, 0, len(submitted))
 	skipped := make([]uterapiKeySlot, 0)
 	for _, slot := range submitted {
-		name := strings.TrimSpace(slot.Name)
-		upstreamGroup := strings.TrimSpace(slot.Group)
+		name, upstreamGroup := strings.TrimSpace(slot.Name), strings.TrimSpace(slot.Group)
 		if name == "" {
 			skipped = append(skipped, slot)
 			continue
 		}
-		keys := normalizeUterAPIKeys(slot.Keys)
-		mode := "multi_to_single"
-		strategy := constant.MultiKeyModePolling
+		keys, mode, strategy := normalizeUterAPIKeys(slot.Keys), "multi_to_single", constant.MultiKeyModePolling
 		if len(keys) == 0 {
-			if saved, ok := credentials.SlotForGroup(upstreamGroup); ok {
-				keys = normalizeUterAPIKeys(saved.Keys)
-				mode = saved.Mode
-				strategy = constant.MultiKeyMode(saved.Strategy)
+			if saved, ok := service.ResolveUterAPISlotForGroup(ctx, credentials, upstreamGroup); ok {
+				keys, mode, strategy = normalizeUterAPIKeys(saved.Keys), saved.Mode, constant.MultiKeyMode(saved.Strategy)
 			} else {
 				keys = normalizeUterAPIKeys(strings.Split(credentials.APIKey, "\n"))
 			}
@@ -282,24 +310,143 @@ func resolveUterAPICreateSlotsWithSkipped(
 				if len(keys) > 1 {
 					slotName = fmt.Sprintf("%s %d", name, index+1)
 				}
-				resolved = append(resolved, resolvedUterapiSlot{
-					Name: slotName, Group: upstreamGroup, Keys: []string{key}, Mode: "single",
-				})
+				resolved = append(resolved, resolvedUterapiSlot{Name: slotName, Group: upstreamGroup, Keys: []string{key}, Mode: "single"})
 			}
 			continue
 		}
 		if mode == "single" {
-			resolved = append(resolved, resolvedUterapiSlot{
-				Name: name, Group: upstreamGroup, Keys: keys[:1], Mode: "single",
-			})
+			resolved = append(resolved, resolvedUterapiSlot{Name: name, Group: upstreamGroup, Keys: keys[:1], Mode: "single"})
 			continue
 		}
 		if strategy != constant.MultiKeyModeRandom && strategy != constant.MultiKeyModePolling {
 			strategy = constant.MultiKeyModePolling
 		}
+		resolved = append(resolved, resolvedUterapiSlot{Name: name, Group: upstreamGroup, Keys: keys, Mode: "multi_to_single", Strategy: strategy})
+	}
+	return resolved, skipped
+}
+
+func resolveUterClaudeCreateSlotsWithSkipped(
+	ctx context.Context,
+	submitted []uterapiKeySlot,
+	credentials service.ChannelProviderCredentials,
+) ([]resolvedUterapiSlot, []uterapiKeySlot) {
+	resolved := make([]resolvedUterapiSlot, 0, len(submitted))
+	skipped := make([]uterapiKeySlot, 0)
+	for _, slot := range submitted {
+		name, upstreamGroup := strings.TrimSpace(slot.Name), strings.TrimSpace(slot.Group)
+		if name == "" {
+			skipped = append(skipped, slot)
+			continue
+		}
+		keys, mode, strategy := normalizeUterAPIKeys(slot.Keys), "multi_to_single", constant.MultiKeyModePolling
+		if len(keys) == 0 {
+			if saved, ok := service.ResolveUterClaudeSlotForGroup(ctx, credentials, upstreamGroup); ok {
+				keys, mode, strategy = normalizeUterAPIKeys(saved.Keys), saved.Mode, constant.MultiKeyMode(saved.Strategy)
+			} else {
+				keys = normalizeUterAPIKeys(strings.Split(credentials.APIKey, "\n"))
+			}
+		}
+		if len(keys) == 0 {
+			skipped = append(skipped, slot)
+			continue
+		}
+		if mode == "batch" {
+			for index, key := range keys {
+				slotName := name
+				if len(keys) > 1 {
+					slotName = fmt.Sprintf("%s %d", name, index+1)
+				}
+				resolved = append(resolved, resolvedUterapiSlot{Name: slotName, Group: upstreamGroup, Keys: []string{key}, Mode: "single"})
+			}
+			continue
+		}
+		if mode == "single" {
+			resolved = append(resolved, resolvedUterapiSlot{Name: name, Group: upstreamGroup, Keys: keys[:1], Mode: "single"})
+			continue
+		}
+		if strategy != constant.MultiKeyModeRandom && strategy != constant.MultiKeyModePolling {
+			strategy = constant.MultiKeyModePolling
+		}
+		resolved = append(resolved, resolvedUterapiSlot{Name: name, Group: upstreamGroup, Keys: keys, Mode: "multi_to_single", Strategy: strategy})
+	}
+	return resolved, skipped
+}
+
+func resolveUterGPTCreateSlotsWithSkipped(
+	ctx context.Context,
+	submitted []uterapiKeySlot,
+	credentials service.ChannelProviderCredentials,
+) ([]resolvedUterapiSlot, []uterapiKeySlot) {
+	resolved := make([]resolvedUterapiSlot, 0, len(submitted))
+	skipped := make([]uterapiKeySlot, 0)
+	for _, slot := range submitted {
+		name, upstreamGroup := strings.TrimSpace(slot.Name), strings.TrimSpace(slot.Group)
+		if name == "" {
+			skipped = append(skipped, slot)
+			continue
+		}
+		keys, mode, strategy := normalizeUterAPIKeys(slot.Keys), "multi_to_single", constant.MultiKeyModePolling
+		if len(keys) == 0 {
+			if saved, ok := service.ResolveUterGPTSlotForGroup(ctx, credentials, upstreamGroup); ok {
+				keys, mode, strategy = normalizeUterAPIKeys(saved.Keys), saved.Mode, constant.MultiKeyMode(saved.Strategy)
+			} else {
+				keys = normalizeUterAPIKeys(strings.Split(credentials.APIKey, "\n"))
+			}
+		}
+		if len(keys) == 0 {
+			skipped = append(skipped, slot)
+			continue
+		}
+		if mode == "batch" {
+			for index, key := range keys {
+				slotName := name
+				if len(keys) > 1 {
+					slotName = fmt.Sprintf("%s %d", name, index+1)
+				}
+				resolved = append(resolved, resolvedUterapiSlot{Name: slotName, Group: upstreamGroup, Keys: []string{key}, Mode: "single"})
+			}
+			continue
+		}
+		if mode == "single" {
+			resolved = append(resolved, resolvedUterapiSlot{Name: name, Group: upstreamGroup, Keys: keys[:1], Mode: "single"})
+			continue
+		}
+		if strategy != constant.MultiKeyModeRandom && strategy != constant.MultiKeyModePolling {
+			strategy = constant.MultiKeyModePolling
+		}
+		resolved = append(resolved, resolvedUterapiSlot{Name: name, Group: upstreamGroup, Keys: keys, Mode: "multi_to_single", Strategy: strategy})
+	}
+	return resolved, skipped
+}
+
+func resolveUterRouteCreateSlotsWithSkipped(
+	submitted []uterapiKeySlot,
+	credentials service.ChannelProviderCredentials,
+) ([]resolvedUterapiSlot, []uterapiKeySlot) {
+	resolved := make([]resolvedUterapiSlot, 0, len(submitted))
+	skipped := make([]uterapiKeySlot, 0)
+	for _, slot := range submitted {
+		name := strings.TrimSpace(slot.Name)
+		if name == "" {
+			skipped = append(skipped, slot)
+			continue
+		}
+		keys := normalizeUterAPIKeys(slot.Keys)
+		if len(keys) == 0 {
+			if saved, ok := service.ResolveUterRouteSlotForGroup(credentials, strings.TrimSpace(slot.Group)); ok {
+				keys = normalizeUterAPIKeys(saved.Keys)
+			} else {
+				keys = normalizeUterAPIKeys(strings.Split(credentials.APIKey, "\n"))
+			}
+		}
+		if len(keys) == 0 {
+			skipped = append(skipped, slot)
+			continue
+		}
 		resolved = append(resolved, resolvedUterapiSlot{
-			Name: name, Group: upstreamGroup, Keys: keys,
-			Mode: "multi_to_single", Strategy: strategy,
+			Name: name, Group: strings.TrimSpace(slot.Group), Keys: keys,
+			Mode: "multi_to_single", Strategy: constant.MultiKeyModePolling,
 		})
 	}
 	return resolved, skipped
@@ -316,10 +463,18 @@ func uterapiBaseURLForChannelType(channelType int) string {
 	if value := strings.TrimSpace(uterapiBaseURLForTest); value != "" {
 		return value
 	}
-	// System Settings → Channels stores the API address separately from the
-	// console login URL. Uter-API family brands own independent API addresses;
-	// the console login URL is never used here.
-	return service.UterAPIEffectiveBaseURLForChannelType(channelType)
+	// Each channel resolves its own endpoint. No family default and no console
+	// login URL fallback.
+	switch channelType {
+	case constant.ChannelTypeUterAPI:
+		return service.UterAPIUpstreamBaseURLForChannel()
+	case constant.ChannelTypeUterClaude:
+		return service.UterClaudeUpstreamBaseURLForChannel()
+	case constant.ChannelTypeUterGPT:
+		return service.UterGPTUpstreamBaseURLForChannel()
+	default:
+		return ""
+	}
 }
 
 // CreateUterAPIChannels creates one NewAPI-compatible channel per supplied key and
@@ -344,7 +499,7 @@ func createUterChannelsCore(c *gin.Context, settingsMode bool) {
 	if group == "" {
 		group = "default"
 	}
-	channelType, validType := resolveUterAPICreateChannelType(req.Type)
+	channelType, validType := resolveRequestedUterCreateChannelType(req.Type)
 	if !validType {
 		common.ApiErrorMsg(c, "unsupported Uter-API channel type")
 		return
@@ -387,11 +542,24 @@ func createUterChannelsCore(c *gin.Context, settingsMode bool) {
 	// authorization, price sync and auto verification. The cache lives only in
 	// this request context, so the next operation still fetches fresh prices.
 	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
-	// Uter-API family 使用服务端已保存的独立凭据组：64 继续读历史 subscription
-	// 分组，66/67 分别读 Uter-Claude / Uter-GPT 分组。浏览器只拿到掩码，无法
-	// 把明文填进输入框；操作者显式填的 key 始终优先。
-	credentials := service.UterAPIFamilyChannelProviderCredentials(channelType)
-	resolvedSlots, skippedSlots := resolveUterAPICreateSlotsWithSkipped(req.Slots, credentials)
+	// 每个渠道只读取自己的服务端凭据组；浏览器只拿到掩码，显式填写的 key 优先。
+	var resolvedSlots []resolvedUterapiSlot
+	var skippedSlots []uterapiKeySlot
+	var consoleCredentials service.ChannelProviderCredentials
+	switch channelType {
+	case constant.ChannelTypeUterAPI:
+		consoleCredentials = service.UterAPIChannelProviderCredentials()
+		resolvedSlots, skippedSlots = resolveUterAPICreateSlotsWithSkipped(ctx, req.Slots, consoleCredentials)
+	case constant.ChannelTypeUterClaude:
+		consoleCredentials = service.UterClaudeChannelProviderCredentials()
+		resolvedSlots, skippedSlots = resolveUterClaudeCreateSlotsWithSkipped(ctx, req.Slots, consoleCredentials)
+	case constant.ChannelTypeUterGPT:
+		consoleCredentials = service.UterGPTChannelProviderCredentials()
+		resolvedSlots, skippedSlots = resolveUterGPTCreateSlotsWithSkipped(ctx, req.Slots, consoleCredentials)
+	default:
+		common.ApiErrorMsg(c, "unsupported Uter channel type")
+		return
+	}
 
 	results := make([]gin.H, 0, len(resolvedSlots)+len(skippedSlots))
 	created := 0
@@ -497,7 +665,7 @@ func createUterChannelsCore(c *gin.Context, settingsMode bool) {
 		// 托管上游地址确定、Key 已由 slot 确定，凭据里的同名值不能覆盖它们。
 		// 密码只在服务端以加密信封写入 OtherSettings，绝不回传浏览器。
 		mergedSettings, credErr := mergeConsoleCredentialsIntoSettings(
-			channel.OtherSettings, credentials.LoginURL, credentials.Username, credentials.Password,
+			channel.OtherSettings, consoleCredentials.LoginURL, consoleCredentials.Username, consoleCredentials.Password,
 		)
 		if credErr != nil {
 			results = append(results, gin.H{"name": name, "group": upstreamGroup, "error": credErr.Error()})
@@ -716,10 +884,9 @@ func createUterRouteChannelFromWizard(c *gin.Context, req uterapiCreateRequest, 
 		return
 	}
 
-	// The same slot resolver as Uter-Claude supplies the saved feed key when
-	// the operator left the managed field empty. Uter-Router owns exactly one
-	// channel with all keys attached, so only the first slot is authoritative.
-	resolved, _ := resolveUterAPICreateSlotsWithSkipped(
+	// Uter-Router owns an independent credential resolver and one channel with
+	// all keys attached. It must not use any Uter-API-family slot logic.
+	resolved, _ := resolveUterRouteCreateSlotsWithSkipped(
 		req.Slots, service.FeaturedChannelProviderCredentials(),
 	)
 	if len(resolved) == 0 || len(resolved[0].Keys) == 0 {
@@ -1287,17 +1454,116 @@ func discoverUterAPIModels(ctx context.Context, keys []string, channelType int) 
 	return models, usable, lastErr
 }
 
+// Create-preview discovery for each managed Uter channel resolves that
+// channel's own saved credentials, then asks that channel's own upstream
+// catalogue which models the selected billing group authorizes. The picker and
+// the final create gate therefore consume the same set. No cross-channel key,
+// group catalogue or provider identity is consulted.
+func fetchUterAPISettingsGroupAuthorizedModels(ctx context.Context, group, submittedKey string) ([]string, error) {
+	group = strings.TrimSpace(group)
+	if group == "" {
+		return nil, errors.New("upstream billing group is required")
+	}
+	submitted := []uterapiKeySlot{{Name: "create-preview", Group: group}}
+	if key := strings.TrimSpace(submittedKey); key != "" {
+		submitted[0].Keys = strings.Split(key, "\n")
+	}
+	resolved, skipped := resolveUterAPICreateSlotsWithSkipped(ctx, submitted, service.UterAPIChannelProviderCredentials())
+	if len(skipped) > 0 || len(resolved) == 0 {
+		return nil, errors.New("no API key available for this slot")
+	}
+	keys := make([]string, 0)
+	for _, slot := range resolved {
+		keys = append(keys, slot.Keys...)
+	}
+	models, err := service.DiscoverAuthorizedUterAPIModels(
+		ctx, service.UterAPIUpstreamBaseURLForChannel(), group, keys, service.UterAPIProviderID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if len(models) == 0 {
+		return nil, errors.New("no model is authorized for the selected group")
+	}
+	return models, nil
+}
+
+func fetchUterClaudeSettingsGroupAuthorizedModels(ctx context.Context, group, submittedKey string) ([]string, error) {
+	group = strings.TrimSpace(group)
+	if group == "" {
+		return nil, errors.New("upstream billing group is required")
+	}
+	submitted := []uterapiKeySlot{{Name: "create-preview", Group: group}}
+	if key := strings.TrimSpace(submittedKey); key != "" {
+		submitted[0].Keys = strings.Split(key, "\n")
+	}
+	resolved, skipped := resolveUterClaudeCreateSlotsWithSkipped(ctx, submitted, service.UterClaudeChannelProviderCredentials())
+	if len(skipped) > 0 || len(resolved) == 0 {
+		return nil, errors.New("no API key available for this slot")
+	}
+	keys := make([]string, 0)
+	for _, slot := range resolved {
+		keys = append(keys, slot.Keys...)
+	}
+	models, err := service.DiscoverAuthorizedUterAPIModels(
+		ctx, service.UterClaudeUpstreamBaseURLForChannel(), group, keys, service.UterClaudeProviderID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if len(models) == 0 {
+		return nil, errors.New("no model is authorized for the selected group")
+	}
+	return models, nil
+}
+
+func fetchUterGPTSettingsGroupAuthorizedModels(ctx context.Context, group, submittedKey string) ([]string, error) {
+	group = strings.TrimSpace(group)
+	if group == "" {
+		return nil, errors.New("upstream billing group is required")
+	}
+	submitted := []uterapiKeySlot{{Name: "create-preview", Group: group}}
+	if key := strings.TrimSpace(submittedKey); key != "" {
+		submitted[0].Keys = strings.Split(key, "\n")
+	}
+	resolved, skipped := resolveUterGPTCreateSlotsWithSkipped(ctx, submitted, service.UterGPTChannelProviderCredentials())
+	if len(skipped) > 0 || len(resolved) == 0 {
+		return nil, errors.New("no API key available for this slot")
+	}
+	keys := make([]string, 0)
+	for _, slot := range resolved {
+		keys = append(keys, slot.Keys...)
+	}
+	models, err := service.DiscoverAuthorizedUterAPIModels(
+		ctx, service.UterGPTUpstreamBaseURLForChannel(), group, keys, service.UterGPTProviderID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if len(models) == 0 {
+		return nil, errors.New("no model is authorized for the selected group")
+	}
+	return models, nil
+}
+
 // GetUterAPIPricingGroups lists the upstream billing groups and their price
 // multipliers so the create flow can bind a key to the group it was issued for.
 func GetUterAPIPricingGroups(c *gin.Context) {
 	requestedType, _ := strconv.Atoi(c.Query("type"))
-	channelType, validType := resolveUterAPICreateChannelType(requestedType)
-	if !validType {
-		common.ApiErrorMsg(c, "unsupported Uter-API channel type")
+	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
+	var groups []service.UterAPIGroup
+	var err error
+	switch requestedType {
+	case constant.ChannelTypeUterAPI:
+		groups, err = service.FetchUterAPIGroups(ctx)
+	case constant.ChannelTypeUterClaude:
+		groups, err = service.FetchUterClaudeGroups(ctx)
+	case constant.ChannelTypeUterGPT:
+		groups, err = service.FetchUterGPTGroups(ctx)
+	default:
+		common.ApiErrorMsg(c, "unsupported Uter channel type")
 		return
 	}
-	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
-	groups, err := service.FetchUterAPIPricingGroupsForChannelType(ctx, channelType)
 	if err != nil {
 		common.ApiErrorMsg(c, err.Error())
 		return

@@ -46,7 +46,7 @@ func TestUterOfficialPriceProviderMatrix(t *testing.T) {
 		{name: "优特-Claude 写优特官方价", providerID: "uterclaude", expr: expr, want: true},
 		{name: "优特-GPT 写优特官方价", providerID: "utergpt", expr: expr, want: true},
 		{name: "优特-Router 写优特官方价", providerID: "uterroute", expr: expr, want: true},
-		{name: "旧 Uter-API 不写", providerID: "uterapi", expr: expr, want: false},
+		{name: "优特-API 写优特官方价", providerID: "uterapi", expr: expr, want: true},
 		{name: "未知渠道不写", providerID: "other", expr: expr, want: false},
 		{name: "优特-Router 无表达式不写", providerID: "uterroute", expr: "", want: false},
 		{name: "优特-Router 不可执行表达式不写", providerID: "uterroute", expr: unsupported, want: false},
@@ -107,9 +107,11 @@ func TestBrandedUterCardOriginalPriceIsRawFirstTier(t *testing.T) {
 		"②卡片原价必须带 cc1h，否则官方价少一个维度")
 	assert.InDelta(t, 4, official.CardOriginalPrice.CreateCache1hPerMillionUSD.Float64(), 1e-9)
 
-	legacy := model.ChannelOfficialPricing{}
-	setBrandedCardOriginalPrice(&legacy, expr, "uterapi")
-	assert.Nil(t, legacy.CardOriginalPrice, "legacy channels must stay byte-for-byte unchanged")
+	// 用户 2026-12-12 口径：优特-API 也是品牌渠道，②必须写首档系数原值。
+	uterAPI := model.ChannelOfficialPricing{}
+	setBrandedCardOriginalPrice(&uterAPI, expr, "uterapi")
+	require.NotNil(t, uterAPI.CardOriginalPrice)
+	assert.InDelta(t, 2, uterAPI.CardOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
 }
 
 func TestBrandedUterChannelOriginalPriceEqualsCardOriginal(t *testing.T) {
@@ -141,10 +143,13 @@ func TestBrandedUterChannelOriginalPriceEqualsCardOriginal(t *testing.T) {
 	require.NotNil(t, updated.ChannelOriginalPrice.CreateCache1hPerMillionUSD)
 	assert.InDelta(t, 4, updated.ChannelOriginalPrice.CreateCache1hPerMillionUSD.Float64(), 1e-9)
 
-	legacyNormalized := string(normalized)
-	legacy := []model.ChannelOfficialPricingRecord{{NormalizedPricing: legacyNormalized}}
-	require.NoError(t, setBrandedChannelOriginalPricing(legacy, factor, "uterapi"))
-	assert.Equal(t, legacyNormalized, legacy[0].NormalizedPricing)
+	// 用户 2026-12-12 口径：优特-API 也写③，恒等于②入参 factor 被忽略。
+	uterAPI := []model.ChannelOfficialPricingRecord{{NormalizedPricing: string(normalized)}}
+	require.NoError(t, setBrandedChannelOriginalPricing(uterAPI, factor, "uterapi"))
+	var updatedAPI model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(uterAPI[0].NormalizedPricing, &updatedAPI))
+	require.NotNil(t, updatedAPI.ChannelOriginalPrice)
+	assert.InDelta(t, 2, updatedAPI.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
 }
 
 func TestChannelOriginalPriceBaseIsAvailableForBrandedRows(t *testing.T) {
@@ -315,15 +320,15 @@ func TestPreviewPathEmitsChannelOriginalPriceForBrandedRows(t *testing.T) {
 	require.NotNil(t, updated.CardOriginalPrice.InputPerMillionUSD)
 	assert.InDelta(t, 1, updated.CardOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
 
-	// Legacy providers keep their normalized pricing untouched: no ③ is invented
-	// for channels that never published the new brand price dimensions.
-	legacyRecords := []model.ChannelOfficialPricingRecord{
+	// 用户 2026-12-12 口径：优特-API 同为品牌渠道，预览也写③=②=1.0。
+	uterAPIRecords := []model.ChannelOfficialPricingRecord{
 		{ModelName: "claude-haiku-4-5", NormalizedPricing: string(normalized)},
 	}
-	require.NoError(t, applyUterAPICreditExchangeRateForProvider(legacyRecords, UterAPIProviderID))
-	var legacy model.ChannelOfficialPricing
-	require.NoError(t, common.UnmarshalJsonStr(legacyRecords[0].NormalizedPricing, &legacy))
-	assert.Nil(t, legacy.ChannelOriginalPrice, "legacy channels must not gain ③")
+	require.NoError(t, applyUterAPICreditExchangeRateForProvider(uterAPIRecords, UterAPIProviderID))
+	var updatedAPI model.ChannelOfficialPricing
+	require.NoError(t, common.UnmarshalJsonStr(uterAPIRecords[0].NormalizedPricing, &updatedAPI))
+	require.NotNil(t, updatedAPI.ChannelOriginalPrice, "优特-API 预览必须写③")
+	assert.InDelta(t, wantInput, updatedAPI.ChannelOriginalPrice.InputPerMillionUSD.Float64(), 1e-9)
 }
 
 func ptrFloat64ForTest(v float64) *float64 {

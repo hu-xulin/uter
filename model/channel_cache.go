@@ -39,6 +39,25 @@ func InitChannelCache() {
 	newChannel2advancedCustomConfig := make(map[int]*kitdto.AdvancedCustomConfig)
 	var channels []*Channel
 	DB.Find(&channels)
+	// Uter channels created on the Channel Settings page live in
+	// channel_settings and never get an abilities row, so the relay-only scan
+	// above cannot see them. Project them into the same routing pool: every
+	// settings row joins the id map (so CacheGetChannel can still resolve a
+	// disabled row), while only enabled, named channels with models end up in
+	// the (group, model) candidate pool below. A missing settings table simply
+	// degrades to the relay view instead of blanking the whole routing pool.
+	settingsChannels, settingsErr := GetAllChannelSettingsAsChannels()
+	if settingsErr != nil && DB.Migrator().HasTable(&ChannelSetting{}) {
+		common.SysLog(common.LogText("load channel settings for routing cache failed: %v", settingsErr))
+	}
+	if settingsErr == nil {
+		for _, settingsChannel := range settingsChannels {
+			if settingsChannel == nil || !IsChannelSettingID(settingsChannel.Id) {
+				continue
+			}
+			channels = append(channels, settingsChannel)
+		}
+	}
 	for _, channel := range channels {
 		newChannelId2channel[channel.Id] = channel
 		if constant.IsAdvancedCustomChannelType(channel.Type) {
@@ -63,8 +82,19 @@ func InitChannelCache() {
 		}
 		groups := strings.SplitSeq(channel.Group, ",")
 		for group := range groups {
+			group = strings.TrimSpace(group)
+			if group == "" {
+				continue
+			}
 			models := channel.GetModels()
 			for _, model := range models {
+				model = strings.TrimSpace(model)
+				if model == "" {
+					continue
+				}
+				if _, ok := newGroup2model2channels[group]; !ok {
+					newGroup2model2channels[group] = make(map[string][]int)
+				}
 				if _, ok := newGroup2model2channels[group][model]; !ok {
 					newGroup2model2channels[group][model] = make([]int, 0)
 				}
@@ -424,21 +454,23 @@ func cheapestChannelByPrice(channels []*Channel, modelName string) *Channel {
 
 func CacheGetChannel(id int) (*Channel, error) {
 	if !common.MemoryCacheEnabled {
-		return GetChannelById(id, true)
+		return GetChannelByIDForPricing(id, true)
 	}
 	channelSyncLock.RLock()
 	defer channelSyncLock.RUnlock()
 
 	c, ok := channelsIDM[id]
 	if !ok {
-		return nil, fmt.Errorf("channel #%d no longer exists", id)
+		// An Uter channel may have been created after the last cache sync.
+		// Resolve from the authoritative table pair before declaring it gone.
+		return GetChannelByIDForPricing(id, true)
 	}
 	return c, nil
 }
 
 func CacheGetChannelInfo(id int) (*ChannelInfo, error) {
 	if !common.MemoryCacheEnabled {
-		channel, err := GetChannelById(id, true)
+		channel, err := GetChannelByIDForPricing(id, true)
 		if err != nil {
 			return nil, err
 		}
@@ -449,7 +481,11 @@ func CacheGetChannelInfo(id int) (*ChannelInfo, error) {
 
 	c, ok := channelsIDM[id]
 	if !ok {
-		return nil, fmt.Errorf("channel #%d no longer exists", id)
+		channel, err := GetChannelByIDForPricing(id, true)
+		if err != nil {
+			return nil, err
+		}
+		return &channel.ChannelInfo, nil
 	}
 	return &c.ChannelInfo, nil
 }

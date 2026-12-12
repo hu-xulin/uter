@@ -139,7 +139,9 @@ func notifyPricingReviewAdmins(entries []ChannelPricingReviewEntry) {
 	}
 	channelID := entries[0].ChannelID
 	name := fmt.Sprintf("#%d", channelID)
-	if channel, err := model.GetChannelById(channelID, false); err == nil && channel != nil && channel.Name != "" {
+	// Resolve the display name from whichever table owns the id; a settings
+	// channel has no relay row, so the notification used to fall back to "#id".
+	if channel, err := model.GetChannelByIDForPricing(channelID, false); err == nil && channel != nil && channel.Name != "" {
 		name = channel.Name
 	}
 	count := len(entries)

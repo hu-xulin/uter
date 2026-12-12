@@ -70,7 +70,7 @@ func uterAPISeedModels(channelModels, requested []string) []string {
 func GetUterAPIPricePreview(c *gin.Context) {
 	group := strings.TrimSpace(c.Query("group"))
 	requestedType, _ := strconv.Atoi(c.Query("type"))
-	channelType, validType := resolveUterAPICreateChannelType(requestedType)
+	channelType, validType := resolveRequestedUterCreateChannelType(requestedType)
 	if !validType {
 		common.ApiErrorMsg(c, "unsupported Uter-API channel type")
 		return
@@ -78,16 +78,38 @@ func GetUterAPIPricePreview(c *gin.Context) {
 	// The create wizard must preview the authenticated catalogue the saved
 	// channel will actually price against. Keys stay server-side; the browser
 	// never receives them, only the resulting prices.
+	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
 	keys := make([]string, 0)
-	credentials := service.UterAPIFamilyChannelProviderCredentials(channelType)
-	if slot, ok := credentials.SlotForGroup(group); ok {
-		keys = append(keys, slot.Keys...)
-	}
-	if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
-		keys = append(keys, credentials.APIKey)
+	switch channelType {
+	case constant.ChannelTypeUterAPI:
+		credentials := service.UterAPIChannelProviderCredentials()
+		if slot, ok := service.ResolveUterAPISlotForGroup(ctx, credentials, group); ok {
+			keys = append(keys, slot.Keys...)
+		}
+		if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+			keys = append(keys, credentials.APIKey)
+		}
+	case constant.ChannelTypeUterClaude:
+		credentials := service.UterClaudeChannelProviderCredentials()
+		if slot, ok := service.ResolveUterClaudeSlotForGroup(ctx, credentials, group); ok {
+			keys = append(keys, slot.Keys...)
+		}
+		if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+			keys = append(keys, credentials.APIKey)
+		}
+	case constant.ChannelTypeUterGPT:
+		credentials := service.UterGPTChannelProviderCredentials()
+		if slot, ok := service.ResolveUterGPTSlotForGroup(ctx, credentials, group); ok {
+			keys = append(keys, slot.Keys...)
+		}
+		if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+			keys = append(keys, credentials.APIKey)
+		}
+	default:
+		common.ApiErrorMsg(c, "unsupported Uter channel type")
+		return
 	}
 	base := uterapiBaseURLForChannelType(channelType)
-	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
 	// 预览必须使用渠道自己的 compile-time 身份，与创建/刷新路径一致：
 	// type 66/67 若按 "uterapi" 预览会丢失 card_original_price（优特官方价），
 	// 六价卡片维度不齐。
@@ -148,19 +170,43 @@ func SeedUterAPIPricePreview(c *gin.Context) {
 		common.ApiErrorT(c, "Channel not found")
 		return
 	}
-	if !constant.IsUterAPIFamilyChannelType(channel.Type) {
+	if !constant.IsUterAPIChannelType(channel.Type) &&
+		!constant.IsUterClaudeChannelType(channel.Type) &&
+		!constant.IsUterGPTChannelType(channel.Type) {
 		common.ApiErrorT(c, "Only Uter-API channels can seed a price preview")
 		return
 	}
-	keys := make([]string, 0)
-	credentials := service.UterAPIFamilyChannelProviderCredentials(channel.Type)
-	if slot, ok := credentials.SlotForGroup(group); ok {
-		keys = append(keys, slot.Keys...)
-	}
-	if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
-		keys = append(keys, credentials.APIKey)
-	}
 	ctx, _ := service.WithUterAPIUpstreamCache(c.Request.Context())
+	keys := make([]string, 0)
+	switch channel.Type {
+	case constant.ChannelTypeUterAPI:
+		credentials := service.UterAPIChannelProviderCredentials()
+		if slot, ok := service.ResolveUterAPISlotForGroup(ctx, credentials, group); ok {
+			keys = append(keys, slot.Keys...)
+		}
+		if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+			keys = append(keys, credentials.APIKey)
+		}
+	case constant.ChannelTypeUterClaude:
+		credentials := service.UterClaudeChannelProviderCredentials()
+		if slot, ok := service.ResolveUterClaudeSlotForGroup(ctx, credentials, group); ok {
+			keys = append(keys, slot.Keys...)
+		}
+		if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+			keys = append(keys, credentials.APIKey)
+		}
+	case constant.ChannelTypeUterGPT:
+		credentials := service.UterGPTChannelProviderCredentials()
+		if slot, ok := service.ResolveUterGPTSlotForGroup(ctx, credentials, group); ok {
+			keys = append(keys, slot.Keys...)
+		}
+		if len(keys) == 0 && strings.TrimSpace(credentials.APIKey) != "" {
+			keys = append(keys, credentials.APIKey)
+		}
+	default:
+		common.ApiErrorT(c, "Only Uter-API channels can seed a price preview")
+		return
+	}
 	models := uterAPISeedModels(channel.GetModels(), req.Models)
 	written, err := service.SeedUterAPIPreviewPricingWithMapping(
 		ctx, channelID, uterapiBaseURLForChannelType(channel.Type), group, models, channel.GetModelMapping(), keys...,

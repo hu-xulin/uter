@@ -78,11 +78,11 @@ func TestPreviewUterAPIPriceCatalogAppliesGroupRatioAndDisplayName(t *testing.T)
 	require.NotNil(t, view.ChannelPrice)
 	require.NotNil(t, view.ChannelPrice.InputPerMillionUSD)
 	require.NotNil(t, view.ChannelPrice.OutputPerMillionUSD)
-	// Official expression 10/50 × 0.5 group ratio = 5/25 credit dollars;
-	// dividing by the 5 CNY/USD market rate and multiplying by the measured
-	// ¥51.52/$50 recharge cost gives the real channel price.
-	assert.InDelta(t, 1.0304, view.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
-	assert.InDelta(t, 5.152, view.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
+	// 用户 2026-12-12 口径：面值原价 10/50 × 0.5 分组倍率 = 5/25 额度美元；
+	// ④渠道售价只除 5 CNY/USD 汇率 = 1/5 真实美元，不含充值成本率
+	// （成本率只在⑤优特进价出现一次）。
+	assert.InDelta(t, 1, view.ChannelPrice.InputPerMillionUSD.Float64(), 1e-9)
+	assert.InDelta(t, 5, view.ChannelPrice.OutputPerMillionUSD.Float64(), 1e-9)
 }
 
 func TestPreviewUterAPIPriceCatalogFailsClosed(t *testing.T) {
