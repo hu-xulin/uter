@@ -1,10 +1,9 @@
 module github.com/uter-ai/uter/relaykit
 
-// 与根模块保持一致：go 1.27.1 的标准库带 11 个已公布漏洞（net/http、
-// net/http2、crypto/tls、crypto/x509、net/textproto），全部在 go1.27.3 修复。
-// 独立构建 relaykit 时也必须落到修好标准库的工具链上。
-go 1.27.3
-toolchain go1.27.4
+// 与根模块保持一致：Go 1.27.4 的标准库仍有已公布漏洞，govulncheck 在 1.27.5 下
+// 报告 "No vulnerabilities found"。独立构建 relaykit 时也必须落到修好标准库的
+// 工具链上，否则 Dependabot 会按 go 指令的版本继续报 stdlib 告警。
+go 1.27.5
 
 require (
 	github.com/google/uuid v1.6.0

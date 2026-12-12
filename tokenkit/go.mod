@@ -1,11 +1,9 @@
 module github.com/uter-ai/uter/tokenkit
 
-// 与根模块 / relaykit 保持一致：go 1.26 的标准库带多个已公布漏洞
-// （net/http、net/url、crypto/x509、encoding/asn1、archive/tar），
-// 全部在 go1.27.2 / go1.27.3 修复。独立构建 tokenkit 时也必须落到
+// 与根模块 / relaykit 保持一致：Go 1.27.4 的标准库仍有已公布漏洞，govulncheck
+// 在 1.27.5 下报告 "No vulnerabilities found"。独立构建 tokenkit 时也必须落到
 // 修好标准库的工具链上，否则 Dependabot 会按 go 指令的版本继续报 stdlib 告警。
-go 1.27.3
-toolchain go1.27.4
+go 1.27.5
 
 require (
 	github.com/stretchr/testify v1.11.1
